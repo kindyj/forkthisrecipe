@@ -10,7 +10,7 @@ export const creditSchema = z.object({
   kind: z.enum(['youtube', 'web']),
   /** The original video or page. */
   url: z.string(),
-  /** The original's own title. */
+  /** The original's own title, or the one the AI gave the recipe where it has none. */
   title: z.string(),
   creator_name: z.string().nullable(),
   /** Always an https address when there is one. */

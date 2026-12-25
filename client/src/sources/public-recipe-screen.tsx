@@ -22,6 +22,7 @@ import {
   useMadeId,
   useSend,
 } from '@/ui';
+import { isReel } from './reel';
 import { RemovalForm } from './removal-form';
 import { SourceCredit } from './source-credit';
 
@@ -71,13 +72,12 @@ export function PublicRecipeScreen() {
 
 function PublicRecipe({ source, onHidden }: { source: Source; onHidden: () => void }) {
   const [is_asking, setIsAsking] = useState(false);
-  const original = source.kind === 'youtube' ? 'video' : 'page';
   return (
     <Page title={source.content.title} wide_width="full">
       <Beside>
         <Part>
           <Paragraph>
-            {`This recipe is by ${source.creator_name ?? 'whoever made the original'}. It was rewritten by AI from their ${original}.`}
+            {`This recipe is by ${source.creator_name ?? 'whoever made the original'}. It was rewritten by AI from ${describeOriginal(source)}.`}
           </Paragraph>
         </Part>
         <Part width="side">
@@ -104,6 +104,12 @@ function PublicRecipe({ source, onHidden }: { source: Source; onHidden: () => vo
       </RecipeText>
     </Page>
   );
+}
+
+/** What the AI read. */
+function describeOriginal(source: Source): string {
+  if (source.kind === 'youtube') return 'their video';
+  return isReel(source) ? 'the caption of their video' : 'their page';
 }
 
 function SaveButton({ source }: { source: Source }) {

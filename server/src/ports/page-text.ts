@@ -1,7 +1,7 @@
 import type { PageContent } from './page-reader.ts';
 import { findPageRecipe } from './page-recipe.ts';
 
-const MAX_TEXT_LENGTH = 30_000;
+export const MAX_TEXT_LENGTH = 30_000;
 const MAX_TITLE_LENGTH = 300;
 
 /** Elements whose content is not text to read. */
@@ -100,7 +100,8 @@ function endOf(html: string, mark: string, from: number): number {
   return start === -1 ? html.length : start + mark.length;
 }
 
-function tidy(text: string): string {
+/** Text as a person sees it: entities decoded, spaces as one and no empty lines. */
+export function tidy(text: string): string {
   return decodeEntities(text)
     .split('\n')
     .map((line) => line.split(/\s+/).filter(Boolean).join(' '))

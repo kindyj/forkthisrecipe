@@ -2,6 +2,7 @@ import { lookup } from 'node:dns/promises';
 
 import { readBoundedBody } from './bounded-body.ts';
 import { PageError, type Page, type PageContent, type PageReader } from './page-reader.ts';
+import { findPageSite, type PageSite } from './page-site.ts';
 import { pageFromHtml, pageFromPlainText } from './page-text.ts';
 import {
   publicRequest,
@@ -34,6 +35,7 @@ export function httpsPageReader({
   async function follow(first_url: string, signal: AbortSignal): Promise<Page> {
     let url = checkUrl(first_url);
     for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects += 1) {
+      const site = findPageSite(url.hostname);
       // The connection checks again, but not an address in place of a name.
       await resolvePublicHost(url.hostname.replace(/^\[|\]$/g, ''), resolveHost);
       const response = await sendRequest(url.href, {
@@ -44,10 +46,11 @@ export function httpsPageReader({
         signal,
       });
       if (!REDIRECT_STATUSES.includes(response.status)) {
-        return { url: url.href, ...(await readAnswer(response)) };
+        return { url: url.href, ...(await readAnswer(response, site)) };
       }
       await response.body?.cancel();
       url = checkUrl(response.headers.get('location') ?? '', url);
+      if (site && findPageSite(url.hostname) !== site) throw new PageError('it leaves its site');
     }
     throw new PageError('it redirects too many times');
   }
@@ -75,11 +78,11 @@ function checkUrl(address: string, base?: URL): URL {
   return url;
 }
 
-async function readAnswer(response: Response): Promise<PageContent> {
+async function readAnswer(response: Response, site?: PageSite): Promise<PageContent> {
   const content_type = response.headers.get('content-type') ?? '';
   const media_type = content_type.split(';')[0]?.trim().toLowerCase();
   const is_html = media_type === 'text/html';
-  if (!response.ok || !(is_html || media_type === 'text/plain')) {
+  if (!response.ok || !(is_html || (!site && media_type === 'text/plain'))) {
     await response.body?.cancel();
     throw new PageError(
       response.ok ? 'it is not a page of text' : `it answered ${response.status}`,
@@ -87,7 +90,7 @@ async function readAnswer(response: Response): Promise<PageContent> {
   }
   const { bytes } = await readBoundedBody(response, MAX_BYTES);
   const text = decoderFor(content_type).decode(bytes);
-  const page = is_html ? pageFromHtml(text) : pageFromPlainText(text);
+  const page = is_html ? (site ?? { pageFromHtml }).pageFromHtml(text) : pageFromPlainText(text);
   if (!page.text) throw new PageError('it has no text');
   return page;
 }

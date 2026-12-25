@@ -115,8 +115,8 @@ test('a link the household has already gives the recipe it has', async (t) => {
 });
 
 for (const [url, message] of [
-  ['https://www.tiktok.com/@cook/video/1', /only YouTube and web pages/],
-  ['https://www.instagram.com/reel/a/', /only YouTube and web pages/],
+  ['https://www.tiktok.com/@cook/video/1', /Links from TikTok and Instagram do not work yet\.$/],
+  ['https://www.instagram.com/reel/a/', /Links from TikTok and Instagram do not work yet\.$/],
   ['https://music.youtube.com/watch?v=abcdefghijk', /does not lead to one video/],
   ['http://blog.example.com/', /starting with https/],
 ] as const) {
@@ -358,7 +358,10 @@ test('a link that leads to a video is read as that video', async (t) => {
 test('a link that leads to a site that does not work yet says so, and costs nothing', async (t) => {
   const started = await start(t);
   started.server.page_reader.redirects[SHORT_URL] = 'https://www.tiktok.com/@cook/video/1';
-  assert.match(await refusalOf(send(started.ada, SHORT_URL), 400), /only YouTube and web pages/);
+  assert.match(
+    await refusalOf(send(started.ada, SHORT_URL), 400),
+    /Links from TikTok and Instagram do not work yet\.$/,
+  );
   assert.deepEqual([started.server.recipe_ai.asked.length, usesIn(started)], [0, 0]);
 });
 
