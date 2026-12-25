@@ -4,7 +4,7 @@ EAS builds the app in the cloud from `client/`, with the profiles in `client/eas
 
 ## Before the first build
 
-- An EAS project for this app. `client/app.json` names none yet: `npx eas-cli@latest init`, run in `client/`, creates one and writes its id there. Read the diff afterwards (see `GOTCHAS.md`).
+- The EAS project is `@kindyj/forkthisrecipe`, created 2026-12-25; `client/app.json` carries its id. After any `eas` command that edits that file, read the diff (see `GOTCHAS.md`).
 - A paid [Apple Developer Program](https://developer.apple.com/programs/) membership.
 - A sign-in to the Expo account that owns the project: `npx eas-cli@latest whoami` should list it.
 - Builds use the build allowance of that account's EAS plan: <https://expo.dev/pricing>.
@@ -50,7 +50,7 @@ EAS keeps the build number and raises it on every production build. The version 
 
 ## Not verified yet
 
-No build has run, so these are unproven:
+No build has finished, so these are unproven. A build started without prompts on 2026-12-25 stopped at "Credentials are not set up. Run this command again in interactive mode": the first build has to be run by the owner in a terminal, to sign in to Apple.
 
 - That EAS installs the workspaces on its build machine without extra settings. The iPhone JavaScript bundle, `shared/` included, does export on a PC.
 - The exact questions and their order.
