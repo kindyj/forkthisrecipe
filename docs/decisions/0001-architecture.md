@@ -1,6 +1,6 @@
 # Architecture
 
-The base of this repository, accounts and households included, was carried over from an earlier project of the same owner. The decisions below came with it, unless one says otherwise. Recipe features are not designed here: each gets its own numbered file beside this one.
+The base of this repository, accounts and households included, was carried over from an earlier project of the same owner. The decisions below came with it, unless one says otherwise. The recipe box is in `0006-recipe-box.md`.
 
 ## Shape
 

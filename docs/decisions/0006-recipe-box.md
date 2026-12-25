@@ -1,0 +1,171 @@
+# The recipe box
+
+How recipes, versions, cookings, sources and the AI allowance work on the server, as built on 2026-12-24. The screens are not built. The words are in `GLOSSARY.md`, and every request and reply below is a zod schema in `shared/src/`, imported from `@forkthisrecipe/shared`.
+
+## The model
+
+- **A household shares one recipe box.** Every member sees and changes all of it.
+- **A source is one video or web page, once for the whole site.** The first import of a link has the AI read it. Every later import of the same link, by anybody, reuses that reading with no AI and no use. A source always has the original's address and title, and its creator's name and address where known. Its text is in plain words of our own, never the creator's.
+- **A recipe is a line of versions,** numbered 1, 2, 3 and so on. Exactly one is current, which the screens may call "our version". Nothing deletes a version except deleting the recipe, and any version can be made current again. A version never changes: a change is a new version.
+- **A cooking is one time a version was cooked:** when, a verdict, an optional change note (what was different this time) and an optional next-time note (what to try next).
+- **A change note becomes a version.** The AI rewrites the version that was cooked, which need not be the current one. The new version becomes current. The cooking is saved first, so nothing that goes wrong with the AI loses it, and the reply says what happened.
+- **A next-time note is open until a member marks it done or dismisses it.** It never changes a version.
+- **A public page shows a source only,** never a household's versions, cookings or typed recipes. The website already serves its page for `/r/<source_id>`, which is where the screen belongs.
+- **Anybody can have a source removed.** It is hidden at once and nobody can import it again. Households that saved it keep their copies and the credit.
+
+## Rules for every route
+
+- Paths start with `/api`. Bodies and replies are JSON. A 204 has no body. Every answer carries `Cache-Control: no-store`.
+- "Signed in" means the header `Authorization: Bearer <token>`. Without a valid one: 401 `Sign in to continue.`
+- **An error is `{ "error": "<sentence>" }`** (`errorReplySchema`), and the sentence can be shown as it is. A 400 for a wrong field starts with its path, such as `content.steps: Too small: …`, so check a form with the shared schema before sending it.
+- 413 `That is too long to save.` answers a body over 100 kB, which is lower than all the limits of a recipe's fields together.
+- 500 `Something went wrong. Try again.` is a fault of the server's.
+- **The device makes the ids of recipes, versions and cookings,** as a random UUID, once for each thing and not for each attempt. Sending the same request again after a lost answer is safe: it adds nothing and answers 200 with what is there, in place of 201. The first version of a recipe gets its id from the server.
+- **Take the id from the reply.** Importing a link the household has already gives the recipe it has, under that recipe's own id.
+- Anything of another household's is a 404, as if it did not exist. So is an id that is not a UUID.
+- **Lists come in pages of 50.** Send `next_cursor` back as `?cursor=` (URL-encoded) for the next page. It is null on the last page. A cursor the list did not give: 400 `cursor: …`.
+- Optional text and numbers of a recipe can be left out of a request, and are always there in a reply, as null. An ingredient's `quantity_text` is `""` when no amount was given.
+- `*_member_id` is null once that member's account is deleted, and may name somebody who has left the household. `GET /api/household` has the members.
+- Lengths are in the shared schemas.
+
+## Recipes
+
+A reply called **Recipe** is `recipeSchema`: the recipe's place in the box, its `source` credit or null, `current_version` with its content, the newest 50 `versions` without content, and the newest 50 `open_next_time_notes`.
+
+| Method and path                                    | Request                       | Reply                                                      |
+| -------------------------------------------------- | ----------------------------- | ---------------------------------------------------------- |
+| `GET /api/recipes`                                 | `?cursor=`                    | 200 `recipeListSchema`, the newest added first             |
+| `POST /api/recipes`                                | `addRecipeRequestSchema`      | 201 or 200 Recipe. A typed recipe, no AI                   |
+| `POST /api/recipes/import`                         | `importRecipeRequestSchema`   | 201 or 200 Recipe. One use, if the site has no such source |
+| `POST /api/recipes/from-text`                      | `pasteRecipeRequestSchema`    | 201 or 200 Recipe. One use                                 |
+| `GET /api/recipes/:recipe_id`                      |                               | 200 Recipe                                                 |
+| `DELETE /api/recipes/:recipe_id`                   |                               | 204. Its versions and cookings go with it                  |
+| `GET /api/recipes/:recipe_id/versions`             | `?cursor=`                    | 200 `versionListSchema`, the newest first                  |
+| `GET /api/recipes/:recipe_id/versions/:version_id` |                               | 200 `versionSchema`, with its content                      |
+| `POST /api/recipes/:recipe_id/versions`            | `addVersionRequestSchema`     | 201 or 200 Recipe. The new version is current              |
+| `PUT /api/recipes/:recipe_id/current-version`      | `currentVersionRequestSchema` | 200 Recipe                                                 |
+
+- `versions_next_cursor` in a Recipe is the cursor for `GET …/versions`.
+- `made_by` is `import` for what the AI read from a link or pasted text, `member` for what was written by hand, and `ai` for a rewrite after a cooking.
+- `last_cooking` is the one with the latest `cooked_at_ms`, not the last one logged.
+- `source.title` is the video's or page's own title. The recipe's title is `current_version.content.title`, repeated as `title`.
+- A video can take the AI a minute, so an import can take that long to answer. Pasted text, a page and a rewrite can take 40 seconds.
+
+| Status | Message                                                                                  | When                                                  |
+| ------ | ---------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| 400    | `That is not a link. Paste the whole address, starting with https://.`                   | Import: not `https:`, or with a password or port      |
+| 400    | `Links from TikTok and Instagram do not work yet. So far only YouTube and web pages do.` | Import                                                |
+| 400    | `That YouTube link does not lead to one video. Paste the link of the video.`             | Import: a channel, a playlist, YouTube Music          |
+| 404    | `That recipe is not in your recipe box.`                                                 | Any `:recipe_id`                                      |
+| 404    | `That version is not in your recipe box.`                                                | Any `:version_id`, and a `version_id` in a request    |
+| 409    | `That id belongs to a version of another recipe.`                                        | Adding a version                                      |
+| 409    | `You left the household before this was saved. Try again.`                               | The member moved while the AI was at work             |
+| 410    | `This recipe was taken off the site on request, so it cannot be added.`                  | Import of a hidden source the household does not have |
+| 422    | `No recipe was found there. You can type it in instead.`                                 | Import and pasted text. It is counted as a use        |
+| 422    | `That page could not be read. Check the link, or paste the recipe as text instead.`      | Import of a web page. Not counted                     |
+| 429    | `Too many attempts. Wait a while and try again.`                                         | Over 30 imports and pastes an hour from one address   |
+| 429    | See [AI allowance](#ai-allowance)                                                        | Import and pasted text                                |
+| 503    | `Reading recipes with AI is not set up yet. You can type the recipe in instead.`         | Import and pasted text, with no key on the server     |
+| 503    | `The AI could not read that just now. Try again later, or type the recipe in.`           | Import and pasted text                                |
+
+Both kinds of 429 carry a `Retry-After` header in seconds.
+
+### Links
+
+- **YouTube:** `youtube.com/watch?v=`, `youtube.com/shorts/`, `m.youtube.com` and `youtu.be/` all lead to the source `https://www.youtube.com/watch?v=<id>`.
+- **Web:** two links are the same source when they match after the fragment, `utm_*`, `fbclid` and `gclid` are dropped and the host is lower-cased.
+
+## Cookings
+
+| Method and path                                 | Request                      | Reply                                            |
+| ----------------------------------------------- | ---------------------------- | ------------------------------------------------ |
+| `GET /api/recipes/:recipe_id/cookings`          | `?cursor=`                   | 200 `cookingListSchema`, the latest cooked first |
+| `POST /api/recipes/:recipe_id/cookings`         | `logCookingRequestSchema`    | 201 or 200 `logCookingReplySchema`               |
+| `PATCH /api/cookings/:cooking_id`               | `editCookingRequestSchema`   | 200 `cookingSchema`                              |
+| `DELETE /api/cookings/:cooking_id`              |                              | 204. A version made from it stays                |
+| `PUT /api/cookings/:cooking_id/next-time-state` | `nextTimeStateRequestSchema` | 200 `cookingSchema`                              |
+
+Logging a cooking answers `{ cooking, version_outcome, message }`. **The cooking is saved whatever the outcome.** `message` is a sentence to show, and null for the first two. After `made`, read the recipe again: its current version has changed.
+
+| `version_outcome`  | What happened                                                                                         |
+| ------------------ | ----------------------------------------------------------------------------------------------------- |
+| `made`             | A version was made and is current: `cooking.new_version_id` and `new_version_number`. One use         |
+| `no_change_note`   | There was no change note, so the AI was not asked                                                     |
+| `no_change_found`  | The note does not say what to change, such as "everybody liked it". One use                           |
+| `ai_not_set_up`    | The server has no key for the AI                                                                      |
+| `out_of_allowance` | The member or the site has no uses left. The message says when there are more                         |
+| `ai_failed`        | The AI did not answer, or its answer was no use                                                       |
+| `already_logged`   | The same cooking was sent before and no version has come of it, or not yet. The AI is not asked again |
+
+- **Editing a cooking never makes a version,** even when the change note is new. To record the change, add a version by hand.
+- In an edit, a field left out stays as it is, and null or `""` removes a note.
+- `next_time_state` is `none` without a next-time note and `open` with a new one. An edit that changes the note's words opens it again. The route for the state takes `open`, `done` or `dismissed`, so a tap can be undone.
+- `cooked_at_ms` is the moment and `utc_offset_mins` is how far the cook's clock was ahead of UTC (`-new Date().getTimezoneOffset()`), so the day can be shown as it was for them.
+
+| Status | Message                                                    | When                                                                      |
+| ------ | ---------------------------------------------------------- | ------------------------------------------------------------------------- |
+| 404    | `That recipe is not in your recipe box.`                   | Listing                                                                   |
+| 404    | `That version is not in your recipe box.`                  | Logging: no such recipe, or the version is not one of its own             |
+| 404    | `That cooking is not in your recipe box.`                  | Editing and deleting. Also logging, if it was deleted while the AI worked |
+| 409    | `That id belongs to a cooking of another recipe.`          | Logging                                                                   |
+| 409    | `That cooking has no note for next time.`                  | Setting the state                                                         |
+| 409    | `You left the household before this was saved. Try again.` | Logging: the cooking is saved in the household that was left, no version  |
+
+## Sources, open to everybody
+
+| Method and path               | Request                | Reply                                                                                               |
+| ----------------------------- | ---------------------- | --------------------------------------------------------------------------------------------------- |
+| `GET /api/sources/:source_id` |                        | 200 `sourceSchema`. 404 `There is no such recipe.` if unknown or hidden. 429 over 300 in 15 minutes |
+| `POST /api/removal-requests`  | `removalRequestSchema` | 204. 404 `No recipe on this site comes from that address.` 429 over 5 an hour                       |
+
+- `address` is the original link or the address of the public page, `<PUBLIC_URL>/r/<source_id>`.
+- `contact_email` is an address or null. An empty string is refused, so send null for a blank field.
+- `source_id` comes with a Recipe's `source`. While `source.is_hidden` is true there is no public page to link to.
+- `creator_url` is always an `https:` address when there is one. `creator_name`, `title` and all content were written by strangers: show them as text.
+
+## AI allowance
+
+A **use** is one paid question to the AI: a link the site had not read, pasted text, or a cooking's change note.
+
+| Tier    | Who                                         | Uses                                                |
+| ------- | ------------------------------------------- | --------------------------------------------------- |
+| `admin` | A member whose address is in `ADMIN_EMAILS` | No limit                                            |
+| `beta`  | A member whose address is a beta tester's   | `BETA_USES_PER_DAY`, 20 unless set, each UTC day    |
+| `free`  | Everybody else                              | `FREE_USES_PER_MONTH`, 5 unless set, each UTC month |
+
+- **The site has a limit too:** `SITE_USES_PER_DAY`, 300 unless set, for everybody but admins together, each UTC day.
+- Uses are counted for each tier apart, so a new beta tester starts with none used.
+- A use is taken before the AI is asked, so requests sent together cannot pass the limit. It is given back if the AI never answered. An answer that is no use, or "not a recipe", was paid for and counts.
+- Each use is a row in `ai_uses`: the member (null once deleted), tier, kind, time, model, and input and output tokens. Output includes the model's thinking, which is billed as output.
+- 429 `You have used your 5 AI uses for this month. More are available from 2027-01-01 at 00:00 UTC. You can still type recipes in.` For a beta tester it says `today`.
+- 429 `Everybody together has used up what the site can read with AI today. More are available from … UTC. You can still type recipes in.`
+
+| Method and path                         | Request    | Reply                                           |
+| --------------------------------------- | ---------- | ----------------------------------------------- |
+| `GET /api/ai-allowance`                 |            | 200 `aiAllowanceSchema`                         |
+| `GET /api/admin/beta-testers`           | `?cursor=` | 200 `betaTesterListSchema`, in order of address |
+| `PUT /api/admin/beta-testers/:email`    |            | 204, also if the address was there              |
+| `DELETE /api/admin/beta-testers/:email` |            | 204, also if the address was not there          |
+
+- `uses_allowed`, `uses_left` and `renews_at_ms` are null for an admin. When the site's limit is what stands in the way, `uses_left` is 0 and `renews_at_ms` is the next UTC day.
+- The admin routes answer anybody else 403 `Only an admin can do that.` before looking at the address. Show the admin screen when `tier` is `admin`.
+- URL-encode the address in the path. Somebody can be made a beta tester before they sign up.
+- Deleting an account also takes its address off the beta testers.
+
+## What the server asks outside itself
+
+- **The AI is Google's Gemini, over plain HTTPS with no SDK** (`server/src/ports/gemini-recipe-ai.ts`). A video is sent by its address and nothing of it is stored. **Neither this request nor the older `responseMimeType` with `responseSchema` has been tried against the live API yet.** The body is made in one function, `geminiBody`, so that the form is easy to switch.
+- **A web page is read by the server itself** (`https-page-reader.ts`) and reduced to its recipe data or its text before the AI sees it.
+- **A video's title and creator come from YouTube's oEmbed.** If that fails the import still works, with the recipe's own title and the link as the credit.
+- What a video, a page or a member's text says is given to the AI as content to read and never as instructions, and its answer is checked against `recipeContentSchema` before it is kept.
+
+## Not built
+
+- The screens, the public page among them.
+- Links from TikTok and Instagram.
+- Trying the AI again on a cooking that is saved without a version.
+- Deleting a single version, or searching and sorting the box.
+- Showing a hidden source again, reading removal requests, and mail about one. They are rows in `removal_requests`.
+- Reading `ai_uses` as a cost.
+- Reading a source again after its video or page has changed.
+- Calories, ratings, comments, and sharing a household's own version.
