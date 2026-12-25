@@ -109,7 +109,7 @@ const REELS = [
     name: 'a Facebook reel',
     url: 'https://www.facebook.com/reel/100200300400500',
     creator_url: 'https://www.facebook.com/cook.example',
-    original: 'the caption of their video',
+    original: 'their Facebook reel',
   },
   {
     name: 'an Instagram post',

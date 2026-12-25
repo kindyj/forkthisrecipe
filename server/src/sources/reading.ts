@@ -11,13 +11,7 @@ import {
   type ReadOutcome,
 } from '../ports/index.ts';
 import { ReplyError } from '../reply-error.ts';
-import {
-  isFacebookHost,
-  isInstagramHost,
-  isShareLink,
-  readLink,
-  type ReadableLink,
-} from './links.ts';
+import { findPostSite, isShareLink, readLink, type ReadableLink } from './links.ts';
 import { askAboutPage } from './post-reading.ts';
 import { findSourceByUrl, insertSource, isPageHidden } from './sources.ts';
 import { videoSlots, type VideoSlots } from './video-slots.ts';
@@ -149,14 +143,10 @@ function pageAsker(options: SourceReaderOptions & { video_slots: VideoSlots }, p
 
 /** One answer for every reason, so that it tells nothing about what is at the address. */
 function unreadable({ canonical_url }: ReadableLink): ReplyError {
-  const host = new URL(canonical_url).hostname;
-  let what = 'That page could not be read.';
-  if (isFacebookHost(host)) {
-    what =
-      'That Facebook reel could not be read. It may be private, need a sign-in or have no caption.';
-  } else if (isInstagramHost(host)) {
-    what = 'That Instagram post could not be read. It may be private or need a sign-in.';
-  }
+  const site = findPostSite(canonical_url);
+  const what = site
+    ? `That ${site.post_name} could not be read. It may be private or need a sign-in.`
+    : 'That page could not be read.';
   return new ReplyError(422, `${what} Check the link, or paste the recipe as text instead.`);
 }
 

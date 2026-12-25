@@ -1,4 +1,5 @@
 import { FACEBOOK_HOSTS, pageFromFacebook } from './facebook-page.ts';
+import { isWithinAny } from './host-names.ts';
 import { INSTAGRAM_HOSTS, pageFromInstagram } from './instagram-page.ts';
 import type { PageContent } from './page-reader.ts';
 
@@ -18,10 +19,4 @@ const SITES: PageSite[] = [
 /** The site a host belongs to, if it is one of those read in a way of their own. */
 export function findPageSite(host: string): PageSite | undefined {
   return SITES.find(({ hosts }) => isWithinAny(host, hosts));
-}
-
-/** Whether a host is one of these names or is under one. */
-export function isWithinAny(host: string, names: string[]): boolean {
-  const bare_host = host.replace(/\.$/, '');
-  return names.some((name) => bare_host === name || bare_host.endsWith(`.${name}`));
 }

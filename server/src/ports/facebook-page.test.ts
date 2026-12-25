@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { facebookHtml, PAGE_ADDRESS } from '../testing/facebook-html.ts';
 import { pageFromFacebook } from './facebook-page.ts';
 
 const CAPTION = `Lentil soup for a cold day 🍲
@@ -14,27 +15,6 @@ INGREDIENTS
 
 #soup`;
 const CUT_CAPTION = 'Lentil soup for a cold day 🍲\n\nINGREDIENTS\n• 200 g red...';
-const PAGE_ADDRESS = 'https://www.facebook.com/cook.example/videos/lentil-soup/100200300400500/';
-
-const escape = (text: string) =>
-  text
-    .replaceAll('&', '&amp;')
-    .replaceAll('"', '&quot;')
-    .replaceAll('🍲', '&#x1f372;')
-    .replaceAll('•', '&#x2022;');
-
-function facebookHtml(
-  properties: { title?: string; description?: string; url?: string },
-  owners: string[] = [],
-): string {
-  const tags = Object.entries(properties).map(
-    ([name, value]) => `<meta property="og:${name}" content="${escape(value)}" />`,
-  );
-  return `<!DOCTYPE html><html><head><title>Facebook</title>${tags.join('')}</head>
-    <body><div>Log in</div><script>{"message":"not this"}</script>
-    ${owners.map((name) => `<script>{"video_owner":{"__typename":"User","id":"1","__isActor":"User","name":${JSON.stringify(name)}}}</script>`).join('')}</body></html>`;
-}
-
 const READ_CAPTION = `Lentil soup for a cold day 🍲
 INGREDIENTS
 • 200 g red lentils
@@ -59,6 +39,7 @@ for (const [name, start] of [
       title: null,
       author_name: 'Cook Example',
       author_url: 'https://www.facebook.com/cook.example',
+      video: null,
     });
   });
 }
@@ -99,7 +80,9 @@ for (const [owners, text, author_name] of [
 ] as const) {
   test(`the creator is ${author_name} when the page names ${owners.join(' and ')}`, () => {
     const title = 'Toast | jam. | Cook "Ex" | Example ';
-    const page = pageFromFacebook(facebookHtml({ title, description: 'Toast...' }, [...owners]));
+    const page = pageFromFacebook(
+      facebookHtml({ title, description: 'Toast...' }, { owners: [...owners] }),
+    );
     assert.deepEqual([page.text, page.author_name], [text, author_name]);
   });
 }
@@ -119,17 +102,14 @@ for (const [name, properties] of Object.entries({
 }
 
 for (const address of [
-  undefined,
   'https://www.facebook.com/reel/100200300400500/',
   'https://www.facebook.com/watch/?v=100200300400500',
-  'https://bad.example.com/cook.example/videos/100200300400500/',
-  'javascript:alert(1)',
 ]) {
   test(`the creator has no address when the page gives ${address} as its own`, () => {
     const html = facebookHtml({
       title: 'Toast. | Cook Example',
       description: 'Toast.',
-      ...(address && { url: address }),
+      url: address,
     });
     const { author_name, author_url } = pageFromFacebook(html);
     assert.deepEqual([author_name, author_url], ['Cook Example', null]);
@@ -149,12 +129,16 @@ for (const piece of [
   '" | "',
   '&',
   '"video_owner":{',
+  '<script type="application/json">',
+  '"100200300400500"',
 ]) {
   test(
     `a page of nothing but ${JSON.stringify(piece)} is read in good time`,
     { timeout: 5000 },
     () => {
-      pageFromFacebook(piece.repeat((1024 * 1024) / piece.length));
+      const filling = piece.repeat((1024 * 1024) / piece.length);
+      pageFromFacebook(filling);
+      pageFromFacebook(facebookHtml() + filling);
     },
   );
 }

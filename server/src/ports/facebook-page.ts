@@ -1,10 +1,13 @@
+import { findReelVideo } from './facebook-video.ts';
+import { isWithinAny } from './host-names.ts';
 import { readOpenGraph } from './open-graph.ts';
 import type { PageContent } from './page-reader.ts';
-import { MAX_TEXT_LENGTH, tidy } from './page-text.ts';
+import { decodeEntities, MAX_TEXT_LENGTH, tidy } from './page-text.ts';
 
 export const FACEBOOK_HOSTS = ['facebook.com', 'fb.com', 'fb.watch'];
 
 const MAX_NAME_LENGTH = 200;
+const VIDEO_ID = /^[1-9]\d{4,19}$/;
 const CREATOR_ADDRESS = /^https:\/\/www\.facebook\.com\/([\w.-]+)\/videos\//;
 /**
  * Who posted a video, in the data the page carries for its scripts. Facebook leaves it out for a
@@ -12,52 +15,98 @@ const CREATOR_ADDRESS = /^https:\/\/www\.facebook\.com\/([\w.-]+)\/videos\//;
  */
 const VIDEO_OWNER = /"video_owner":\{[^{}]{0,300}?"name":("(?:[^"\\]|\\.){1,400}")/g;
 
+const NOTHING: PageContent = {
+  ...{ text: '', title: null, author_name: null, author_url: null },
+  video: null,
+};
+
 /**
- * Reads the caption of a reel or video from the page's Open Graph tags (https://ogp.me). The title
- * is `<counts of views and reactions> | <the whole caption> | <the creator>`, where the counts can
- * be missing. The description is the start of the caption, so it shows where the caption begins in
- * any language. A page without one, such as a sign-in page, gives no text.
+ * Reads a reel or video from the page's Open Graph tags (https://ogp.me). The title is
+ * `<counts of views and reactions> | <the whole caption> | <the creator>`, where the counts can be
+ * missing. The description is the start of the caption, so it shows where the caption begins in any
+ * language, and without one there is no caption. The video is in the data the page carries for its
+ * scripts. A page that does not say which reel it is, such as a sign-in page, or that says another
+ * than its address names, gives no text and no video.
  */
-export function pageFromFacebook(html: string): PageContent {
+export function pageFromFacebook(html: string, url?: string): PageContent {
   const properties = readOpenGraph(html);
+  const own_address = decodeEntities(properties.get('og:url') ?? '').trim();
+  const reel_id = findReelId(own_address);
+  const asked_id = url && findReelId(url);
+  if (!reel_id || (asked_id && asked_id !== reel_id)) return NOTHING;
+
   const title = tidy(properties.get('og:title') ?? '');
   const caption_start = tidy(properties.get('og:description') ?? '').replace(/\s*(?:\.{3}|…)$/, '');
-  const start = caption_start ? title.indexOf(caption_start) : -1;
-  if (start === -1) return { text: '', title: null, author_name: null, author_url: null };
-
-  const rest = title.slice(start);
-  const author_name = findCreatorName(html, rest, caption_start.length);
-  const caption = author_name === null ? rest : rest.slice(0, -author_name.length - 3);
-  const creator_path = CREATOR_ADDRESS.exec(tidy(properties.get('og:url') ?? ''))?.[1];
+  const { caption, author_name } = splitTitle(html, title, caption_start);
+  const creator_path = CREATOR_ADDRESS.exec(own_address)?.[1];
   return {
     text: caption.trim().slice(0, MAX_TEXT_LENGTH),
     // A reel has no title of its own, and its caption is the creator's wording.
     title: null,
     author_name: author_name?.slice(0, MAX_NAME_LENGTH) ?? null,
     author_url: creator_path === undefined ? null : `https://www.facebook.com/${creator_path}`,
+    video: findReelVideo(html, reel_id),
+  };
+}
+
+/** The id in the address of a reel or video on Facebook, in any of the forms it has. */
+export function findReelId(address: string): string | undefined {
+  const url = URL.parse(address);
+  if (!url || !isWithinAny(url.hostname, FACEBOOK_HOSTS)) return undefined;
+  const [first, second, third, fourth] = url.pathname.split('/').filter(Boolean);
+  let video_id: string | null | undefined;
+  if (first === 'reel' || first === 'reels') video_id = second;
+  else if (first === 'watch' || first === 'video.php') video_id = url.searchParams.get('v');
+  // `/<creator>/videos/<id>`, or with words from the caption before the id.
+  else if (second === 'videos') video_id = fourth ?? third;
+  return video_id && VIDEO_ID.test(video_id) ? video_id : undefined;
+}
+
+function splitTitle(
+  html: string,
+  title: string,
+  caption_start: string,
+): { caption: string; author_name: string | null } {
+  const start = caption_start ? title.indexOf(caption_start) : -1;
+  // With no caption to tell where the counts end, only a name the page gives elsewhere is sure.
+  if (start === -1) return { caption: '', author_name: findOwnerName(html, title, 0) };
+  const rest = title.slice(start);
+  const author_name =
+    findOwnerName(html, rest, caption_start.length) ?? findLastName(rest, caption_start.length);
+  return {
+    caption: author_name === null ? rest : rest.slice(0, -author_name.length - 3),
+    author_name,
   };
 }
 
 /**
- * The creator's name, which ends the title after a `|`. The caption and the name can have one too,
- * so a name the page gives elsewhere counts first, and otherwise what follows the last one. The
- * caption is at least `min_length` long, and may end in a line break.
+ * The creator's name, which ends the title after a `|`, where the page gives it elsewhere too. The
+ * caption and the name can have a `|` themselves, so this counts before what follows the last one.
  */
-function findCreatorName(html: string, title_end: string, min_length: number): string | null {
-  const isNameThere = (name: string) => {
-    const mark = title_end.length - name.length - 3;
-    return mark >= min_length && /^\s\| $/.test(title_end.slice(mark, mark + 3));
-  };
+function findOwnerName(html: string, title_end: string, min_length: number): string | null {
   let owner_name = '';
   for (const [, quoted = ''] of html.matchAll(VIDEO_OWNER)) {
     const name = tidy(parseName(quoted));
-    if (name.length > owner_name.length && title_end.endsWith(name) && isNameThere(name)) {
+    if (name.length > owner_name.length && isNameAtEnd(title_end, name, min_length)) {
       owner_name = name;
     }
   }
-  if (owner_name) return owner_name;
+  return owner_name || null;
+}
+
+function findLastName(title_end: string, min_length: number): string | null {
   const last_name = title_end.slice(title_end.lastIndexOf('| ') + 2);
-  return isNameThere(last_name) ? last_name : null;
+  return isNameAtEnd(title_end, last_name, min_length) ? last_name : null;
+}
+
+/** Whether a name ends the title. What is before it is at least so long, and may end in a line break. */
+function isNameAtEnd(title_end: string, name: string, min_length: number): boolean {
+  const mark = title_end.length - name.length - 3;
+  return (
+    mark >= min_length &&
+    title_end.endsWith(name) &&
+    /^\s\| $/.test(title_end.slice(mark, mark + 3))
+  );
 }
 
 function parseName(quoted: string): string {

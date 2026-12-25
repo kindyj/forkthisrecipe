@@ -1,5 +1,5 @@
+import { isWithinAny } from './host-names.ts';
 import { PageError } from './page-reader.ts';
-import { isWithinAny } from './page-site.ts';
 import { publicFetch, untilAborted, type PublicFetchOptions } from './public-fetch.ts';
 import {
   MAX_VIDEO_BYTES,
@@ -9,8 +9,9 @@ import {
 } from './video-files.ts';
 
 /**
- * Where Instagram keeps its videos. All 16 that were looked up on 2026-12-25 were under the first,
- * and its pages let a browser play from the second too.
+ * Where Instagram and Facebook keep their videos. All 16 of Instagram's that were looked up on
+ * 2026-12-25 were under the first, and its pages let a browser play from the second too. All 29 of
+ * Facebook's were under the second.
  */
 const VIDEO_HOSTS = ['cdninstagram.com', 'fbcdn.net'];
 
@@ -21,7 +22,7 @@ const QUESTION = {
   },
 };
 
-/** Fetches videos at addresses that strangers' pages give, from Instagram's own hosts only. */
+/** Fetches videos at addresses that strangers' pages give, from Meta's own hosts only. */
 export function httpsVideoFiles(options: PublicFetchOptions = {}): VideoFiles {
   const follow = publicFetch(options);
   return {

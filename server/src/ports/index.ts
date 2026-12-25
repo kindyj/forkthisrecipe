@@ -24,10 +24,10 @@ export interface Ports {
   video_files: VideoFiles;
 }
 
-export { FACEBOOK_HOSTS } from './facebook-page.ts';
+export { FACEBOOK_HOSTS, findReelId } from './facebook-page.ts';
+export { isWithinAny } from './host-names.ts';
 export { INSTAGRAM_HOSTS } from './instagram-page.ts';
 export { PageError } from './page-reader.ts';
-export { isWithinAny } from './page-site.ts';
 export { AiNotSetUpError, AiSentError } from './recipe-ai.ts';
 export { VideoTooLargeError } from './video-files.ts';
 export type {
