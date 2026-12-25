@@ -49,6 +49,8 @@ The owner puts the mail key on the host with PowerShell 7 and the Azure CLI, sig
 pwsh -NoProfile -File scripts/set-key.ps1 Resend
 ```
 
+The Gemini key goes in the same way, with `Gemini` in place of `Resend`.
+
 It asks for the key at a hidden prompt. Never set a key with a bare `az webapp config appsettings set`: the value lands in the shell's history. Saving the key restarts the app, so do not run it during a deploy or deploy in the 5 minutes after it.
 
 ## Where things are
