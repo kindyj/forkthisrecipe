@@ -16,6 +16,7 @@ interface Reference {
   to: string;
   on_delete: string;
   is_required: boolean;
+  is_within_household: boolean;
 }
 
 export function householdTables(database: Database): string[] {
@@ -28,6 +29,8 @@ export function householdTables(database: Database): string[] {
 /**
  * The tables whose rows would outlive their household or keep it from being deleted. A table passes
  * when a required column cascades from a table that passes, and no other reference blocks a delete.
+ * A reference to a row of the same table and household blocks none: with no action on delete it is
+ * checked once the statement ends, and by then the household's rows are all gone.
  */
 export function tablesNotDeletedWithHousehold(database: Database): string[] {
   const deleted = new Set(['households']);
@@ -35,7 +38,7 @@ export function tablesNotDeletedWithHousehold(database: Database): string[] {
 
   for (;;) {
     const reached = waiting.filter((table) => {
-      const references = referencesOf(database, table);
+      const references = referencesOf(database, table).filter((each) => !each.is_within_household);
       return (
         references.every(
           ({ on_delete, is_required }) =>
@@ -57,11 +60,19 @@ function referencesOf(database: Database, table: string): Reference[] {
   const required_columns = database
     .all('SELECT name FROM pragma_table_info(?) WHERE "notnull" = 1', table)
     .map(({ name }) => name);
-  return database
-    .all('SELECT "from", "table", on_delete FROM pragma_foreign_key_list(?)', table)
-    .map((row) => ({
-      to: String(row.table),
-      on_delete: String(row.on_delete),
-      is_required: required_columns.includes(row.from),
-    }));
+  const rows = database.all(
+    'SELECT id, "from", "to", "table", on_delete FROM pragma_foreign_key_list(?)',
+    table,
+  );
+  // A reference of several columns has a row for each, under one id.
+  const ids_naming_household = rows
+    .filter((row) => row.from === 'household_id' && row.to === 'household_id')
+    .map(({ id }) => id);
+  return rows.map((row) => ({
+    to: String(row.table),
+    on_delete: String(row.on_delete),
+    is_required: required_columns.includes(row.from),
+    is_within_household:
+      row.table === table && row.on_delete === 'NO ACTION' && ids_naming_household.includes(row.id),
+  }));
 }

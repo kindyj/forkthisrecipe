@@ -63,8 +63,9 @@ export function versionNotFound(): ReplyError {
 }
 
 /**
- * What the recipe said before a version was made: the version that was cooked, if a cooking made
- * this one and is still there, or else the one numbered before it. Null for a recipe's first.
+ * What the recipe said before a version was made: the version it was made from. Where that was not
+ * recorded, it is the version that was cooked, if a cooking made this one and is still there, or
+ * else the one numbered before it. Null for a recipe's first.
  */
 export function findEarlierContent(
   database: Database,
@@ -74,12 +75,14 @@ export function findEarlierContent(
   const row = database.get(
     `SELECT content FROM recipe_versions
      WHERE household_id = ? AND recipe_id = ? AND id = coalesce(
+       (SELECT made_from_version_id FROM recipe_versions
+        WHERE household_id = ? AND recipe_id = ? AND id = ?),
        (SELECT version_id FROM cookings
         WHERE household_id = ? AND recipe_id = ? AND new_version_id = ?),
        (SELECT id FROM recipe_versions
         WHERE household_id = ? AND recipe_id = ? AND version_number = ?))`,
     ...[household_id, recipe_id, household_id, recipe_id, id],
-    ...[household_id, recipe_id, version_number - 1],
+    ...[household_id, recipe_id, id, household_id, recipe_id, version_number - 1],
   );
   return row ? contentRowSchema.parse(row).content : null;
 }
@@ -129,6 +132,8 @@ export interface NewVersion {
   /** Null for a recipe's first version only. */
   change_summary: string | null;
   made_by: MadeBy;
+  /** Null for a recipe's first version, and where the device did not say. */
+  made_from_version_id: string | null;
   member_id: string;
   now_ms: number;
 }
@@ -139,16 +144,16 @@ export function insertVersion(
   { household_id, recipe_id }: RecipeKey,
   version: NewVersion,
 ): void {
-  const { id, content, change_summary, made_by, member_id, now_ms } = version;
+  const { id, content, change_summary, made_by, made_from_version_id, member_id, now_ms } = version;
   database.run(
     `INSERT INTO recipe_versions (household_id, id, recipe_id, version_number, content,
-       change_summary, made_by, created_at_ms, made_by_member_id)
+       change_summary, made_by, created_at_ms, made_by_member_id, made_from_version_id)
      VALUES (?, ?, ?,
        (SELECT coalesce(max(version_number), 0) + 1 FROM recipe_versions
         WHERE household_id = ? AND recipe_id = ?),
-       ?, ?, ?, ?, ?)`,
+       ?, ?, ?, ?, ?, ?)`,
     ...[household_id, id, recipe_id, household_id, recipe_id],
-    ...[JSON.stringify(content), change_summary, made_by, now_ms, member_id],
+    ...[JSON.stringify(content), change_summary, made_by, now_ms, member_id, made_from_version_id],
   );
 }
 

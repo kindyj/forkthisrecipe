@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { addVersionRequestSchema } from '@forkthisrecipe/shared';
 import { createElement } from 'react';
 
 import { offline, openScreen, PANCAKES, smallServer } from '../testing/index.ts';
@@ -69,6 +70,26 @@ test('a version by hand starts from ours, and is saved with a line on what is di
     notes: 'The second.',
     steps: ['Mix everything.', 'Fry slowly.'],
   });
+  assert.deepEqual(visited, [`dismissTo /recipes/${recipe_id}`]);
+});
+
+test('a fork names the version it was made from, whatever is ours by the time it is saved', async () => {
+  const { server, recipe_id, first_id } = seed();
+  const [recipe] = server.box.recipes;
+  assert.ok(recipe);
+  recipe.current_version_id = first_id;
+  const { type, press, passTime, visited } = await openScreen(createElement(AddVersionScreen), {
+    ...{ token: 'token-1', server, params: { recipe_id } },
+  });
+  server.box.seedVersion(recipe_id, 'Somebody else’s');
+  await passTime(30_000);
+  await press('Next: check the ingredients');
+  await type('What is different?', 'A lower heat');
+  await press('Save as our version');
+
+  const [write] = server.writes();
+  const { made_from_version_id } = addVersionRequestSchema.parse(write?.body);
+  assert.equal(made_from_version_id, first_id);
   assert.deepEqual(visited, [`dismissTo /recipes/${recipe_id}`]);
 });
 

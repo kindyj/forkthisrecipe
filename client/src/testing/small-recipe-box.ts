@@ -220,7 +220,12 @@ export function smallRecipeBox() {
     }
     if (part === 'versions' && action === 'check') return checkSent(recipe, part_id);
     if (part === 'versions' && method === 'POST') {
-      addVersion(recipe, { ...addVersionRequestSchema.parse(body), made_by: 'member' });
+      const { made_from_version_id, ...sent } = addVersionRequestSchema.parse(body);
+      const is_known = recipe.versions.some((kept) => kept.id === made_from_version_id);
+      if (made_from_version_id !== undefined && !is_known) {
+        return refusal(404, 'That version is not in your recipe box.');
+      }
+      addVersion(recipe, { ...sent, made_by: 'member' });
     } else if (part === 'versions') {
       const { versions } = showRecipe(recipe);
       if (part_id === undefined) {

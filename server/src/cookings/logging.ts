@@ -63,6 +63,7 @@ export async function logCooking(
       : await makeVersion(options, member, {
           key,
           cooking_id: sent.id,
+          version_id: sent.version_id,
           content: saved.content,
           change_note: sent.change_note,
         });
@@ -81,6 +82,8 @@ function replyToRepeat(cooking: LogCookingReply['cooking']): LogCookingReply {
 interface Rewriting {
   key: RecipeKey;
   cooking_id: string;
+  /** The version that was cooked, and what it says. */
+  version_id: string;
   content: RecipeContent;
   change_note: string;
 }
@@ -88,7 +91,7 @@ interface Rewriting {
 async function makeVersion(
   options: LoggingOptions,
   member: SignedInMember,
-  { key, cooking_id, content, change_note }: Rewriting,
+  { key, cooking_id, version_id, content, change_note }: Rewriting,
 ): Promise<{ version_outcome: VersionOutcome; message: string | null }> {
   const { database, clock, recipe_ai, countRewrite } = options;
   try {
@@ -121,11 +124,14 @@ async function makeVersion(
   const now_ms = clock.now().getTime();
   database.transaction(() => {
     checkStillInHousehold(database, member);
-    if (!findCooking(database, key.household_id, cooking_id)) throw cookingNotFound();
+    // It may have been deleted meanwhile, and put back as a cooking of another version.
+    const cooking = findCooking(database, key.household_id, cooking_id);
+    if (cooking?.version_id !== version_id) throw cookingNotFound();
     const id = randomUUID();
     addCurrentVersion(database, key, {
       id,
-      ...{ content: new_content, change_summary, made_by: 'ai', member_id: member.id, now_ms },
+      ...{ content: new_content, change_summary, made_by: 'ai', made_from_version_id: version_id },
+      ...{ member_id: member.id, now_ms },
     });
     database.run(
       'UPDATE cookings SET new_version_id = ? WHERE household_id = ? AND id = ?',

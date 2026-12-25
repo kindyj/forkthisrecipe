@@ -91,6 +91,8 @@ export const addVersionRequestSchema = z.object({
   id: z.uuid(),
   content: recipeContentSchema,
   change_summary: changeSummarySchema,
+  /** The version of this recipe that the new one was written from. An older app leaves it out. */
+  made_from_version_id: z.uuid().optional(),
 });
 
 /** `PUT /api/recipes/:recipe_id/current-version` */

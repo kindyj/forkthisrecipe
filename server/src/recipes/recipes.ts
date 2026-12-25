@@ -206,7 +206,8 @@ export function addRecipe(
     );
     insertVersion(database, key, {
       id: version_id,
-      ...{ content, change_summary: null, made_by, member_id: member.id, now_ms },
+      ...{ content, change_summary: null, made_by, made_from_version_id: null },
+      ...{ member_id: member.id, now_ms },
     });
     return { recipe: getRecipe(database, key), is_new: true };
   });

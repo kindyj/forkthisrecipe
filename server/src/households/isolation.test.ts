@@ -55,6 +55,7 @@ const SEEDS: Record<string, (neighbours: Neighbours) => Promise<unknown>> = {
 
 /** What somebody who knows every id of the neighbours' sends, to see whether it reaches theirs. */
 const EVES_CONTENT = { ...PANCAKES, title: 'Eve was here' };
+const eves_version = { id: randomUUID(), content: EVES_CONTENT, change_summary: 'Mine now' };
 const eves_cooking = { cooked_at_ms: 1, utc_offset_mins: 0, verdict: 'never_again' };
 
 interface RouteCase {
@@ -114,7 +115,7 @@ const ROUTES: RouteCase[] = [
   {
     method: 'POST',
     path: '/recipes/:recipe_id/versions',
-    body: () => ({ id: randomUUID(), content: EVES_CONTENT, change_summary: 'Mine now' }),
+    body: ({ recipe }) => ({ ...eves_version, made_from_version_id: recipe.current_version.id }),
     status: 404,
   },
   {
@@ -262,6 +263,7 @@ test("a member's own recipe takes no version of another household's", async (t) 
   for (const [method, path, body] of [
     ['PUT', 'current-version', { version_id }],
     ['POST', 'cookings', { ...eves_cooking, id: randomUUID(), version_id }],
+    ['POST', 'versions', { ...eves_version, made_from_version_id: version_id }],
   ] as const) {
     const response = await eve.api(method, `/recipes/${own.id}/${path}`, body);
     assert.equal(response.status, 404, path);
