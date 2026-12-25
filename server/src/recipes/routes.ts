@@ -12,7 +12,7 @@ import { signedIn, type CountAttempt, type SignedInMember } from '../auth/index.
 import { sentCursor } from '../pages.ts';
 import { parseBody } from '../reply-error.ts';
 import { sourceReader, type SourceReaderOptions } from '../sources/index.ts';
-import { importRecipe, pasteRecipe } from './adding.ts';
+import { importRecipe, recipePaster } from './adding.ts';
 import { addRecipe, getRecipe, hasRecipe, listRecipes, recipeNotFound } from './recipes.ts';
 import {
   addCurrentVersion,
@@ -30,6 +30,7 @@ interface RecipeOptions extends SourceReaderOptions {
 export function recipeRoutes(options: RecipeOptions): Router {
   const { database, clock, countAttempt } = options;
   const readSource = sourceReader(options);
+  const pasteRecipe = recipePaster(options);
   const router = Router();
 
   router.get(
@@ -63,7 +64,7 @@ export function recipeRoutes(options: RecipeOptions): Router {
     signedIn(options, async (member, request, response) => {
       const sent = parseBody(pasteRecipeRequestSchema, request.body);
       countAttempt('recipe_import', request);
-      answerAdded(response, await pasteRecipe(options, { member, sent }));
+      answerAdded(response, await pasteRecipe(member, sent));
     }),
   );
 

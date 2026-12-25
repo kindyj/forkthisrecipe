@@ -39,18 +39,32 @@ export async function importRecipe(
   return addRecipe(database, adding, { id: sent.id, content, made_by: 'import', source });
 }
 
-/** Adds the recipe the AI finds in pasted text. Sent again, it does not ask the AI again. */
-export async function pasteRecipe(
-  options: SourceReaderOptions,
-  { member, sent }: { member: SignedInMember; sent: PasteRecipeRequest },
-): Promise<Added> {
+export type PasteRecipe = (member: SignedInMember, sent: PasteRecipeRequest) => Promise<Added>;
+
+/**
+ * Adds the recipe the AI finds in pasted text. Sent again it does not ask the AI again, even while
+ * the first request is still waiting for the answer.
+ */
+export function recipePaster(options: SourceReaderOptions): PasteRecipe {
   const { database, clock, recipe_ai } = options;
-  const key = { household_id: member.household_id, recipe_id: sent.id };
-  if (hasRecipe(database, key)) return { recipe: getRecipe(database, key), is_new: false };
-  const outcome = await useAi(options, { member, kind: 'text' }, () =>
-    recipe_ai.readText(sent.text),
-  );
-  const adding = { member, now_ms: clock.now().getTime() };
-  const content: RecipeContent = recipeOf(outcome);
-  return addRecipe(database, adding, { id: sent.id, content, made_by: 'import', source: null });
+  const readings = new Map<string, Promise<RecipeContent>>();
+
+  async function read(member: SignedInMember, text: string): Promise<RecipeContent> {
+    return recipeOf(await useAi(options, { member, kind: 'text' }, () => recipe_ai.readText(text)));
+  }
+
+  return async (member, { id, text }) => {
+    const key = { household_id: member.household_id, recipe_id: id };
+    if (hasRecipe(database, key)) return { recipe: getRecipe(database, key), is_new: false };
+
+    const reading_key = `${key.household_id} ${id}`;
+    let reading = readings.get(reading_key);
+    if (!reading) {
+      reading = read(member, text).finally(() => readings.delete(reading_key));
+      readings.set(reading_key, reading);
+    }
+    const content = await reading;
+    const adding = { member, now_ms: clock.now().getTime() };
+    return addRecipe(database, adding, { id, content, made_by: 'import', source: null });
+  };
 }

@@ -12,7 +12,7 @@ import {
 } from '@forkthisrecipe/shared';
 
 import { addMember, type TestMember } from '../testing/members.ts';
-import { PANCAKES } from '../testing/recipe-ports.ts';
+import { PANCAKES, slowDown } from '../testing/recipe-ports.ts';
 import { cook, readRecipe, refusalOf, typeRecipe } from '../testing/recipes.ts';
 import { startTestServer } from '../testing/test-server.ts';
 
@@ -260,4 +260,34 @@ test('a deleted recipe is gone with its versions and cookings, and not the other
   const rows = (table: string) => server.database.all(`SELECT id FROM ${table}`).length;
   assert.deepEqual(['recipes', 'recipe_versions', 'cookings'].map(rows), [1, 1, 0]);
   assert.equal((await readRecipe(ada, other)).id, other.id);
+});
+
+test('pasted text sent twice at once is read once, and is one recipe', async (t) => {
+  const { server, ada } = await start(t);
+  slowDown(server.recipe_ai);
+  const pasted = { id: randomUUID(), text: 'Mix and fry.' };
+  const send = () => ada.api('POST', '/recipes/from-text', pasted);
+
+  const answers = await Promise.all([send(), send()]);
+
+  assert.deepEqual(answers.map(({ status }) => status).sort(), [200, 201]);
+  const [first, second] = await Promise.all(answers.map((answer) => answer.json()));
+  assert.deepEqual(first, second);
+  assert.equal(server.recipe_ai.asked.length, 1);
+  assert.equal(server.database.all('SELECT id FROM ai_uses').length, 1);
+});
+
+test('two households may paste text under one id at once, each with its own reading', async (t) => {
+  const { server, ada } = await start(t);
+  const eve = addMember(server, 'eve@example.test');
+  slowDown(server.recipe_ai);
+  const pasted = { id: randomUUID(), text: 'Mix and fry.' };
+  const answers = await Promise.all(
+    [ada, eve].map((member) => member.api('POST', '/recipes/from-text', pasted)),
+  );
+  assert.deepEqual(
+    answers.map(({ status }) => status),
+    [201, 201],
+  );
+  assert.equal(server.recipe_ai.asked.length, 2);
 });

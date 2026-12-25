@@ -12,7 +12,7 @@ import {
 import { ATTEMPT_LIMITS } from '../auth/index.ts';
 import { AiNotSetUpError } from '../ports/index.ts';
 import { addMember, type TestMember } from '../testing/members.ts';
-import { SPEND } from '../testing/recipe-ports.ts';
+import { slowDown, SPEND } from '../testing/recipe-ports.ts';
 import { cook, cookingOf, readRecipe, refusalOf, typeRecipe } from '../testing/recipes.ts';
 import { startTestServer, TEST_LIMITS } from '../testing/test-server.ts';
 
@@ -299,4 +299,19 @@ test('deleting a cooking keeps the version it made', async (t) => {
   assert.match(await refusalOf(ada.api('DELETE', `/cookings/${cooking.id}`), 404), /That cooking/);
   const { times_cooked, current_version } = await readRecipe(ada, recipe);
   assert.deepEqual([times_cooked, current_version.id], [0, cooking.new_version_id]);
+});
+
+test('a cooking sent twice at once is saved once, and the AI is asked once', async (t) => {
+  const { server, ada, recipe } = await start(t);
+  const sent = cookingOf(recipe, { change_note: 'Half the salt' });
+  slowDown(server.recipe_ai);
+  const send = () => ada.api('POST', `/recipes/${recipe.id}/cookings`, sent);
+
+  const answers = await Promise.all([send(), send()]);
+
+  assert.deepEqual(answers.map(({ status }) => status).sort(), [200, 201]);
+  assert.equal(server.recipe_ai.asked.length, 1);
+  assert.equal(server.database.all('SELECT id FROM ai_uses').length, 1);
+  const { times_cooked, versions } = await readRecipe(ada, recipe);
+  assert.deepEqual([times_cooked, versions.length], [1, 2]);
 });
