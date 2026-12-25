@@ -1,3 +1,4 @@
+export { isQueryWithinOther } from './links.ts';
 export {
   HiddenSourceError,
   parseLink,

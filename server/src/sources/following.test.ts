@@ -116,6 +116,34 @@ for (const [name, leads_to, saved_url, sent_url] of [
   });
 }
 
+for (const [name, saved, sent, status] of [
+  ['another value of a parameter', '?id=1', '?id=2', 410],
+  ['a parameter more', '?id=1', '?id=1&a=1', 200],
+  ['a parameter less', '?id=1&a=1', '?id=1', 200],
+  ['the parameters in another order', '?id=1&a=1', '?a=1&id=1', 200],
+  ['one parameter in common and one not', '?id=1&a=1', '?id=2&a=1', 410],
+] as const) {
+  test(`a hidden page the household has, sent with ${name}, answers ${status}`, async (t) => {
+    const { ada, eve } = await start(t);
+    await importLink(ada, `${PAGE_URL}${saved}`);
+    await hide(eve, `${PAGE_URL}${saved}`);
+    assert.equal((await send(ada, `${PAGE_URL}${sent}`)).status, status);
+  });
+}
+
+test('an older copy of the page is given when the newest is of another query', async (t) => {
+  const { server, ada, eve } = await start(t);
+  const urls = [`${PAGE_URL}?id=1`, `${PAGE_URL}?id=2`];
+  const recipes = [];
+  for (const url of urls) {
+    server.clock.advance(1000);
+    recipes.push(await importLink(ada, url));
+  }
+  for (const url of urls) await hide(eve, url);
+  const again = await importLink(ada, `${PAGE_URL}?id=1&a=1`);
+  assert.equal(again.id, recipes[0]?.id);
+});
+
 test('a hidden page at the top of a site is told apart from others by its query', async (t) => {
   const { ada, eve } = await start(t);
   await importLink(ada, 'https://blog.example.com/?p=1');

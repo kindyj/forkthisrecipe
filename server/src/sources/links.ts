@@ -33,6 +33,14 @@ export function readLink(text: string): ReadableLink | { refusal: string } {
   return { kind: 'web', canonical_url: url.href };
 }
 
+/** Whether every parameter of one address's query, with its value, is also in the other's. */
+export function isQueryWithinOther(one_url: string, other_url: string): boolean {
+  const [one, other] = [new URL(one_url).searchParams, new URL(other_url).searchParams];
+  const isWithinQuery = (inner: URLSearchParams, outer: URLSearchParams) =>
+    [...inner].every(([name, value]) => outer.has(name, value));
+  return isWithinQuery(one, other) || isWithinQuery(other, one);
+}
+
 function isWithin(host: string, name: string): boolean {
   return host === name || host.endsWith(`.${name}`);
 }

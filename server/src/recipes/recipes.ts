@@ -15,7 +15,7 @@ import { checkStillInHousehold } from '../households/index.ts';
 import type { Database } from '../ports/index.ts';
 import { PAGE_SIZE, pageOf, readTimeCursor, timeCursor } from '../pages.ts';
 import { ReplyError } from '../reply-error.ts';
-import { findCredit, hiddenPageCondition } from '../sources/index.ts';
+import { findCredit, hiddenPageCondition, isQueryWithinOther } from '../sources/index.ts';
 import { getVersion, insertVersion, listVersions, type RecipeKey } from './versions.ts';
 
 const summaryColumnsSchema = z.object({
@@ -152,7 +152,8 @@ export function findRecipeFromSource(
 
 /**
  * The household's recipe from a source that is refused as hidden, if it saved one: from the address
- * itself, or else the newest from the same page under another query.
+ * itself, or else the newest from a hidden address of the same page. Two queries that each have a
+ * parameter the other lacks may name two recipes, so such an address does not count.
  */
 export function findRecipeFromHidden(
   database: Database,
@@ -162,13 +163,15 @@ export function findRecipeFromHidden(
   const kept_id = findRecipeFromSource(database, household_id, canonical_url);
   const hidden = hiddenPageCondition(canonical_url);
   if (kept_id !== undefined || !hidden) return kept_id;
-  const row = database.get(
-    `SELECT recipes.id FROM recipes JOIN sources ON sources.id = recipes.source_id
+  const rows = database.all(
+    `SELECT recipes.id, sources.canonical_url
+     FROM recipes JOIN sources ON sources.id = recipes.source_id
      WHERE recipes.household_id = ? AND ${hidden.condition}
-     ORDER BY recipes.created_at_ms DESC, recipes.id DESC LIMIT 1`,
+     ORDER BY recipes.created_at_ms DESC, recipes.id DESC`,
     ...[household_id, ...hidden.values],
   );
-  return row && z.object({ id: z.string() }).parse(row).id;
+  const copies = z.array(z.object({ id: z.string(), canonical_url: z.string() })).parse(rows);
+  return copies.find((copy) => isQueryWithinOther(copy.canonical_url, canonical_url))?.id;
 }
 
 interface NewRecipe {
