@@ -6,9 +6,9 @@ Decided by the owner on 2026-12-25, from the options on issue #26: the recipe bo
 
 - **Every screen** has the bar. A member finds the recipe box, adding a recipe and the settings there, and a visitor finds signing in and signing up. The recipe box leaves out its own links to the same places, and a screen leaves out its way back when that leads home.
 - **The recipe box** has three cards in a row.
-- **A recipe** has the notes for next time and "I cooked this" above. Below are three columns: the ingredients, which stay in view, the steps, and a slim one with the video's credit and player, the versions and the cookings.
+- **A recipe** has the notes for next time and "I cooked this" above. Below are three columns: the ingredients, which stay in view, the steps with the check of the version below them, and a slim one with the video's credit and player, the versions and the cookings.
 - **A source's public page** is arranged the same way, with saving it above and the credit and the request for removal in the slim column.
-- **One version** has the ingredients in view beside the steps.
+- **One version** has the ingredients in view beside the steps, and its check below the steps.
 - **Typing a recipe in** has the ingredients beside the steps, in taller fields, and the check of each ingredient on one line.
 - **Logging a cooking** has the verdict beside the day, and the change beside what to try next time.
 - **The lists of cookings and versions** are wider. Settings and the screens for signing in stay one strip, below the bar.

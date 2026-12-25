@@ -7,12 +7,14 @@ import { Beside, Heading, Paragraph, Part, Prose, Quiet } from '@/ui';
 
 interface RecipeTextProps {
   content: RecipeContent;
+  /** What belongs to the recipe itself, straight below its steps and notes at every width. */
+  below_steps?: ReactNode;
   /** What follows the recipe. A wide window has it beside the steps. */
   children?: ReactNode;
 }
 
 /** What a recipe says, below its title. It may be a stranger's words, so it is only ever text. */
-export function RecipeText({ content, children }: RecipeTextProps) {
+export function RecipeText({ content, below_steps, children }: RecipeTextProps) {
   const theme = useTheme();
   const words = [styles.words, { color: theme.text }];
   const facts = [
@@ -58,6 +60,7 @@ export function RecipeText({ content, children }: RecipeTextProps) {
               <Paragraph>{content.notes}</Paragraph>
             </>
           )}
+          {below_steps}
         </Part>
         {children && <Part width="side">{children}</Part>}
       </Beside>

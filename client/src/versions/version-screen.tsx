@@ -16,6 +16,7 @@ import {
   useLoaded,
   useSend,
 } from '@/ui';
+import { CheckSection } from './check-section';
 import { madeWords } from './version-words';
 
 /** One version in full, and the way to make it the household's own. */
@@ -62,7 +63,17 @@ export function VersionScreen() {
         </Actions>
       )}
       <Problem words={problem} />
-      <RecipeText content={version.content} />
+      <RecipeText
+        content={version.content}
+        below_steps={
+          <CheckSection
+            key={version.id}
+            recipe_id={recipe_id}
+            version={version}
+            onChecked={reload}
+          />
+        }
+      />
       <TextLink href={`/recipes/${recipe_id}`}>Back to the recipe</TextLink>
     </Page>
   );

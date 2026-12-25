@@ -1,9 +1,14 @@
 import { setTimeout as wait } from 'node:timers/promises';
 
-import { recipeContentSchema, type RecipeContent } from '@forkthisrecipe/shared';
+import {
+  recipeContentSchema,
+  type RecipeContent,
+  type VersionFindings,
+} from '@forkthisrecipe/shared';
 
 import type {
   AiSpend,
+  CheckOutcome,
   Page,
   PageReader,
   ReadOutcome,
@@ -23,12 +28,24 @@ export const PANCAKES: RecipeContent = recipeContentSchema.parse({
   steps: ['Mix everything.', 'Fry in a hot pan.'],
 });
 
+export const FINDINGS: VersionFindings = {
+  summary: 'The batter is too dry.',
+  findings: [
+    {
+      kind: 'proportion',
+      text: 'There is no liquid for the flour.',
+      step_number: 1,
+      ingredient_name: 'flour',
+    },
+  ],
+};
+
 type Rewriting = Awaited<ReturnType<RecipeAi['rewrite']>>;
 
 /** An AI for tests: gives the answers it holds, and keeps what it was asked. */
 export function standInRecipeAi() {
   const stand_in = {
-    asked: [] as { kind: 'video' | 'text' | 'rewrite'; about: string }[],
+    asked: [] as { kind: 'video' | 'text' | 'rewrite' | 'check'; about: string }[],
     /** Gives the next answers. A test replaces it to fail, or to do something meanwhile. */
     read: async (): Promise<ReadOutcome> => ({ kind: 'recipe', content: PANCAKES, spend: SPEND }),
     revise: async (content: RecipeContent, change_note: string): Promise<Rewriting> => ({
@@ -37,6 +54,10 @@ export function standInRecipeAi() {
       change_summary: change_note,
       spend: SPEND,
     }),
+    inspect: async (
+      _content: RecipeContent,
+      _earlier: RecipeContent | null,
+    ): Promise<CheckOutcome> => ({ check: FINDINGS, spend: SPEND }),
     readVideo(watch_url: string) {
       stand_in.asked.push({ kind: 'video', about: watch_url });
       return stand_in.read();
@@ -49,13 +70,17 @@ export function standInRecipeAi() {
       stand_in.asked.push({ kind: 'rewrite', about: change_note });
       return stand_in.revise(content, change_note);
     },
+    check(content: RecipeContent, earlier: RecipeContent | null) {
+      stand_in.asked.push({ kind: 'check', about: content.title });
+      return stand_in.inspect(content, earlier);
+    },
   };
   return stand_in satisfies RecipeAi;
 }
 
 /** Makes the AI slow enough that a second request arrives while it works on the first. */
 export function slowDown(recipe_ai: ReturnType<typeof standInRecipeAi>): void {
-  const { read, revise } = recipe_ai;
+  const { read, revise, inspect } = recipe_ai;
   recipe_ai.read = async () => {
     await wait(250);
     return read();
@@ -63,6 +88,10 @@ export function slowDown(recipe_ai: ReturnType<typeof standInRecipeAi>): void {
   recipe_ai.revise = async (...asked) => {
     await wait(250);
     return revise(...asked);
+  };
+  recipe_ai.inspect = async (...asked) => {
+    await wait(250);
+    return inspect(...asked);
   };
 }
 

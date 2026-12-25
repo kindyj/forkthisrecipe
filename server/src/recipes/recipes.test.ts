@@ -65,7 +65,11 @@ test('a typed recipe needs no AI, and the whole household has it', async (t) => 
     is_current: true,
   };
   assert.deepEqual(versions, [summary]);
-  assert.deepEqual(current_version, { ...summary, content: recipeContentSchema.parse(content) });
+  assert.deepEqual(current_version, {
+    ...summary,
+    content: recipeContentSchema.parse(content),
+    check: null,
+  });
   assert.deepEqual(await readRecipe(bob, recipe), recipe);
   assert.equal(server.recipe_ai.asked.length, 0);
   assert.deepEqual(await (await ada.api('GET', '/ai-allowance')).json(), {

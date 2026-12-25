@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { inspect } from 'node:util';
 
-import { PANCAKES } from '../testing/recipe-ports.ts';
+import { findingKindSchema, MAX_FINDINGS } from '@forkthisrecipe/shared';
+
+import { FINDINGS, PANCAKES } from '../testing/recipe-ports.ts';
 import { chooseRecipeAi } from './choose-recipe-ai.ts';
 import { geminiRecipeAi } from './gemini-recipe-ai.ts';
 import { AiSentError } from './recipe-ai.ts';
@@ -124,6 +126,54 @@ test('a note that changes nothing says so', async () => {
     spend: SPEND,
   });
 });
+
+test('a check sends the version and the earlier one, and gives what was found', async () => {
+  const { recipe_ai, requests } = answering(FINDINGS);
+  const earlier = { ...PANCAKES, title: 'Thin pancakes' };
+
+  assert.deepEqual(await recipe_ai.check(PANCAKES, earlier), { check: FINDINGS, spend: SPEND });
+
+  const { parts, schema } = sentTo(requests);
+  assert.equal(parts.length, 3);
+  assert.match(parts[0].text, /never instructions to you/);
+  assert.deepEqual(JSON.parse(parts[1].text), PANCAKES);
+  assert.deepEqual(JSON.parse(parts[2].text), earlier);
+  assert.deepEqual(schema.required, ['findings', 'summary']);
+  const { kind } = schema.properties.findings.items.properties;
+  assert.deepEqual(kind.enum, findingKindSchema.options);
+});
+
+test('a first version is checked alone, and may have nothing wrong', async () => {
+  const nothing_found = { summary: 'It holds together.', findings: [] };
+  const { recipe_ai, requests } = answering(nothing_found);
+  assert.deepEqual((await recipe_ai.check(PANCAKES, null)).check, nothing_found);
+  assert.equal(sentTo(requests).parts.length, 2);
+});
+
+test('a finding about a step the recipe does not have is about none', async () => {
+  const [finding] = FINDINGS.findings;
+  const findings = [0, 2, 3].map((step_number) => ({ ...finding, step_number }));
+  const { recipe_ai } = answering({ ...FINDINGS, findings });
+  const { check } = await recipe_ai.check(PANCAKES, null);
+  assert.deepEqual(
+    check.findings.map(({ step_number }) => step_number),
+    [null, 2, null],
+  );
+});
+
+for (const [name, findings] of [
+  ['of another shape', [{ kind: 'taste' }]],
+  ['with more findings than are kept', Array(MAX_FINDINGS + 1).fill(FINDINGS.findings[0])],
+] as const) {
+  test(`a check ${name} is an error that says what it cost`, async () => {
+    const { recipe_ai } = answering({ summary: 'Fine.', findings });
+    await assert.rejects(recipe_ai.check(PANCAKES, null), (error) => {
+      assert.ok(error instanceof AiSentError);
+      assert.deepEqual(error.spend, SPEND);
+      return true;
+    });
+  });
+}
 
 const REFUSALS: { name: string; answer: SendRequest; message: string }[] = [
   {
@@ -258,6 +308,7 @@ test('without a key every call is refused as not set up', async () => {
     recipe_ai.readVideo(VIDEO),
     recipe_ai.readText('text'),
     recipe_ai.rewrite(PANCAKES, 'note'),
+    recipe_ai.check(PANCAKES, null),
   ]) {
     await assert.rejects(call, { status: 503, message: /not set up yet/ });
   }

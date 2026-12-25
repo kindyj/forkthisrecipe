@@ -1,3 +1,5 @@
+import { findingKindSchema } from '@forkthisrecipe/shared';
+
 const TEXT = { type: 'string' };
 const OPTIONAL_TEXT = { type: ['string', 'null'] };
 const OPTIONAL_MINUTES = { type: ['integer', 'null'] };
@@ -30,6 +32,20 @@ export const REWRITE_SCHEMA = objectSchema({
   is_changed: { type: 'boolean' },
   change_summary: TEXT,
   ...CONTENT_PROPERTIES,
+});
+
+/** Mirrors `versionFindingsSchema`. The summary comes last, once the findings are written. */
+export const CHECK_SCHEMA = objectSchema({
+  findings: {
+    type: 'array',
+    items: objectSchema({
+      kind: { type: 'string', enum: findingKindSchema.options },
+      text: TEXT,
+      step_number: { type: ['integer', 'null'] },
+      ingredient_name: OPTIONAL_TEXT,
+    }),
+  },
+  summary: TEXT,
 });
 
 export type GeminiPart = { text: string } | { file_data: { file_uri: string } };

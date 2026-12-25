@@ -13,6 +13,7 @@ import { sentCursor } from '../pages.ts';
 import { parseBody } from '../reply-error.ts';
 import { sourceReader, type SourceReaderOptions } from '../sources/index.ts';
 import { importRecipe, recipePaster } from './adding.ts';
+import { versionChecker } from './checking.ts';
 import { addRecipe, getRecipe, hasRecipe, listRecipes, recipeNotFound } from './recipes.ts';
 import {
   addCurrentVersion,
@@ -31,6 +32,7 @@ export function recipeRoutes(options: RecipeOptions): Router {
   const { database, clock, countAttempt } = options;
   const readSource = sourceReader(options);
   const pasteRecipe = recipePaster(options);
+  const checkVersion = versionChecker(options);
   const router = Router();
 
   router.get(
@@ -103,6 +105,15 @@ export function recipeRoutes(options: RecipeOptions): Router {
     signedIn(options, (member, request, response) => {
       const version_id = String(request.params.version_id);
       response.json(getVersion(database, keyOf(member, request), version_id));
+    }),
+  );
+
+  router.post(
+    '/recipes/:recipe_id/versions/:version_id/check',
+    signedIn(options, async (member, request, response) => {
+      const version_id = String(request.params.version_id);
+      countAttempt('version_check', request);
+      response.json(await checkVersion(member, keyOf(member, request), version_id));
     }),
   );
 

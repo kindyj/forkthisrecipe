@@ -107,6 +107,9 @@ export async function openScreen(
     links: () => container.links,
     /** Whether things that start with these words stand beside each other, in this order. */
     hasRow: (...starts: string[]) => findRow(container, starts) !== undefined,
+    /** The words of each thing in the row that `hasRow` finds. */
+    rowOf: (...starts: string[]) =>
+      findRow(container, starts)?.childNodes.map(({ textContent }) => textContent.trim()),
     /** What stays on the page while the rest scrolls. */
     keptInView: () => keptInView(container),
     /** Makes the window wider or narrower. */

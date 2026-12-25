@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { versionCheckSchema } from './checks.ts';
 import { creditSchema } from './sources.ts';
 import { cookedSchema, openNextTimeNoteSchema } from './cookings.ts';
 import { cursorSchema, recipeContentSchema } from './recipe-content.ts';
@@ -22,8 +23,15 @@ export const versionSummarySchema = z.object({
   is_current: z.boolean(),
 });
 
-/** What `GET /api/recipes/:recipe_id/versions/:version_id` answers. */
-export const versionSchema = versionSummarySchema.extend({ content: recipeContentSchema });
+/**
+ * What `GET /api/recipes/:recipe_id/versions/:version_id` answers, and
+ * `POST /api/recipes/:recipe_id/versions/:version_id/check`, which takes no body.
+ */
+export const versionSchema = versionSummarySchema.extend({
+  content: recipeContentSchema,
+  /** Null until a member has the version checked. */
+  check: versionCheckSchema.nullable(),
+});
 
 /** What `GET /api/recipes/:recipe_id/versions` answers, the newest first. */
 export const versionListSchema = z.object({

@@ -1,4 +1,4 @@
-import type { RecipeContent } from '@forkthisrecipe/shared';
+import type { RecipeContent, VersionFindings } from '@forkthisrecipe/shared';
 
 import { ReplyError } from '../reply-error.ts';
 
@@ -18,12 +18,19 @@ export type RewriteOutcome =
   /** The note does not say what to change, such as "everybody liked it". */
   | { kind: 'no_change'; spend: AiSpend };
 
+export interface CheckOutcome {
+  check: VersionFindings;
+  spend: AiSpend;
+}
+
 /** Every call is paid for. One that fails throws, an `AiSentError` if it may have been paid for. */
 export interface RecipeAi {
   readVideo(watch_url: string): Promise<ReadOutcome>;
   /** Reads a web page's text or what a member pasted. */
   readText(text: string): Promise<ReadOutcome>;
   rewrite(content: RecipeContent, change_note: string): Promise<RewriteOutcome>;
+  /** Looks for problems in a recipe. `earlier` is what it said before it was changed, if known. */
+  check(content: RecipeContent, earlier: RecipeContent | null): Promise<CheckOutcome>;
 }
 
 /**

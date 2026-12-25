@@ -1,9 +1,20 @@
-import { recipeContentSchema } from '@forkthisrecipe/shared';
+import {
+  findingSchema,
+  MAX_FINDINGS,
+  recipeContentSchema,
+  versionFindingsSchema,
+} from '@forkthisrecipe/shared';
 import { z } from 'zod';
 
 import { readBoundedJson } from './bounded-body.ts';
-import { geminiBody, READ_SCHEMA, REWRITE_SCHEMA, type GeminiPart } from './gemini-body.ts';
-import { REWRITE_PROMPT, TEXT_PROMPT, VIDEO_PROMPT } from './gemini-prompts.ts';
+import {
+  CHECK_SCHEMA,
+  geminiBody,
+  READ_SCHEMA,
+  REWRITE_SCHEMA,
+  type GeminiPart,
+} from './gemini-body.ts';
+import { CHECK_PROMPT, REWRITE_PROMPT, TEXT_PROMPT, VIDEO_PROMPT } from './gemini-prompts.ts';
 import { AiSentError, type AiSpend, type ReadOutcome, type RecipeAi } from './recipe-ai.ts';
 import { failureName, type SendRequest } from './send-request.ts';
 
@@ -65,6 +76,11 @@ const rewriteAnswerSchema = z.union([
     change_summary: z.string().trim().min(1).max(300),
   }),
 ]);
+
+/** Takes any step number, so that a wrong one is dropped without the rest of the answer. */
+const checkAnswerSchema = versionFindingsSchema.extend({
+  findings: z.array(findingSchema.extend({ step_number: z.int().nullable() })).max(MAX_FINDINGS),
+});
 
 /**
  * Asks Google's Gemini over HTTPS. https://ai.google.dev/api/generate-content
@@ -163,6 +179,19 @@ export function geminiRecipeAi({
       if (!answer.is_changed) return { kind: 'no_change', spend };
       const { change_summary } = answer;
       return { kind: 'recipe', content: recipeContentSchema.parse(answer), change_summary, spend };
+    },
+    async check(content, earlier) {
+      const recipes = earlier ? [content, earlier] : [content];
+      const { answer, spend } = await ask(
+        [{ text: CHECK_PROMPT }, ...recipes.map((recipe) => ({ text: JSON.stringify(recipe) }))],
+        { json_schema: CHECK_SCHEMA, schema: checkAnswerSchema, timeout_ms: TEXT_TIMEOUT_MS },
+      );
+      const hasStep = (number: number) => number >= 1 && number <= content.steps.length;
+      const findings = answer.findings.map(({ step_number, ...finding }) => ({
+        ...finding,
+        step_number: step_number !== null && hasStep(step_number) ? step_number : null,
+      }));
+      return { check: { summary: answer.summary, findings }, spend };
     },
   };
 }
