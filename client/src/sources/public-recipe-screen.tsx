@@ -66,7 +66,7 @@ function PublicRecipe({ source, onHidden }: { source: Source; onHidden: () => vo
   return (
     <Page title={source.content.title}>
       <Paragraph>
-        {`This recipe is by ${source.creator_name ?? 'whoever made the original'}. The wording is ours, written from their ${original}.`}
+        {`This recipe is by ${source.creator_name ?? 'whoever made the original'}. It was rewritten by AI from their ${original}.`}
       </Paragraph>
       <SaveButton source={source} />
       <RecipeText content={source.content} />
