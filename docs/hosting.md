@@ -200,8 +200,7 @@ The individual-file deploy: [Microsoft](https://learn.microsoft.com/en-us/azure/
 
 ## Not in place yet
 
-- A sign-in with Google has not been tried on the live site (#23).
-- The app at Google is in Testing status (#23). That does not limit who can sign in: the app asks only for `openid email`, and Google exempts such requests from the test-user list ([Google](https://support.google.com/cloud/answer/15549945), read 2026-12-25).
+- The app at Google was in Testing status when signing in with Google was set up. That does not limit who can sign in: the app asks only for `openid email`, and Google exempts such requests from the test-user list ([Google](https://support.google.com/cloud/answer/15549945), read 2026-12-25).
 - `SQLITE_JOURNAL`: the setting on the host, and the server reading it.
 - [Restoring a backup](#restoring-a-backup) onto the host (#6). The daily backup works: the first arrived on 2026-12-25, about 5 seconds after it was begun for a database of 240 KB. Downloaded to a PC, it passed `integrity_check` and the server started from it. Steps 2 to 6, which replace the live database, have not been tried. Azure also keeps its own snapshots of `/home` on this plan for 30 days in the same datacentre ([Microsoft](https://learn.microsoft.com/en-us/azure/app-service/manage-backup), read 2026-12-24). A restore from one has not been tried.
 - An iPhone build (#20).
