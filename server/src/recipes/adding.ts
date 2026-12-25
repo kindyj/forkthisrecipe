@@ -7,13 +7,22 @@ import type {
 
 import { useAi } from '../allowance/index.ts';
 import type { SignedInMember } from '../auth/index.ts';
+import { checkStillInHousehold } from '../households/index.ts';
+import type { Database } from '../ports/index.ts';
 import {
+  HiddenSourceError,
   parseLink,
   recipeOf,
   type ReadSource,
   type SourceReaderOptions,
 } from '../sources/index.ts';
-import { addRecipe, findRecipeFromSource, getRecipe, hasRecipe } from './recipes.ts';
+import {
+  addRecipe,
+  findRecipeFromHidden,
+  findRecipeFromSource,
+  getRecipe,
+  hasRecipe,
+} from './recipes.ts';
 
 interface Added {
   recipe: Recipe;
@@ -33,10 +42,31 @@ export async function importRecipe(
     const recipe = getRecipe(database, { household_id, recipe_id: kept_id });
     return { recipe, is_new: false };
   }
-  const source = await readSource(link, member);
+  let source;
+  try {
+    source = await readSource(link, member);
+  } catch (error) {
+    if (!(error instanceof HiddenSourceError)) throw error;
+    return { recipe: getOwnCopy(database, member, error), is_new: false };
+  }
   const adding = { member, now_ms: clock.now().getTime() };
   const { content } = source;
   return addRecipe(database, adding, { id: sent.id, content, made_by: 'import', source });
+}
+
+/** The household's own recipe from a source that was refused as hidden, or else that refusal. */
+function getOwnCopy(
+  database: Database,
+  member: SignedInMember,
+  refusal: HiddenSourceError,
+): Recipe {
+  const { household_id } = member;
+  return database.transaction(() => {
+    checkStillInHousehold(database, member);
+    const recipe_id = findRecipeFromHidden(database, household_id, refusal.canonical_url);
+    if (recipe_id === undefined) throw refusal;
+    return getRecipe(database, { household_id, recipe_id });
+  });
 }
 
 export type PasteRecipe = (member: SignedInMember, sent: PasteRecipeRequest) => Promise<Added>;

@@ -15,7 +15,7 @@ import { checkStillInHousehold } from '../households/index.ts';
 import type { Database } from '../ports/index.ts';
 import { PAGE_SIZE, pageOf, readTimeCursor, timeCursor } from '../pages.ts';
 import { ReplyError } from '../reply-error.ts';
-import { findCredit } from '../sources/index.ts';
+import { findCredit, hiddenPageCondition } from '../sources/index.ts';
 import { getVersion, insertVersion, listVersions, type RecipeKey } from './versions.ts';
 
 const summaryColumnsSchema = z.object({
@@ -146,6 +146,27 @@ export function findRecipeFromSource(
     `SELECT recipes.id FROM recipes JOIN sources ON sources.id = recipes.source_id
      WHERE recipes.household_id = ? AND sources.canonical_url = ?`,
     ...[household_id, canonical_url],
+  );
+  return row && z.object({ id: z.string() }).parse(row).id;
+}
+
+/**
+ * The household's recipe from a source that is refused as hidden, if it saved one: from the address
+ * itself, or else the newest from the same page under another query.
+ */
+export function findRecipeFromHidden(
+  database: Database,
+  household_id: string,
+  canonical_url: string,
+): string | undefined {
+  const kept_id = findRecipeFromSource(database, household_id, canonical_url);
+  const hidden = hiddenPageCondition(canonical_url);
+  if (kept_id !== undefined || !hidden) return kept_id;
+  const row = database.get(
+    `SELECT recipes.id FROM recipes JOIN sources ON sources.id = recipes.source_id
+     WHERE recipes.household_id = ? AND ${hidden.condition}
+     ORDER BY recipes.created_at_ms DESC, recipes.id DESC LIMIT 1`,
+    ...[household_id, ...hidden.values],
   );
   return row && z.object({ id: z.string() }).parse(row).id;
 }

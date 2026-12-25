@@ -47,19 +47,29 @@ export function findSourceByUrl(database: Database, canonical_url: string): Sour
 }
 
 /**
- * Whether the page of a web address is hidden, whatever query it was hidden or is asked for with. At
- * the top of a site the query can be all that tells pages apart, so there it counts.
+ * The SQL that picks the hidden sources of a web address's page, whatever query they were hidden or
+ * are asked for with. At the top of a site the query can be all that tells pages apart, so there it
+ * counts and the answer is undefined.
  */
-export function isPageHidden(database: Database, canonical_url: string): boolean {
+export function hiddenPageCondition(
+  canonical_url: string,
+): { condition: string; values: string[] } | undefined {
   const [page = ''] = canonical_url.split('?');
-  if (new URL(page).pathname === '/') return false;
+  if (new URL(page).pathname === '/') return undefined;
   // Every address that starts with the page's and a `?` sorts from there up to the next character.
-  const row = database.get(
-    `SELECT id FROM sources WHERE kind = 'web' AND is_hidden = 1
-       AND (canonical_url = ? OR (canonical_url >= ? AND canonical_url < ?)) LIMIT 1`,
-    ...[page, `${page}?`, `${page}@`],
-  );
-  return row !== undefined;
+  return {
+    condition: `sources.kind = 'web' AND sources.is_hidden = 1 AND (sources.canonical_url = ?
+       OR (sources.canonical_url >= ? AND sources.canonical_url < ?))`,
+    values: [page, `${page}?`, `${page}@`],
+  };
+}
+
+/** Whether the page of a web address is hidden. */
+export function isPageHidden(database: Database, canonical_url: string): boolean {
+  const hidden = hiddenPageCondition(canonical_url);
+  if (!hidden) return false;
+  const { condition, values } = hidden;
+  return database.get(`SELECT id FROM sources WHERE ${condition} LIMIT 1`, ...values) !== undefined;
 }
 
 export function findCredit(database: Database, source_id: string): Credit | undefined {

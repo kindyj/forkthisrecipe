@@ -2,6 +2,7 @@ import type { RecipeContent, Source } from '@forkthisrecipe/shared';
 
 import { OutOfAllowanceError, useAi, type AllowanceOptions } from '../allowance/index.ts';
 import type { SignedInMember } from '../auth/index.ts';
+import { LeftHouseholdError } from '../households/index.ts';
 import {
   PageError,
   type Database,
@@ -28,6 +29,16 @@ interface CreditedReading {
 /** Has the AI read a link with one of a member's uses. */
 type AskAi = (member: SignedInMember) => Promise<CreditedReading>;
 
+/** Answers 410 for a source that is hidden, or a page that is, and says which address it was. */
+export class HiddenSourceError extends ReplyError {
+  readonly canonical_url: string;
+
+  constructor(canonical_url: string) {
+    super(410, 'This recipe was taken off the site on request, so it cannot be added.');
+    this.canonical_url = canonical_url;
+  }
+}
+
 /** Reads a link a member sent, or answers 400 with what is wrong with it. */
 export function parseLink(url: string): ReadableLink {
   const link = readLink(url);
@@ -40,10 +51,7 @@ function findKept(database: Database, { kind, canonical_url }: ReadableLink): So
   const kept = findSourceByUrl(database, canonical_url);
   if (kept && !kept.is_hidden) return kept;
   if (kept || (kind === 'web' && isPageHidden(database, canonical_url))) {
-    throw new ReplyError(
-      410,
-      'This recipe was taken off the site on request, so it cannot be added.',
-    );
+    throw new HiddenSourceError(canonical_url);
   }
   return undefined;
 }
@@ -77,8 +85,10 @@ export function sourceReader(options: SourceReaderOptions): ReadSource {
       try {
         return await others_reading;
       } catch (error) {
-        // Whoever began it had no uses left. This member may have some.
-        if (!(error instanceof OutOfAllowanceError)) throw error;
+        // Whoever began it had no uses left, or is gone. This member may have some, and be here.
+        const is_theirs_alone =
+          error instanceof OutOfAllowanceError || error instanceof LeftHouseholdError;
+        if (!is_theirs_alone) throw error;
         return readOnce(link, member, askAi);
       }
     }

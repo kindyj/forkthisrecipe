@@ -1,8 +1,9 @@
 export {
+  HiddenSourceError,
   parseLink,
   recipeOf,
   sourceReader,
   type ReadSource,
   type SourceReaderOptions,
 } from './reading.ts';
-export { findCredit } from './sources.ts';
+export { findCredit, hiddenPageCondition } from './sources.ts';

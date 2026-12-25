@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import type { SignedInMember } from '../auth/index.ts';
+import { checkStillInHousehold } from '../households/index.ts';
 import { AiSentError, type AiSpend, type Database, type Ports } from '../ports/index.ts';
 import { ReplyError } from '../reply-error.ts';
 import { readStanding, type AllowanceLimits, type Standing } from './limits.ts';
@@ -40,6 +41,7 @@ export class AiFailedError extends ReplyError {
 /**
  * Asks the AI on a member's behalf and counts it as one use. The use is taken before asking, so that
  * requests sent together cannot pass the limit, and given back unless the AI may have been paid.
+ * The caller may have waited for a page first, so the member is checked again as it is taken.
  */
 export async function useAi<Outcome extends { spend: AiSpend }>(
   { database, clock, allowance_limits, log_error }: AllowanceOptions,
@@ -48,6 +50,7 @@ export async function useAi<Outcome extends { spend: AiSpend }>(
 ): Promise<Outcome> {
   const now_ms = clock.now().getTime();
   const use_id = database.transaction(() => {
+    checkStillInHousehold(database, member);
     const standing = readStanding(database, allowance_limits, { member, now_ms });
     if (standing.spent) throw new OutOfAllowanceError(standing, now_ms);
     return takeUse(database, { member_id: member.id, tier: standing.tier, kind, now_ms });

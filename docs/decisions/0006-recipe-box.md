@@ -59,7 +59,7 @@ A reply called **Recipe** is `recipeSchema`: the recipe's place in the box, its 
 | 404    | `That recipe is not in your recipe box.`                                                 | Any `:recipe_id`                                      |
 | 404    | `That version is not in your recipe box.`                                                | Any `:version_id`, and a `version_id` in a request    |
 | 409    | `That id belongs to a version of another recipe.`                                        | Adding a version                                      |
-| 409    | `You left the household before this was saved. Try again.`                               | The member moved while the AI was at work             |
+| 409    | `You left the household before this was saved. Try again.`                               | The member moved during the wait for a page or the AI |
 | 410    | `This recipe was taken off the site on request, so it cannot be added.`                  | Import of a hidden source the household does not have |
 | 422    | `No recipe was found there. You can type it in instead.`                                 | Import and pasted text. It is counted as a use        |
 | 422    | `That page could not be read. Check the link, or paste the recipe as text instead.`      | Import of a web page. Not counted                     |
@@ -75,7 +75,7 @@ Both kinds of 429 carry a `Retry-After` header in seconds.
 - **YouTube:** `youtube.com/watch?v=`, `youtube.com/shorts/`, `m.youtube.com` and `youtu.be/` all lead to the source `https://www.youtube.com/watch?v=<id>`.
 - **Web:** two links are the same source when they match after the fragment, `utm_*`, `fbclid` and `gclid` are dropped, the host is lower-cased and slashes at the end of the path are removed: `https://example.com/pancakes`, not `…/pancakes/`.
 - **A web link is followed before the AI is asked,** and the source is kept under the address it leads to, in the same form. Two links that lead to one page share its source. A link that leads to a YouTube video is that video's, and one that leads to TikTok or Instagram gets their 400.
-- **A hidden page stays hidden with any query and with or without a slash at its end,** both for the link that was sent and for the address it leads to: 410. Only at the top of a site, as in `https://example.com/?p=123`, does the query tell pages apart. A source that is not hidden stays available to import.
+- **A hidden page stays hidden with any query and with or without a slash at its end,** both for the link that was sent and for the address it leads to: 410. Only at the top of a site, as in `https://example.com/?p=123`, does the query tell pages apart. A household that saved the page gets its own recipe instead of the 410, by any of these links. A source that is not hidden stays available to import.
 
 ## Cookings
 
