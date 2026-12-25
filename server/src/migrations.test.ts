@@ -330,6 +330,23 @@ const BAD_TABLES = {
     earlier_id TEXT,
     PRIMARY KEY (household_id, id),
     FOREIGN KEY (household_id, earlier_id) REFERENCES bad (household_id, id) ON DELETE RESTRICT`,
+  'keeps a member from being deleted before another': `
+    household_id TEXT NOT NULL REFERENCES households (id) ON DELETE CASCADE,
+    id TEXT NOT NULL,
+    invited_by_id TEXT,
+    PRIMARY KEY (household_id, id),
+    FOREIGN KEY (household_id, invited_by_id) REFERENCES bad (household_id, id)`,
+  'keeps a recipe from being deleted before its copy': `
+    household_id TEXT NOT NULL REFERENCES households (id) ON DELETE CASCADE,
+    id TEXT NOT NULL,
+    copied_from_id TEXT,
+    added_by_member_id TEXT REFERENCES members (id) ON DELETE SET NULL,
+    PRIMARY KEY (household_id, id),
+    FOREIGN KEY (household_id, copied_from_id) REFERENCES bad (household_id, id)`,
+  'keeps a row of another table from being deleted': `
+    household_id TEXT NOT NULL REFERENCES households (id) ON DELETE CASCADE,
+    recipe_id TEXT,
+    FOREIGN KEY (household_id, recipe_id) REFERENCES recipes (household_id, id)`,
   'needs a member it would lose': `
     household_id TEXT NOT NULL REFERENCES households (id) ON DELETE CASCADE,
     member_id TEXT NOT NULL REFERENCES members (id) ON DELETE SET NULL`,
