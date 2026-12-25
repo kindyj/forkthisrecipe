@@ -36,6 +36,11 @@ for (const [name, videos] of [
 
 for (const [name, given, video] of [
   ['only the larger file', { sd_url: null }, { url: REEL_HD_URL, duration_secs: 61.25 }],
+  [
+    'a larger file of another kind',
+    { hd_url: { uri: 1 } },
+    { url: REEL_VIDEO_URL, duration_secs: 61.25 },
+  ],
   ['no file', { sd_url: null, hd_url: null }, null],
   ['a file that is not https', { sd_url: 'http://video.fbcdn.net/a.mp4', hd_url: null }, null],
   ['a length of nothing', { duration_ms: 0 }, { url: REEL_VIDEO_URL, duration_secs: null }],
@@ -92,3 +97,12 @@ for (const address of [
     assert.equal(pageFromFacebook(html, address).video?.url, REEL_VIDEO_URL);
   });
 }
+
+test('a page can name its reel in an address with several parameters', () => {
+  const html = facebookHtml(
+    { ...TOAST, url: `https://www.facebook.com/watch/?x=1&v=${REEL_ID}` },
+    { videos: [REEL_VIDEO] },
+  );
+  assert.ok(html.includes(`?x=1&amp;v=${REEL_ID}`));
+  assert.equal(pageFromFacebook(html, REEL_URL).video?.url, REEL_VIDEO_URL);
+});

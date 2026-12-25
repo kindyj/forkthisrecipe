@@ -9,8 +9,8 @@ import { findInScripts } from './script-data.ts';
  * and the sound as files apart, so it is not used.
  */
 const filesSchema = z.object({
-  browser_native_sd_url: z.string().nullish(),
-  browser_native_hd_url: z.string().nullish(),
+  browser_native_sd_url: z.unknown().optional(),
+  browser_native_hd_url: z.unknown().optional(),
 });
 const playedSchema = z.object({ playable_duration_in_ms: z.number().positive() });
 

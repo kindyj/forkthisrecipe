@@ -14,8 +14,8 @@ import { findPostSite, type PostSite } from './links.ts';
 import type { VideoSlots } from './video-slots.ts';
 
 /**
- * Longer than all but 2 of the 45 videos measured on 2026-12-25, most of them under 2 minutes. Google counts about 100 tokens
- * for each second of a video, so this is what bounds the cost of one.
+ * Longer than all but 2 of the 45 videos measured on 2026-12-25, most of them under 2 minutes.
+ * Google counts about 100 tokens for each second of a video, so this is what bounds the cost of one.
  */
 const MAX_WATCHED_SECS = 300;
 /**

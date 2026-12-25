@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { facebookHtml, PAGE_ADDRESS } from '../testing/facebook-html.ts';
+import { facebookHtml, PAGE_ADDRESS, REEL_VIDEO } from '../testing/facebook-html.ts';
 import { pageFromFacebook } from './facebook-page.ts';
 
 const CAPTION = `Lentil soup for a cold day 🍲
@@ -65,6 +65,15 @@ for (const [caption, description, text] of [
     assert.deepEqual([page.text, page.author_name], [text, 'Cook Example']);
   });
 }
+
+test('the description is the caption when the title does not have it', () => {
+  const html = facebookHtml(
+    { title: '9 views | Something else | Cook Example', description: 'Toast.\nMix...' },
+    { owners: ['Cook Example'], videos: [REEL_VIDEO] },
+  );
+  const { text, author_name } = pageFromFacebook(html);
+  assert.deepEqual([text, author_name], ['Toast.\nMix', 'Cook Example']);
+});
 
 test('a caption with no creator after it is kept whole', () => {
   const page = pageFromFacebook(

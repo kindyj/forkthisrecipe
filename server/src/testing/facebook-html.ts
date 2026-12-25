@@ -2,7 +2,8 @@
 export interface FacebookVideo {
   id: string;
   sd_url?: string | null;
-  hd_url?: string | null;
+  /** A test may give what is no address. */
+  hd_url?: unknown;
   duration_ms?: number;
 }
 

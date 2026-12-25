@@ -37,7 +37,12 @@ export function pageFromFacebook(html: string, url?: string): PageContent {
 
   const title = tidy(properties.get('og:title') ?? '');
   const caption_start = tidy(properties.get('og:description') ?? '').replace(/\s*(?:\.{3}|…)$/, '');
-  const { caption, author_name } = splitTitle(html, title, caption_start);
+  const video = findReelVideo(html, reel_id);
+  const parts = splitTitle(html, title, caption_start);
+  // A title may not have the caption. The description is then what there is of it, though on a page
+  // without the reel's video it can be Facebook's own words, asking for a sign-in.
+  const caption = parts.caption || (video ? caption_start : '');
+  const { author_name } = parts;
   const creator_path = CREATOR_ADDRESS.exec(own_address)?.[1];
   return {
     text: caption.trim().slice(0, MAX_TEXT_LENGTH),
@@ -45,7 +50,7 @@ export function pageFromFacebook(html: string, url?: string): PageContent {
     title: null,
     author_name: author_name?.slice(0, MAX_NAME_LENGTH) ?? null,
     author_url: creator_path === undefined ? null : `https://www.facebook.com/${creator_path}`,
-    video: findReelVideo(html, reel_id),
+    video,
   };
 }
 
@@ -68,7 +73,7 @@ function splitTitle(
   caption_start: string,
 ): { caption: string; author_name: string | null } {
   const start = caption_start ? title.indexOf(caption_start) : -1;
-  // With no caption to tell where the counts end, only a name the page gives elsewhere is sure.
+  // Without the caption to tell where the counts end, only a name the page gives elsewhere is sure.
   if (start === -1) return { caption: '', author_name: findOwnerName(html, title, 0) };
   const rest = title.slice(start);
   const author_name =
