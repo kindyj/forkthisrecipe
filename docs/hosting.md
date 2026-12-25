@@ -2,7 +2,7 @@
 
 **The site has been live since its first deploy on 2026-12-25.** This page describes the setup that `scripts/deploy.sh` and `azure/origin-access.json` are written for. What is still missing is listed under [Not in place yet](#not-in-place-yet).
 
-**Every deploy, and every change to Azure or DNS, needs the owner's approval first** (see `CLAUDE.md`).
+**Every change to Azure or DNS needs the owner's approval first. So does a deploy, except the daily manager agent's unattended one** (see `CLAUDE.md`, "Hosting and deploys", for when that is allowed).
 
 ## The app and Cloudflare
 

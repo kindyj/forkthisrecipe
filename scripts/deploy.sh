@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Deploys the commit at the tip of main on GitHub to https://forkthisrecipe.com. Every
-# deploy needs the owner's approval first. Read docs/hosting.md before running it.
+# Deploys the commit at the tip of main on GitHub to https://forkthisrecipe.com. CLAUDE.md,
+# "Hosting and deploys", says who may run it. Read docs/hosting.md before running it.
 #   bash scripts/deploy.sh                      from Git Bash
 #   bash scripts/deploy.sh --dry-run            everything except the upload
 #   bash scripts/deploy.sh --dry-run <branch>   the same, for another branch on GitHub
