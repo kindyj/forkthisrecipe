@@ -72,7 +72,7 @@ test('the manifest names icons that are there, at the size it says, one of them 
     ],
   );
   assert.equal(manifest.name, 'Fork This Recipe');
-  assert.equal(manifest.short_name, 'Fork This Recipe');
+  assert.equal(manifest.short_name, 'Fork This');
   assert.equal(manifest.display, 'standalone');
   assert.deepEqual([manifest.id, manifest.start_url, manifest.scope], ['/', '/', '/']);
 });
