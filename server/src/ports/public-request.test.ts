@@ -6,6 +6,7 @@ import { brotliCompressSync, deflateSync, gzipSync } from 'node:zlib';
 
 import { readBoundedBody } from './bounded-body.ts';
 import { httpsPageReader } from './https-page-reader.ts';
+import { httpsVideoFiles } from './https-video-files.ts';
 import { PageError } from './page-reader.ts';
 import { publicRequest, type ResolveHost } from './public-request.ts';
 
@@ -108,6 +109,18 @@ test('sends the headers it is given and gives the answer back', async (t) => {
   });
 });
 
+test('says how long an answer is, unless it was compressed', async (t) => {
+  const lengthOf = async (headers: Record<string, string>, body: string | Buffer) => {
+    const response = await answerOf(t, (_request, answer) =>
+      answer.writeHead(200, { ...headers, 'content-length': body.length }).end(body),
+    );
+    await response.body?.cancel();
+    return response.headers.get('content-length');
+  };
+  assert.equal(await lengthOf({}, 'words'), '5');
+  assert.equal(await lengthOf({ 'content-encoding': 'gzip' }, gzipSync('words')), null);
+});
+
 test('gives a redirect back without following it', async (t) => {
   const response = await answerOf(t, (_request, answer) =>
     answer.writeHead(302, { location: '/elsewhere' }).end(),
@@ -179,3 +192,46 @@ test('stops waiting when it is told to', async (t) => {
   const waiting = send(`http://127.0.0.1:${port}/`, { headers: {}, signal });
   await assert.rejects(waiting, { name: 'TimeoutError' });
 });
+
+/** Opens a video that a server on this machine sends. */
+async function openVideo(t: TestContext, answer: RequestListener, timeout_ms: number) {
+  const { port } = await startServer(t, answer);
+  const resolveHost: ResolveHost = async () => ['1.1.1.1'];
+  const send = publicRequest(resolveHost, plain);
+  return httpsVideoFiles({
+    resolveHost,
+    sendRequest: (_url, init) => send(`http://127.0.0.1:${port}/`, init),
+    timeout_ms,
+  }).open('https://scontent.cdninstagram.com/reel.mp4');
+}
+
+const VIDEO_HEADERS = { 'content-type': 'video/mp4', 'content-length': '10' };
+
+test('a video that stops coming is given up while it is read', async (t) => {
+  const { content } = await openVideo(
+    t,
+    (_request, answer) => void answer.writeHead(200, VIDEO_HEADERS).write('half'),
+    300,
+  );
+  await assert.rejects(new Response(content).text());
+});
+
+test('a video nobody reads any more ends its connection', async (t) => {
+  let closed: Promise<void> | undefined;
+  const { content } = await openVideo(
+    t,
+    (_request, answer) => {
+      closed = new Promise((resolve) => answer.once('close', resolve));
+      answer.writeHead(200, VIDEO_HEADERS).write('half');
+    },
+    5000,
+  );
+  await content.cancel();
+  await closed;
+});
+
+test('a video whose host never answers is given up', (t) =>
+  assert.rejects(
+    openVideo(t, () => {}, 50),
+    PageError,
+  ));

@@ -11,7 +11,14 @@ import {
   type ReadOutcome,
 } from '../ports/index.ts';
 import { ReplyError } from '../reply-error.ts';
-import { isFacebookHost, isShortReelLink, readLink, type ReadableLink } from './links.ts';
+import {
+  isFacebookHost,
+  isInstagramHost,
+  isShareLink,
+  readLink,
+  type ReadableLink,
+} from './links.ts';
+import { askAboutPage } from './post-reading.ts';
 import { findSourceByUrl, insertSource, isPageHidden } from './sources.ts';
 
 export type SourceReaderOptions = Ports & AllowanceOptions;
@@ -107,8 +114,8 @@ export function sourceReader(options: SourceReaderOptions): ReadSource {
     });
     const final_link = parseLink(page.url);
     if (final_link.kind === 'youtube') return readSource(final_link, member);
-    // A reel is kept under its own address only, so that every link to it shares one source.
-    if (isShortReelLink(final_link)) throw unreadable(final_link);
+    // A reel or post is kept under its own address only, so that every link to it shares one source.
+    if (isShareLink(final_link)) throw unreadable(final_link);
     return findKept(database, final_link) ?? readOnce(final_link, member, pageAsker(options, page));
   };
 }
@@ -127,20 +134,25 @@ function videoAsker(options: SourceReaderOptions, { canonical_url }: ReadableLin
 }
 
 function pageAsker(options: SourceReaderOptions, page: Page): AskAi {
-  const { text, title, author_name, author_url } = page;
-  return async (member) => ({
-    outcome: await useAi(options, { member, kind: 'link' }, () => options.recipe_ai.readText(text)),
-    title,
-    creator_name: author_name,
-    creator_url: author_url,
-  });
+  const { title, author_name, author_url } = page;
+  return async (member) => {
+    const use = { member, kind: 'link' as const };
+    const outcome = await useAi(options, use, () => askAboutPage(options, page));
+    if (outcome.kind === 'unwatched') throw new ReplyError(422, outcome.refusal);
+    return { outcome, title, creator_name: author_name, creator_url: author_url };
+  };
 }
 
 /** One answer for every reason, so that it tells nothing about what is at the address. */
 function unreadable({ canonical_url }: ReadableLink): ReplyError {
-  const what = isFacebookHost(new URL(canonical_url).hostname)
-    ? 'That Facebook reel could not be read. It may be private, need a sign-in or have no caption.'
-    : 'That page could not be read.';
+  const host = new URL(canonical_url).hostname;
+  let what = 'That page could not be read.';
+  if (isFacebookHost(host)) {
+    what =
+      'That Facebook reel could not be read. It may be private, need a sign-in or have no caption.';
+  } else if (isInstagramHost(host)) {
+    what = 'That Instagram post could not be read. It may be private or need a sign-in.';
+  }
   return new ReplyError(422, `${what} Check the link, or paste the recipe as text instead.`);
 }
 

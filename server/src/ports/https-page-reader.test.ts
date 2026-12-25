@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { instagramHtml, POST_VIDEO_URL } from '../testing/instagram-html.ts';
 import { httpsPageReader } from './https-page-reader.ts';
 import { PageError } from './page-reader.ts';
 import type { ResolveHost, SendPageRequest } from './public-request.ts';
@@ -10,6 +11,7 @@ const HOSTS: Record<string, string[]> = {
   'other.example.com': ['8.8.8.8'],
   'www.facebook.com': ['8.8.4.4'],
   'fb.watch': ['8.8.4.4'],
+  'www.instagram.com': ['9.9.9.9'],
   'inside.example.com': ['10.0.0.5'],
   'mixed.example.com': ['1.1.1.1', '127.0.0.1'],
   'nowhere.example.com': [],
@@ -212,4 +214,38 @@ for (const [name, response] of [
 ] as [string, Response][]) {
   test(`refuses an answer from Facebook ${name}`, () =>
     assert.rejects(reading(REEL_URL, response).page, PageError));
+}
+
+const POST_URL = 'https://www.instagram.com/p/AbC-12_xYz9';
+
+test('reads an Instagram post, sending nothing about anybody', async () => {
+  const { page, requests } = reading(
+    'https://www.instagram.com/share/reel/BaC_d-1',
+    redirect('/reel/AbC-12_xYz9/?igsh=abc'),
+    html(instagramHtml({ video_url: POST_VIDEO_URL })),
+  );
+  const { url, text, video } = await page;
+  assert.deepEqual(
+    [url, text, video?.url],
+    ['https://www.instagram.com/reel/AbC-12_xYz9/?igsh=abc', 'Toast.', POST_VIDEO_URL],
+  );
+  for (const { init } of requests) {
+    assert.deepEqual(Object.keys(init.headers), ['accept', 'user-agent']);
+  }
+});
+
+test('an Instagram post with a video and no caption can be read', async () => {
+  const answer = html(instagramHtml({ caption: '', video_url: POST_VIDEO_URL }));
+  const { text, video } = await reading(POST_URL, answer).page;
+  assert.deepEqual([text, video?.url], ['', POST_VIDEO_URL]);
+});
+
+for (const [name, response] of [
+  ['with neither', html(instagramHtml({ caption: '' }))],
+  ['that asks for a sign-in', html('<title>Instagram</title><p>Log in to continue.</p>')],
+  ['that says to wait', new Response('Wait', { status: 429 })],
+  ['that leads elsewhere', redirect('https://blog.example.com/')],
+] as [string, Response][]) {
+  test(`refuses an answer from Instagram ${name}`, () =>
+    assert.rejects(reading(POST_URL, response).page, PageError));
 }

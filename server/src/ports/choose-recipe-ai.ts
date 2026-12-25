@@ -19,7 +19,13 @@ export function chooseRecipeAi({ gemini_api_key, gemini_model, sendRequest }: Re
 } {
   if (gemini_api_key === undefined) {
     return {
-      recipe_ai: { readVideo: refuse, readText: refuse, rewrite: refuse, check: refuse },
+      recipe_ai: {
+        readVideo: refuse,
+        readVideoFile: refuse,
+        readText: refuse,
+        rewrite: refuse,
+        check: refuse,
+      },
       description: 'No AI provider is configured. Recipes can only be typed in.',
     };
   }

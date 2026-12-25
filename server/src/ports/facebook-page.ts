@@ -1,3 +1,4 @@
+import { readOpenGraph } from './open-graph.ts';
 import type { PageContent } from './page-reader.ts';
 import { MAX_TEXT_LENGTH, tidy } from './page-text.ts';
 
@@ -65,16 +66,4 @@ function parseName(quoted: string): string {
   } catch {
     return '';
   }
-}
-
-/** The first of each `og:` property, as it is written in the page. */
-function readOpenGraph(html: string): Map<string, string> {
-  const properties = new Map<string, string>();
-  // A tag ends at the next `<` too, so that the time this takes grows only with the page's length.
-  for (const [tag] of html.matchAll(/<meta\s[^<>]*>/gi)) {
-    const name = /\sproperty="(og:[a-z:_]+)"/i.exec(tag)?.[1];
-    const content = /\scontent="([^"]*)"/i.exec(tag)?.[1];
-    if (name && content !== undefined && !properties.has(name)) properties.set(name, content);
-  }
-  return properties;
 }

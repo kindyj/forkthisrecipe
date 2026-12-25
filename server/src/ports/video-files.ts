@@ -1,0 +1,25 @@
+import { PageError } from './page-reader.ts';
+
+/**
+ * Of 16 Instagram videos measured on 2026-12-25 the longest took 0.29 MB a second, at which five
+ * minutes fit, the most that is watched. The heaviest took 0.38, at which four do.
+ */
+export const MAX_VIDEO_BYTES = 100_000_000;
+
+/** A video being fetched. Nothing of it is kept: it is read once, as fast as it is passed on. */
+export interface VideoFile {
+  mime_type: 'video/mp4';
+  /** What the host says. Whoever passes the content on fails if there is more or less. */
+  size_bytes: number;
+  content: ReadableStream<Uint8Array>;
+}
+
+export interface VideoFiles {
+  /**
+   * Starts fetching a post's video. Cancel its `content` when done with it. Throws a `PageError` for
+   * one that cannot be had.
+   */
+  open(url: string): Promise<VideoFile>;
+}
+
+export class VideoTooLargeError extends PageError {}

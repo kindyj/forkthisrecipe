@@ -1,6 +1,7 @@
 import type { RecipeContent, VersionFindings } from '@forkthisrecipe/shared';
 
 import { ReplyError } from '../reply-error.ts';
+import type { VideoFile } from './video-files.ts';
 
 /** What one answer cost. A count is null when the provider did not give it. */
 export interface AiSpend {
@@ -25,7 +26,10 @@ export interface CheckOutcome {
 
 /** Every call is paid for. One that fails throws, an `AiSentError` if it may have been paid for. */
 export interface RecipeAi {
+  /** Watches a video on YouTube. */
   readVideo(watch_url: string): Promise<ReadOutcome>;
+  /** Watches a video from somewhere else. No copy of it is kept once the answer is here. */
+  readVideoFile(video: VideoFile): Promise<ReadOutcome>;
   /** Reads a web page's text or what a member pasted. */
   readText(text: string): Promise<ReadOutcome>;
   rewrite(content: RecipeContent, change_note: string): Promise<RewriteOutcome>;
