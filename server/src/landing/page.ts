@@ -1,4 +1,4 @@
-import { LANDING_PICTURE_SIZE, LANDING_WORDS } from '@forkthisrecipe/shared';
+import { LANDING_PICTURE_SIZE, LANDING_WORDS, LEGAL_LINK_WORDS } from '@forkthisrecipe/shared';
 
 const ICON = { path: '/icon-512.png', side_px: 512 };
 
@@ -55,7 +55,8 @@ function writeTags(public_url: string): string {
 }
 
 function writeWords(): string {
-  const { site_name, pitch, steps, cost_heading, cost } = LANDING_WORDS;
+  const { site_name, pitch, steps, cost_heading, cost, sign_up, sign_in } = LANDING_WORDS;
+  const { privacy, terms } = LEGAL_LINK_WORDS;
   const { width_px, height_px } = LANDING_PICTURE_SIZE;
   // Loaded late, a picture that is never drawn is never fetched.
   const items = steps.map(
@@ -72,10 +73,12 @@ function writeWords(): string {
       </ol>
       <h2>${escapeHtml(cost_heading)}</h2>
       <p>${escapeHtml(cost)}</p>
-      <p><a href="/sign-up">Sign up</a> <a href="/sign-in">Sign in</a></p>
-      <p><a href="/privacy">Privacy policy</a> <a href="/terms">Terms of use</a></p>
+      <p>${writeLink('/sign-up', sign_up)} ${writeLink('/sign-in', sign_in)}</p>
+      <p>${writeLink('/privacy', privacy)} ${writeLink('/terms', terms)}</p>
     </main>`;
 }
+
+const writeLink = (path: string, words: string) => `<a href="${path}">${escapeHtml(words)}</a>`;
 
 export function escapeHtml(text: string): string {
   return text

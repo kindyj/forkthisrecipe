@@ -68,7 +68,7 @@ export {
   type AcceptInvitationRequest,
   type Household,
 } from './households.ts';
-export { LANDING_PICTURE_SIZE, LANDING_WORDS } from './landing.ts';
+export { LANDING_PICTURE_SIZE, LANDING_WORDS, LEGAL_LINK_WORDS } from './landing.ts';
 export {
   cursorSchema,
   ingredientSchema,

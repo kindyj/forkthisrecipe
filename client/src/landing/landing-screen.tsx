@@ -6,7 +6,7 @@ import { useServices } from '@/services';
 import { useTheme } from '@/theme';
 import { Actions, Card, CardGrid, Heading, LinkButton, Page, Paragraph, Quiet } from '@/ui';
 
-const { pitch, steps, cost_heading, cost } = LANDING_WORDS;
+const { pitch, steps, cost_heading, cost, sign_up, sign_in } = LANDING_WORDS;
 
 /** What the site is and does, for somebody who has not signed in. */
 export function LandingScreen() {
@@ -32,8 +32,8 @@ export function LandingScreen() {
       <Heading>{cost_heading}</Heading>
       <Paragraph>{cost}</Paragraph>
       <Actions>
-        <LinkButton href="/sign-up" label="Sign up" />
-        <LinkButton href="/sign-in" label="Sign in" tone="plain" />
+        <LinkButton href="/sign-up" label={sign_up} />
+        <LinkButton href="/sign-in" label={sign_in} tone="plain" />
       </Actions>
       <LegalLinks />
     </Page>

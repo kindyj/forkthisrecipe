@@ -27,6 +27,14 @@ export const LANDING_WORDS = {
   ],
   cost_heading: 'What it costs',
   cost: 'Free to keep and cook from; a small free allowance of AI use.',
+  sign_up: 'Sign up',
+  sign_in: 'Sign in',
+} as const;
+
+/** The words of the links to the two legal pages at the foot of a screen. */
+export const LEGAL_LINK_WORDS = {
+  privacy: 'Privacy policy',
+  terms: 'Terms of use',
 } as const;
 
 /** The size of every picture on the landing page, in the pixels of the screen it was taken from. */

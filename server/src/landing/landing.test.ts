@@ -59,9 +59,16 @@ test('the page sent for / says what the site is, before any script runs', async 
   for (const words of [pitch, ...steps.map((step) => step.words), cost_heading, cost]) {
     assert.ok(readBody(page).includes(words), words);
   }
-  for (const path of ['/sign-up', '/sign-in', '/privacy', '/terms']) {
-    assert.ok(page.includes(`<a href="${path}">`), path);
-  }
+  const links = [...page.matchAll(/<a href="([^"]*)">([^<]*)<\/a>/g)];
+  assert.deepEqual(
+    links.map(([, path, words]) => [path, words]),
+    [
+      ['/sign-up', 'Sign up'],
+      ['/sign-in', 'Sign in'],
+      ['/privacy', 'Privacy policy'],
+      ['/terms', 'Terms of use'],
+    ],
+  );
 });
 
 test('a question mark after / changes nothing in the page', async (t) => {
