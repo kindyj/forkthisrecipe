@@ -54,8 +54,12 @@ export function getVersion(database: Database, key: RecipeKey, version_id: strin
     `SELECT ${SUMMARY_COLUMNS}, versions.content ${FROM_VERSIONS} AND versions.id = ?`,
     ...[household_id, recipe_id, version_id],
   );
-  if (!row) throw new ReplyError(404, 'That version is not in your recipe box.');
+  if (!row) throw versionNotFound();
   return { ...versionRowSchema.parse(row), check: findCheck(database, key, version_id) };
+}
+
+export function versionNotFound(): ReplyError {
+  return new ReplyError(404, 'That version is not in your recipe box.');
 }
 
 /**

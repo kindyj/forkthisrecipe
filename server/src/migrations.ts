@@ -176,7 +176,6 @@ const VERSION_CHECKS = `
     household_id TEXT NOT NULL,
     version_id TEXT NOT NULL,
     recipe_id TEXT NOT NULL,
-    summary TEXT NOT NULL,
     findings TEXT NOT NULL,
     checked_at_ms INTEGER NOT NULL,
     PRIMARY KEY (household_id, version_id),

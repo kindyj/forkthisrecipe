@@ -31,8 +31,12 @@ async function check(member: TestMember, recipe: Recipe, version_id?: string) {
   return versionSchema.parse(await response.json());
 }
 
-async function addVersion(member: TestMember, recipe: Recipe, title: string) {
-  const id = randomUUID();
+async function addVersion(
+  member: TestMember,
+  recipe: Recipe,
+  title: string,
+  id: string = randomUUID(),
+) {
   const body = { id, content: { ...PANCAKES, title }, change_summary: `Now ${title}` };
   const response = await member.api('POST', `/recipes/${recipe.id}/versions`, body);
   assert.equal(response.status, 201);
@@ -202,6 +206,46 @@ for (const [gone, status] of [
     assert.deepEqual(server.database.all('SELECT version_id FROM version_checks'), []);
   });
 }
+
+for (const { title, status } of [
+  { title: 'Another dish', status: 404 },
+  { title: 'Thin', status: 200 },
+]) {
+  test(`a version put back as "${title}" while the AI reads "Thin" answers ${status}`, async (t) => {
+    const { server, ada } = await start(t);
+    const [recipe_id, version_id] = [randomUUID(), randomUUID()];
+    const fill = async (version_title: string) => {
+      const recipe = await typeRecipe(ada, { id: recipe_id });
+      await addVersion(ada, recipe, version_title, version_id);
+      return recipe;
+    };
+    const recipe = await fill('Thin');
+    const { inspect } = server.recipe_ai;
+    server.recipe_ai.inspect = async (...asked) => {
+      await ada.api('DELETE', `/recipes/${recipe_id}`);
+      await fill(title);
+      return inspect(...asked);
+    };
+
+    const response = await askForCheck(ada, recipe, version_id);
+
+    assert.equal(response.status, status);
+    const checks = server.database.all('SELECT version_id FROM version_checks');
+    assert.equal(checks.length, status === 200 ? 1 : 0);
+  });
+}
+
+test('a check is kept whatever characters the AI writes', async (t) => {
+  const { server, ada, recipe } = await start(t);
+  const summary = '\u0000Too dry.\u0007\nAdd "milk".';
+  const findings = FINDINGS.findings.map((finding) => ({ ...finding, text: summary }));
+  server.recipe_ai.inspect = async () => ({ check: { summary, findings }, spend: SPEND });
+
+  const { check: kept } = await check(ada, recipe);
+
+  assert.equal(kept?.summary, summary);
+  assert.equal(kept.findings[0]?.text, summary);
+});
 
 test('a deleted recipe takes its checks with it', async (t) => {
   const { server, ada, recipe } = await start(t);

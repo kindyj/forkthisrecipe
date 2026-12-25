@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+
 import type { Version, VersionFindings } from '@forkthisrecipe/shared';
 
 import { AiFailedError, useAi, type AllowanceOptions } from '../allowance/index.ts';
@@ -6,7 +8,7 @@ import { checkStillInHousehold } from '../households/index.ts';
 import { AiNotSetUpError, type Ports } from '../ports/index.ts';
 import { ReplyError } from '../reply-error.ts';
 import { saveCheck } from './checks.ts';
-import { findEarlierContent, getVersion, type RecipeKey } from './versions.ts';
+import { findEarlierContent, getVersion, versionNotFound, type RecipeKey } from './versions.ts';
 
 interface CheckingOptions extends AllowanceOptions, Pick<Ports, 'recipe_ai'> {}
 
@@ -32,8 +34,9 @@ export function versionChecker(options: CheckingOptions): CheckVersion {
     const checked_at_ms = clock.now().getTime();
     return database.transaction(() => {
       checkStillInHousehold(database, member);
-      // The recipe may have been deleted meanwhile: this is then a 404.
-      getVersion(database, key, version.id);
+      // The recipe may have been deleted meanwhile, and put back under the same ids.
+      const { content } = getVersion(database, key, version.id);
+      if (!isDeepStrictEqual(content, version.content)) throw versionNotFound();
       saveCheck(database, key, version.id, { ...findings, checked_at_ms });
       return getVersion(database, key, version.id);
     });

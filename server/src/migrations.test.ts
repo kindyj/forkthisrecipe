@@ -150,7 +150,7 @@ const RECIPE_BOX_ROWS = `
   INSERT INTO recipes VALUES ('h', 'r', 's', 'v', 1, 'c');
   INSERT INTO recipe_versions VALUES ('h', 'v', 'r', 1, '{}', NULL, 'import', 1, 'c');
   INSERT INTO cookings VALUES ('h', 'k', 'r', 'v', 1, 0, 'fine', 'a', 'b', 'open', 'v', 'c');
-  INSERT INTO version_checks VALUES ('h', 'v', 'r', 'fine', '[]', 1);
+  INSERT INTO version_checks VALUES ('h', 'v', 'r', '{}', 1);
   COMMIT;`;
 
 test("deleting a member keeps the household's recipes and the site's rows, without the name", () => {
