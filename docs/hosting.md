@@ -2,7 +2,7 @@
 
 **The site has been live since its first deploy on 2026-12-25.** This page describes the setup that `scripts/deploy.sh` and `azure/origin-access.json` are written for. What is still missing is listed under [Not in place yet](#not-in-place-yet).
 
-**Every change to Azure or DNS needs the owner's approval first. So does a deploy, except the daily manager agent's unattended one** (see `CLAUDE.md`, "Hosting and deploys", for when that is allowed).
+**Every change to Azure or DNS needs the owner's approval first. So does a deploy, except the daily manager agent's unattended one** (see [Unattended deploys](#unattended-deploys) for when that is allowed).
 
 ## The app and Cloudflare
 
@@ -107,6 +107,29 @@ Azure sets `PORT` itself.
 7. Waits for https://forkthisrecipe.com to show the new build in its `<meta name="build">` tag, which is the commit and the time it was packaged, then checks `/api/health` and that the direct address still answers 403.
 
 **Do not deploy within 5 minutes of changing a setting.** The change restarts the app and its deploy service, which cuts off a deploy sent meanwhile.
+
+### Unattended deploys
+
+The daily manager agent may deploy `main` once per run, after its own merges, with nobody asked. Everything else on this page still applies to it.
+
+**What it compares.** It reads the live commit from `<meta name="build">` on https://forkthisrecipe.com, fetches `origin/main`, and looks at every commit in `git log <live>..origin/main` and every file in `git diff --name-only <live> origin/main`, whoever merged them.
+
+**It leaves the build for the owner when any of these is true:**
+
+- The live commit cannot be read, or is not an ancestor of `origin/main`.
+- CI is not green on the tip of `origin/main`.
+- An earlier unattended deploy failed and the owner has not said to carry on.
+- A file in that range is one of:
+  - `server/src/migrations.ts`, or any other code that changes the schema or rewrites stored rows when the server starts;
+  - `server/src/settings.ts`, or code that needs a setting the host does not have (setting names: see [Settings](#settings));
+  - `client/src/legal/`, or code that changes what is collected, who receives it or how long it is kept;
+  - anything under `scripts/`, `azure/` or `.github/`, a `package.json`, `package-lock.json`, `CLAUDE.md` or this page;
+  - anything under `auth/`, `households/` or `allowance/` on either side, or account deletion.
+- Fewer than 25 minutes of its run are left, or another deploy is running.
+
+**How it deploys.** `bash scripts/deploy.sh`, from a checkout at `origin/main`. The script prints the commit it fetched before it builds; if that is not the commit that was compared, the agent stops the script.
+
+**Afterwards** it checks that the home page shows the new build, `/api/health` answers `ok`, a signed-out request to `/api/ai-allowance` answers 401 and the direct address answers 403. If the script or a check fails, it pages the owner, does not retry and does not put an older build back, and no unattended deploy runs until he says so.
 
 ### Why the zip is already built
 
