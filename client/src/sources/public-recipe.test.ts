@@ -104,33 +104,39 @@ test('an address that is not https is shown as words and leads nowhere', async (
   assert.ok(!hasButton('By Video Cook') && !hasButton('Open the original page'));
 });
 
-test('a Facebook reel is credited and linked, with no player on either platform', async () => {
-  const url = 'https://www.facebook.com/reel/100200300400500';
-  const creator_url = 'https://www.facebook.com/cook.example';
-  const source = { ...VIDEO, kind: 'web' as const, url, creator_url };
-  const website = await openPublic({ source });
-  assert.ok(
-    website
-      .text()
-      .includes(
-        'This recipe is by Video Cook. It was rewritten by AI from the caption of their video.',
-      ),
-  );
-  await website.press('By Video Cook');
-  await website.press('Open the original page');
-  assert.deepEqual(website.browser.left_for, [creator_url, url]);
+for (const platform of ['website', 'iPhone app'] as const) {
+  test(`a Facebook reel is credited and linked on the ${platform}, with no title or player`, async () => {
+    const url = 'https://www.facebook.com/reel/100200300400500';
+    const creator_url = 'https://www.facebook.com/cook.example';
+    const source = { ...VIDEO, kind: 'web' as const, url, creator_url };
+    const server = smallServer();
+    server.box.sources.push(source);
+    const browser = platform === 'website' ? smallBrowser() : undefined;
+    const { text, press, hasButton, frames } = await openScreen(createElement(PublicRecipeScreen), {
+      server,
+      params: { source_id: source.source_id },
+      ...(browser && { browser }),
+    });
 
-  const server = smallServer();
-  server.box.sources.push(source);
-  const params = { source_id: source.source_id };
-  const app = await openScreen(createElement(PublicRecipeScreen), { server, params });
-  await app.press('Open the original page');
-  assert.deepEqual(handed_over.opened, [url]);
-
-  for (const { hasButton, frames } of [website, app]) {
+    assert.ok(
+      text().includes('by Video Cook. It was rewritten by AI from the caption of their video.'),
+    );
+    assert.ok(text().includes('Where it came from'));
+    assert.ok(!text().includes(source.title));
     assert.ok(!hasButton('Play the video here'));
     assert.deepEqual(frames(), []);
-  }
+
+    handed_over.opened.length = 0;
+    await press('By Video Cook');
+    await press('Open the original page');
+    assert.deepEqual(browser?.left_for ?? handed_over.opened, [creator_url, url]);
+  });
+}
+
+test('a web page is credited with its title', async () => {
+  const source = { ...VIDEO, kind: 'web' as const, url: 'https://blog.example.com/pancakes' };
+  const { text } = await openPublic({ source });
+  assert.ok(text().includes(source.title));
 });
 
 test('a recipe’s words are only ever text', async () => {

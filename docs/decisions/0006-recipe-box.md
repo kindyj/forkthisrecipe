@@ -51,7 +51,7 @@ A reply called **Recipe** is `recipeSchema`: the recipe's place in the box, its 
 - `made_by` is `import` for what the AI read from a link or pasted text, `member` for what was written by hand, and `ai` for a rewrite after a cooking.
 - `check` is null until the version is checked. It is the latest one: `summary`, `findings` and `checked_at_ms`. An empty `findings` means that the AI found nothing. The lists of versions do not have it.
 - `last_cooking` is the one with the latest `cooked_at_ms`, not the last one logged.
-- `source.title` is the YouTube video's or page's own title. Where the original gave none, as with every Facebook reel, it is the title the AI gave the recipe when the source was read. The recipe's title is `current_version.content.title`, repeated as `title`.
+- `source.title` is the YouTube video's or page's own title. Where the original gave none, as with every Facebook reel, it is the title the AI gave the recipe when the source was read. The screens leave it out of a reel's credit. The recipe's title is `current_version.content.title`, repeated as `title`.
 - A video can take the AI a minute, so an import can take that long to answer. Pasted text, a page, a rewrite and a check can take 40 seconds.
 
 | Status | Message                                                                                                                                            | When                                                              |

@@ -22,6 +22,7 @@ import {
   useMadeId,
   useSend,
 } from '@/ui';
+import { isReel } from './reel';
 import { RemovalForm } from './removal-form';
 import { SourceCredit } from './source-credit';
 
@@ -105,11 +106,10 @@ function PublicRecipe({ source, onHidden }: { source: Source; onHidden: () => vo
   );
 }
 
-/** What the AI read. A Facebook reel is a source of kind `web`, known by its address. */
-function describeOriginal({ kind, url }: Source): string {
-  if (kind === 'youtube') return 'their video';
-  const is_reel = url.startsWith('https://www.facebook.com/reel/');
-  return is_reel ? 'the caption of their video' : 'their page';
+/** What the AI read. */
+function describeOriginal(source: Source): string {
+  if (source.kind === 'youtube') return 'their video';
+  return isReel(source) ? 'the caption of their video' : 'their page';
 }
 
 function SaveButton({ source }: { source: Source }) {
