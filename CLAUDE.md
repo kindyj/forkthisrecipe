@@ -35,7 +35,7 @@ The architecture and the owner's decisions are in `docs/decisions/0001-architect
 - A function named like a read (`get*`, `find*`, `calc*`) that writes or sends.
 - Analytics, trackers or any third-party SDK that sees what a household saves.
 - Real names, email addresses or household data in tests, seeds, screenshots or prompts. Synthetic data only.
-- A new dependency without the owner's approval. Before proposing one, check its name, maintainer, last publish and known vulnerabilities on the npm registry. Client packages go in with `npx expo install`.
+- A new dependency without the owner's approval, except that a worker may add a package the issue cannot be done without. The pull request then needs two independent reviews, and its body gives the package name, maintainer, last publish date and known vulnerabilities. Before proposing or adding one, check those on the npm registry. Client packages go in with `npx expo install`.
 - A `TODO`, `FIXME` or "for now" comment. File an issue instead.
 - A GitHub Action or Docker image referenced by a tag. Pin the full commit SHA or digest.
 - Creating or editing `ios/` or `android/` by hand. They are generated; configure native behaviour in `client/app.json`.
@@ -75,4 +75,4 @@ Everything attached to this repository is public: issues, pull request titles an
 
 ## Hosting and deploys
 
-`docs/hosting.md` describes the host, its settings and how a deploy works. Read it before touching Azure, DNS, an app setting or a deploy. `scripts/deploy.sh` is the only way to deploy, and `azure/origin-access.json` holds the access rules. **Who may deploy.** The owner, or an agent he has asked in that conversation. The one deploy that runs with nobody asked is the daily manager agent's, and only as `docs/hosting.md`, "Unattended deploys", allows; whenever that section says to leave the build, or the agent cannot tell, it waits for the owner. Changing Azure, DNS or an app setting always needs his say-so.
+`docs/hosting.md` describes the host, its settings and how a deploy works. Read it before touching Azure, DNS, an app setting or a deploy. `scripts/deploy.sh` is the only way to deploy, and `azure/origin-access.json` holds the access rules. **Who may deploy.** The owner, or an agent he has asked in that conversation. The one deploy that runs with nobody asked is the daily manager agent's, and only as `docs/hosting.md`, "Unattended deploys", allows: it deploys any merge that is waiting, in a later run too. After a failed deploy it pages the owner, fixes the cause through a normal reviewed pull request and deploys again; it never restarts the app, rolls back or changes a setting. What is live is read from the deployed commit and its ancestry, never from timestamps. Whenever that section says to leave the build, or the agent cannot tell, it waits for the owner. Changing Azure, DNS or an app setting always needs his say-so.
