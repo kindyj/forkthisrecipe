@@ -44,7 +44,6 @@ export function CookingFields({ draft, onChange, children }: CookingFieldsProps)
           {children}
         </Part>
         <Part>
-          {' '}
           <TextField
             label="What will you try next time?"
             hint="If anything. Up to 2,000 characters."
