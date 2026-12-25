@@ -109,8 +109,8 @@ function PublicRecipe({ source, onHidden }: { source: Source; onHidden: () => vo
 /** What the AI read. */
 function describeOriginal(source: Source): string {
   if (source.kind === 'youtube') return 'their video';
-  if (isFacebookReel(source)) return 'the caption of their video';
-  // It may have been the caption or the video.
+  // Of these it may have been the caption or the video.
+  if (isFacebookReel(source)) return 'their Facebook reel';
   return isInstagramPost(source) ? 'their Instagram post' : 'their page';
 }
 

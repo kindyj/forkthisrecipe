@@ -28,7 +28,11 @@ function opening(url: string, ...answers: Response[]) {
   return { file: httpsVideoFiles({ sendRequest, resolveHost }).open(url, LIMIT()), requests };
 }
 
-for (const url of [VIDEO_URL, 'https://instagram.fabc1-1.fna.fbcdn.net/o1/v/reel.mp4']) {
+for (const url of [
+  VIDEO_URL,
+  'https://instagram.fabc1-1.fna.fbcdn.net/o1/v/reel.mp4',
+  'https://video-abc1-1.xx.fbcdn.net/o1/v/reel.mp4',
+]) {
   test(`opens ${new URL(url).hostname}, sending nothing about anybody`, async () => {
     const answers: ResolveHost = async () => ['1.1.1.1'];
     const sent: unknown[] = [];

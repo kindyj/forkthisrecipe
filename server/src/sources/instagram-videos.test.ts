@@ -10,7 +10,7 @@ import {
   spent,
   startWithPost,
   VIDEO_URL,
-} from '../testing/instagram-server.ts';
+} from '../testing/post-server.ts';
 import { addMember } from '../testing/members.ts';
 import { SPEND } from '../testing/recipe-ports.ts';
 import { refusalOf } from '../testing/recipes.ts';

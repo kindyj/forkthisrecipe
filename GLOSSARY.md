@@ -20,7 +20,7 @@ One word for each concept, the same in the schema, the API, the code and the scr
 | **source**          | A video or web page a recipe came from, read once for the whole site, with its credit.                   | original, import, link       |
 | **credit**          | Who a source is by and where it is.                                                                      | attribution                  |
 | **reel**            | A video on Facebook or Instagram.                                                                        | clip, short                  |
-| **post**            | What one Instagram link leads to: a reel or photos, with a caption.                                      | entry, story                 |
+| **post**            | What one Facebook or Instagram link leads to: a reel or photos, with a caption.                          | entry, story                 |
 | **caption**         | The words a creator put with a reel or post.                                                             | description, post text       |
 | **public page**     | A source's own page, open to everybody. It shows nothing a household saved.                              | share page, landing page     |
 | **version**         | What a recipe says at one point, numbered from 1. It never changes; a change makes a new one.            | revision, edit, fork         |

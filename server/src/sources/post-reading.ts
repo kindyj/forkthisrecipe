@@ -10,11 +10,12 @@ import {
   type VideoFile,
 } from '../ports/index.ts';
 import { ReplyError } from '../reply-error.ts';
+import { findPostSite, type PostSite } from './links.ts';
 import type { VideoSlots } from './video-slots.ts';
 
 /**
- * Longer than the reels measured on 2026-12-25, 17 to 106 seconds. Google counts about 100 tokens
- * for each second of a video, so this is what bounds the cost of one.
+ * Longer than all but 2 of the 45 videos measured on 2026-12-25, most of them under 2 minutes.
+ * Google counts about 100 tokens for each second of a video, so this is what bounds the cost of one.
  */
 const MAX_WATCHED_SECS = 300;
 /**
@@ -43,17 +44,18 @@ interface PageAskingOptions extends Pick<Ports, 'recipe_ai' | 'video_files'> {
  */
 export async function askAboutPage(
   { recipe_ai, video_files, video_slots }: PageAskingOptions,
-  { text, video }: Page,
+  { url, text, video }: Page,
   video_timeout_ms = VIDEO_TIMEOUT_MS,
 ): Promise<ReadOutcome | UnwatchedOutcome> {
+  const site = findPostSite(url);
   // Only a post has or lacks a video. Any other page is its words.
-  if (video === undefined) return recipe_ai.readText(text);
+  if (video === undefined || !site) return recipe_ai.readText(text);
   const readWords = async () => (text ? recipe_ai.readText(text) : undefined);
 
-  const reason = whyNotWatched(video);
+  const reason = whyNotWatched(video, site);
   if (!video || reason) {
     const from_words = await readWords();
-    return from_words?.kind === 'recipe' ? from_words : unwatched(reason, from_words);
+    return from_words?.kind === 'recipe' ? from_words : unwatched(site, reason, from_words);
   }
   // Taken before the words are read, so that nobody pays for them and is then sent away.
   const free = video_slots.take();
@@ -66,7 +68,7 @@ export async function askAboutPage(
     if (from_words?.kind === 'recipe') return from_words;
     const signal = AbortSignal.timeout(video_timeout_ms);
     const opened = await openVideo(video_files, video, signal);
-    if (typeof opened === 'string') return unwatched(opened, from_words);
+    if (typeof opened === 'string') return unwatched(site, opened, from_words);
     return await watch(recipe_ai, opened, signal, from_words?.spend);
   } finally {
     free();
@@ -95,8 +97,8 @@ async function watch(
 }
 
 /** What is known to stand in the way before the video is asked for. */
-function whyNotWatched(video: PageVideo | null): string {
-  if (!video) return 'it has no video to watch';
+function whyNotWatched(video: PageVideo | null, { is_always_video }: PostSite): string {
+  if (!video) return is_always_video ? NOT_FETCHED : 'it has no video to watch';
   if (video.duration_secs === null) return NOT_FETCHED;
   return video.duration_secs > MAX_WATCHED_SECS ? TOO_LONG : '';
 }
@@ -116,10 +118,14 @@ async function openVideo(
   }
 }
 
-function unwatched(reason: string, from_words: ReadOutcome | undefined): UnwatchedOutcome {
+function unwatched(
+  { post_name }: PostSite,
+  reason: string,
+  from_words: ReadOutcome | undefined,
+): UnwatchedOutcome {
   const words = from_words
-    ? 'No recipe was found in the words of that Instagram post'
-    : 'That Instagram post has no caption';
+    ? `No recipe was found in the words of that ${post_name}`
+    : `That ${post_name} has no caption`;
   const refusal = `${words}, and ${reason}. You can type the recipe in instead.`;
   // Nothing was asked, so nothing is counted.
   if (!from_words) throw new ReplyError(422, refusal);

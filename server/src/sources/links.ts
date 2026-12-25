@@ -1,10 +1,9 @@
-import { FACEBOOK_HOSTS, INSTAGRAM_HOSTS, isWithinAny } from '../ports/index.ts';
+import { FACEBOOK_HOSTS, findReelId, INSTAGRAM_HOSTS, isWithinAny } from '../ports/index.ts';
 
 export type ReadableLink = { kind: 'youtube' | 'web'; canonical_url: string };
 
 const VIDEO_ID = /^[\w-]{11}$/;
 const YOUTUBE_HOSTS = ['youtube.com', 'www.youtube.com', 'm.youtube.com'];
-const FACEBOOK_VIDEO_ID = /^[1-9]\d{4,19}$/;
 const SHARE_CODE = /^[\w-]{1,100}$/;
 const FB_WATCH_PATH = /^(?:v\/)?[\w-]{2,100}$/;
 const REEL_START = 'https://www.facebook.com/reel/';
@@ -70,11 +69,27 @@ export function isQueryWithinOther(one_url: string, other_url: string): boolean 
   return isWithinQuery(one, other) || isWithinQuery(other, one);
 }
 
-export function isFacebookHost(host: string): boolean {
+/** A site whose posts can be videos, as the member is told of it. */
+export interface PostSite {
+  /** What one of its posts is called. */
+  post_name: string;
+  /** Whether each post is a video, so that a page without one has left it out. */
+  is_always_video: boolean;
+}
+
+/** The site of the post at an address, if it is on one. */
+export function findPostSite(address: string): PostSite | undefined {
+  const host = new URL(address).hostname;
+  if (isFacebookHost(host)) return { post_name: 'Facebook reel', is_always_video: true };
+  if (isInstagramHost(host)) return { post_name: 'Instagram post', is_always_video: false };
+  return undefined;
+}
+
+function isFacebookHost(host: string): boolean {
   return isWithinAny(host, FACEBOOK_HOSTS);
 }
 
-export function isInstagramHost(host: string): boolean {
+function isInstagramHost(host: string): boolean {
   return isWithinAny(host, INSTAGRAM_HOSTS);
 }
 
@@ -125,12 +140,8 @@ function findReelUrl(url: URL, host: string): string | undefined {
     const is_video = ['r', 'v'].includes(second) && SHARE_CODE.test(third);
     return is_video ? `https://www.facebook.com/share/${second}/${third}` : undefined;
   }
-  let video_id: string | null | undefined;
-  if (first === 'reel' || first === 'reels') video_id = second;
-  else if (first === 'watch' || first === 'video.php') video_id = url.searchParams.get('v');
-  // `/<creator>/videos/<id>`, or with words from the caption before the id.
-  else if (second === 'videos') video_id = parts[3] ?? third;
-  return video_id && FACEBOOK_VIDEO_ID.test(video_id) ? `${REEL_START}${video_id}` : undefined;
+  const reel_id = findReelId(url.href);
+  return reel_id && `${REEL_START}${reel_id}`;
 }
 
 function findVideoId(url: URL, host: string): string | undefined {

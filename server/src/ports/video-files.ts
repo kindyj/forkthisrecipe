@@ -2,7 +2,8 @@ import { PageError } from './page-reader.ts';
 
 /**
  * Of 16 Instagram videos measured on 2026-12-25 the longest took 0.29 MB a second, at which five
- * minutes fit, the most that is watched. The heaviest took 0.38, at which four do.
+ * minutes fit, the most that is watched. The heaviest took 0.38, at which four do. Of 29 Facebook
+ * videos none took more than 0.11.
  */
 export const MAX_VIDEO_BYTES = 100_000_000;
 
