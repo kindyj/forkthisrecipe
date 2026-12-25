@@ -74,6 +74,9 @@ for (const [link, canonical_url] of [
   ['https://m.facebook.com/reel/100200300400500/', REEL],
   ['https://EN-GB.Facebook.com./reel/100200300400500', REEL],
   ['https://www.facebook.com/reels/100200300400500/', REEL],
+  ['https://fb.com/reel/100200300400500', REEL],
+  ['https://www.fb.com/reel/100200300400500/?fs=e', REEL],
+  ['https://fb.com/share/r/1AbCdEfGhI/', 'https://www.facebook.com/share/r/1AbCdEfGhI'],
   ['https://www.facebook.com/watch/?v=100200300400500&ref=sharing', REEL],
   ['https://www.facebook.com/video.php?v=100200300400500', REEL],
   ['https://www.facebook.com/cook.example/videos/100200300400500/', REEL],
@@ -107,6 +110,7 @@ for (const link of [
   'https://www.facebook.com/login/?next=https%3A%2F%2Fwww.facebook.com%2Freel%2F100200300400500',
   'https://fb.watch/',
   'https://fb.watch/v/',
+  'https://fb.com/cook.example',
 ]) {
   test(`${link} is no reel`, () => {
     assert.match(JSON.stringify(readLink(link)), /does not lead to one reel or video/);
@@ -114,8 +118,10 @@ for (const link of [
 }
 
 test('a site whose name only ends like Facebook’s is a page', () => {
-  const canonical_url = 'https://notfacebook.com/reel/100200300400500';
-  assert.deepEqual(readLink(canonical_url), { kind: 'web', canonical_url });
+  for (const host of ['notfacebook.com', 'notfb.com']) {
+    const canonical_url = `https://${host}/reel/100200300400500`;
+    assert.deepEqual(readLink(canonical_url), { kind: 'web', canonical_url });
+  }
 });
 
 for (const link of [

@@ -32,7 +32,7 @@ function facebookHtml(
   );
   return `<!DOCTYPE html><html><head><title>Facebook</title>${tags.join('')}</head>
     <body><div>Log in</div><script>{"message":"not this"}</script>
-    ${owners.map((name) => `<script>{"video_owner":{"id":"1","name":${JSON.stringify(name)}}}</script>`).join('')}</body></html>`;
+    ${owners.map((name) => `<script>{"video_owner":{"__typename":"User","id":"1","__isActor":"User","name":${JSON.stringify(name)}}}</script>`).join('')}</body></html>`;
 }
 
 const READ_CAPTION = `Lentil soup for a cold day 🍲

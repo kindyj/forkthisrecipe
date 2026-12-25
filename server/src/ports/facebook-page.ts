@@ -1,11 +1,14 @@
 import type { PageContent } from './page-reader.ts';
 import { MAX_TEXT_LENGTH, tidy } from './page-text.ts';
 
-export const FACEBOOK_HOSTS = ['facebook.com', 'fb.watch'];
+export const FACEBOOK_HOSTS = ['facebook.com', 'fb.com', 'fb.watch'];
 
 const MAX_NAME_LENGTH = 200;
 const CREATOR_ADDRESS = /^https:\/\/www\.facebook\.com\/([\w.-]+)\/videos\//;
-/** Who posted a video, in the data the page carries for its scripts. */
+/**
+ * Who posted a video, in the data the page carries for its scripts. Facebook leaves it out for a
+ * request without an `Accept` header, which the page reader sends.
+ */
 const VIDEO_OWNER = /"video_owner":\{[^{}]{0,300}?"name":("(?:[^"\\]|\\.){1,400}")/g;
 
 /**
