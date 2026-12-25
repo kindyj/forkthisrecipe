@@ -124,13 +124,17 @@ test('when Kroger fails nothing more is asked, and the answer says to try later'
   const { kroger, server, ada } = await start(t);
   kroger.findProducts = async (term) => {
     kroger.terms.push(term);
-    throw new Error('Kroger is down');
+    if (term === 'herb 1') throw new Error('Kroger is down');
+    await new Promise((resolve) => setImmediate(resolve));
+    return [FLOUR];
   };
   const search = await recipeOf(ada, 30);
   assert.equal(
     await refusalOf(search(), 503),
     'Kroger could not be searched just now. Try again later.',
   );
+  // Long enough for the searches that went well to be followed by others.
+  await new Promise((resolve) => setTimeout(resolve, 50));
   assert.equal(kroger.terms.length, 4);
   assert.match(String(server.logged_errors[0]), /Kroger is down/);
 });
