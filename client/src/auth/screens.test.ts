@@ -62,13 +62,20 @@ test('signing up sends the address and password, then says to check the mail', a
   assert.deepEqual(visited, ['replace /check-your-email']);
 });
 
-test('the sign-up screen says, above the links, what the terms say of an account', async () => {
+test('both ways in say what the terms say of an account, and link to both pages', async () => {
   const terms = await openScreen(createElement(TermsScreen));
   const agreement = terms.text().match(/By creating an account[^.]*to them\./)?.[0];
   assert.ok(agreement, 'the sentence of the terms about creating an account');
-  const { text } = await openScreen(createElement(SignUpScreen));
-  const line = agreement.replace('them', 'the terms of use');
-  assert.ok(text().includes(`${line} Privacy policy`), text());
+  const line = agreement.replace(
+    'them.',
+    'the terms of use and confirm you have read the privacy policy.',
+  );
+  for (const screen of [SignInScreen, SignUpScreen]) {
+    const { text, links } = await openScreen(createElement(screen));
+    assert.ok(text().includes(line), text());
+    const addresses = links().map(({ href }) => href);
+    assert.ok(addresses.includes('/privacy') && addresses.includes('/terms'));
+  }
 });
 
 test('a refused sign-up stays on its screen', async () => {

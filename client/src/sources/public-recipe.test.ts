@@ -120,3 +120,12 @@ test('only the server’s own form of a video address gives a video to play', ()
     assert.equal(readVideoId(address), undefined);
   }
 });
+
+test('the privacy policy and the terms are linked beside the removal form', async () => {
+  const { press, links } = await openPublic();
+  const legalLinks = () =>
+    links().filter(({ href }) => href === '/privacy' || href === '/terms').length;
+  assert.equal(legalLinks(), 2);
+  await press('Ask for this page to be removed');
+  assert.equal(legalLinks(), 2);
+});

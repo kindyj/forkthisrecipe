@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 
 import { RefusedError } from '@/api';
+import { LegalLinks } from '@/legal';
 import { RecipeText } from '@/recipe-content';
 import { useServices, useSessionStatus } from '@/services';
 import {
@@ -79,6 +80,7 @@ function PublicRecipe({ source, onHidden }: { source: Source; onHidden: () => vo
           onPress={() => setIsAsking(true)}
         />
       )}
+      <LegalLinks />
       <TextLink href="/">Fork This Recipe home</TextLink>
     </Page>
   );
