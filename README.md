@@ -4,7 +4,7 @@ A recipe box for a household: save a recipe from a video, a blog or your own hea
 
 **The website is live at https://forkthisrecipe.com.** What the app does so far:
 
-- Adds a recipe from a YouTube link, a web page, pasted text or by hand.
+- Adds a recipe from a YouTube link, a Facebook reel, a web page, pasted text or by hand.
 - Keeps every version of it. The household cooks from one, "our version", and can go back to any other.
 - Logs each cooking with a verdict, what was changed and what to try next time. With the AI set up, a change becomes a new version. A note for next time stands on top of the recipe until it is done or dismissed.
 - Gives each recipe from a link a public page with credit to its creator, which anybody can save from or ask to have removed.

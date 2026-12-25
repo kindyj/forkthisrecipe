@@ -1,14 +1,21 @@
+import { FACEBOOK_HOSTS, isWithinAny } from '../ports/index.ts';
+
 export type ReadableLink = { kind: 'youtube' | 'web'; canonical_url: string };
 
 const VIDEO_ID = /^[\w-]{11}$/;
 const YOUTUBE_HOSTS = ['youtube.com', 'www.youtube.com', 'm.youtube.com'];
+const FACEBOOK_VIDEO_ID = /^[1-9]\d{4,19}$/;
+const SHARE_CODE = /^[\w-]{1,100}$/;
+const FB_WATCH_PATH = /^(?:v\/)?[\w-]{2,100}$/;
+const REEL_START = 'https://www.facebook.com/reel/';
 const NOT_YET_HOSTS = ['tiktok.com', 'instagram.com', 'instagr.am'];
 const TRACKING_PARAMETER = /^(?:utm_.*|fbclid|gclid)$/i;
 
 const NOT_A_LINK = 'That is not a link. Paste the whole address, starting with https://.';
-const NOT_YET =
-  'Links from TikTok and Instagram do not work yet. So far only YouTube and web pages do.';
+const NOT_YET = 'Links from TikTok and Instagram do not work yet.';
 const NOT_A_VIDEO = 'That YouTube link does not lead to one video. Paste the link of the video.';
+const NOT_A_REEL =
+  'That Facebook link does not lead to one reel or video. Paste the link of the reel.';
 
 /**
  * Reads a link somebody pasted. Links to the same video or page come out the same, which is how one
@@ -20,11 +27,15 @@ export function readLink(text: string): ReadableLink | { refusal: string } {
     return { refusal: NOT_A_LINK };
   }
   const host = url.hostname.replace(/\.$/, '');
-  if (NOT_YET_HOSTS.some((name) => isWithin(host, name))) return { refusal: NOT_YET };
-  if (isWithin(host, 'youtube.com') || isWithin(host, 'youtu.be')) {
+  if (isWithinAny(host, NOT_YET_HOSTS)) return { refusal: NOT_YET };
+  if (isWithinAny(host, ['youtube.com', 'youtu.be'])) {
     const video_id = findVideoId(url, host);
     if (video_id === undefined) return { refusal: NOT_A_VIDEO };
     return { kind: 'youtube', canonical_url: `https://www.youtube.com/watch?v=${video_id}` };
+  }
+  if (isFacebookHost(host)) {
+    const canonical_url = findReelUrl(url, host);
+    return canonical_url === undefined ? { refusal: NOT_A_REEL } : { kind: 'web', canonical_url };
   }
   url.hostname = host;
   url.hash = '';
@@ -41,8 +52,36 @@ export function isQueryWithinOther(one_url: string, other_url: string): boolean 
   return isWithinQuery(one, other) || isWithinQuery(other, one);
 }
 
-function isWithin(host: string, name: string): boolean {
-  return host === name || host.endsWith(`.${name}`);
+export function isFacebookHost(host: string): boolean {
+  return isWithinAny(host, FACEBOOK_HOSTS);
+}
+
+/** Whether an address is a short link on Facebook, which only leads to the address of a reel. */
+export function isShortReelLink({ canonical_url }: ReadableLink): boolean {
+  return isFacebookHost(new URL(canonical_url).hostname) && !canonical_url.startsWith(REEL_START);
+}
+
+/**
+ * The one address of a reel or video, which Facebook answers for both, or of the short link that
+ * leads to it. Its mobile site is left out, because it asks every visitor to sign in.
+ */
+function findReelUrl(url: URL, host: string): string | undefined {
+  const parts = url.pathname.split('/').filter(Boolean);
+  const [first = '', second = '', third = ''] = parts;
+  if (isWithinAny(host, ['fb.watch'])) {
+    const path = parts.join('/');
+    return FB_WATCH_PATH.test(path) ? `https://fb.watch/${path}` : undefined;
+  }
+  if (first === 'share') {
+    const is_video = ['r', 'v'].includes(second) && SHARE_CODE.test(third);
+    return is_video ? `https://www.facebook.com/share/${second}/${third}` : undefined;
+  }
+  let video_id: string | null | undefined;
+  if (first === 'reel' || first === 'reels') video_id = second;
+  else if (first === 'watch' || first === 'video.php') video_id = url.searchParams.get('v');
+  // `/<creator>/videos/<id>`, or with words from the caption before the id.
+  else if (second === 'videos') video_id = parts[3] ?? third;
+  return video_id && FACEBOOK_VIDEO_ID.test(video_id) ? `${REEL_START}${video_id}` : undefined;
 }
 
 function findVideoId(url: URL, host: string): string | undefined {

@@ -171,7 +171,7 @@ az storage blob list --account-name forkthisrecipebackups --container-name backu
 
 ### Restoring a backup
 
-**Try it only with the owner's approval: it replaces the live database.** Everything saved since the backup is lost, and what was deleted since comes back. Opening a restored snapshot is tested (`server/src/ports/file-snapshots.test.ts`). The steps below have not been tried on the host. Run them from Git Bash, signed in to `az` as somebody with a role that reads blobs in the container, such as Storage Blob Data Reader; owning the subscription is not enough.
+**Try it only with the owner's approval: it replaces the live database.** Everything saved since the backup is lost, and what was deleted since comes back. Opening a restored snapshot is tested (`server/src/ports/file-snapshots.test.ts`). Step 1 was tried on 2026-12-25; the steps after it have not been tried on the host. Run them from Git Bash, signed in to `az` as somebody with a role that reads blobs in the container, such as Storage Blob Data Reader; owning the subscription is not enough.
 
 1. Download the backup to a folder outside any repository, and check it. It must print `ok`:
 
@@ -200,9 +200,7 @@ The individual-file deploy: [Microsoft](https://learn.microsoft.com/en-us/azure/
 
 ## Not in place yet
 
-- A sign-up mail has not been seen to arrive (#1).
-- A sign-in with Google has not been tried on the live site (#23).
-- The app at Google is in Testing status (#23). That does not limit who can sign in: the app asks only for `openid email`, and Google exempts such requests from the test-user list ([Google](https://support.google.com/cloud/answer/15549945), read 2026-12-25).
+- The app at Google was in Testing status when signing in with Google was set up. That does not limit who can sign in: the app asks only for `openid email`, and Google exempts such requests from the test-user list ([Google](https://support.google.com/cloud/answer/15549945), read 2026-12-25).
 - `SQLITE_JOURNAL`: the setting on the host, and the server reading it.
-- The daily backup (#6) is turned on, but no backup had arrived in the container by 2026-12-25, and [restoring one](#restoring-a-backup) has not been tried there. Azure also keeps its own snapshots of `/home` on this plan for 30 days in the same datacentre ([Microsoft](https://learn.microsoft.com/en-us/azure/app-service/manage-backup), read 2026-12-24). A restore from one has not been tried.
+- [Restoring a backup](#restoring-a-backup) onto the host (#6). The daily backup works: the first arrived on 2026-12-25, about 5 seconds after it was begun for a database of 240 KB. Downloaded to a PC, it passed `integrity_check` and the server started from it. Steps 2 to 6, which replace the live database, have not been tried. Azure also keeps its own snapshots of `/home` on this plan for 30 days in the same datacentre ([Microsoft](https://learn.microsoft.com/en-us/azure/app-service/manage-backup), read 2026-12-24). A restore from one has not been tried.
 - An iPhone build (#20).

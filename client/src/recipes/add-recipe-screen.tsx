@@ -78,7 +78,7 @@ export function AddRecipeScreen() {
           field={
             <TextField
               label="Link"
-              hint="A YouTube video or a web page with a recipe."
+              hint="A YouTube video, a Facebook reel or a web page with a recipe."
               autoCapitalize="none"
               autoCorrect={false}
               inputMode="url"
