@@ -18,7 +18,10 @@
 | TXT     | `resend._domainkey.mail` | DKIM for the sending domain `mail.forkthisrecipe.com` at Resend                      | no      |
 | MX, TXT | `send.mail`              | Resend's bounce address and SPF                                                      | no      |
 | CNAME   | `rsend.mail`             | Resend                                                                               | no      |
+| MX, TXT | `forkthisrecipe.com`     | Cloudflare Email Routing's three mail servers and its SPF                            | no      |
+| TXT     | `cf2024-1._domainkey`    | DKIM for Cloudflare Email Routing                                                    | no      |
 
+- **Mail to `contact@forkthisrecipe.com` is forwarded to the owner's mailbox by Cloudflare Email Routing.** It is the address the legal screens and the Google join notice give. Cloudflare added and locked the two Email Routing rows above, and no other address at the domain has a rule. Set up 2026-12-25.
 - **Every answer under `/api` carries `Cache-Control: no-store`,** set in one place in `server/src/app.ts`. Of the website's own files only the service worker gets it (`server/src/web-export.ts`).
 - **Every answer carries the security headers set in `server/src/app.ts`.** `Strict-Transport-Security` is among them only while `PUBLIC_URL` is https.
 - **Never give Cloudflare a rule that caches `/api`.**

@@ -41,7 +41,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         `YouTube: we use YouTube API Services. YouTube is sent the link of a video you bring in. If you play a video, YouTube receives your IP address and which video it is, and may store or read information in your browser and collect information about you across sites. Google’s privacy policy is at ${GOOGLE_PRIVACY_URL}.`,
         'Google, if you sign in with Google: that you are signing in here. Google also provides our mailbox and so holds what you email us.',
         'Microsoft Azure, which hosts the server and database in the United States: everything we store, your IP address and your kind of browser or device.',
-        'Cloudflare, which carries traffic to the site: everything sent between you and the site, including your password, your IP address and your kind of browser or device, and your browser’s reports of failed connections. It has servers outside the United States.',
+        'Cloudflare, which carries traffic to the site: everything sent between you and the site, including your password, your IP address and your kind of browser or device, and your browser’s reports of failed connections. It also forwards what you email us to our mailbox. It has servers outside the United States.',
         'Resend, which sends our email through Amazon Web Services: the address and the message.',
       ],
       closing: ['We may disclose information when the law requires it.'],

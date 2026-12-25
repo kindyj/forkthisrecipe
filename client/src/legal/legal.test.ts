@@ -94,7 +94,7 @@ for (const { route, screen, component, words, headings } of PAGES) {
     for (const heading of headings) {
       assert.ok(page.includes(`>${heading}<`), `section not shown: ${heading}`);
     }
-    assert.equal(CONTACT_EMAIL, 'joshkindy@gmail.com');
+    assert.equal(CONTACT_EMAIL, 'contact@forkthisrecipe.com');
     assert.ok(page.includes(`mailto:${CONTACT_EMAIL}`));
   });
 }
@@ -145,6 +145,7 @@ test('the privacy policy names everybody who receives something, and what Google
     'It may be held outside the United States',
     'An invitation shows your email address',
     'including your password',
+    'It also forwards what you email us to our mailbox',
   ];
   assertSays(PRIVACY_POLICY, phrases, 'Who receives it');
 });
