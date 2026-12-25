@@ -19,7 +19,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'If you sign in with Google: your email address and the number that identifies your Google account, which we store, and whether Google has verified the address and whether it is a work or school account, which we only check.',
         'Who is in your household and when each member joined, and the address of each person invited and who invited them.',
         'The recipes, versions and cookings your household saves, with their dates and times, your clock’s difference from UTC, verdicts and notes, and which member added each.',
-        'For a recipe from a link: the link, the original’s title, its creator’s name and page, the recipe as rewritten by AI, and which member brought it in first.',
+        'For a recipe from a link: the link, the original’s title, if it has one, its creator’s name and page, the recipe as rewritten by AI, and which member brought it in first.',
         'The latest AI check of a version: its summary, its findings and when it was made.',
         'Each use of the AI: who, when, what kind, the allowance and model, and the amount of text.',
         'The email addresses of beta testers, which we may add before they sign up, and when each was added.',
@@ -39,6 +39,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'Your household: everything saved in it, and its members’ email addresses and joining dates. An invitation shows your email address to the person invited.',
         'Google Gemini, an AI service: the video link, or the text of the web page, when you bring in a link; the text you paste; when you log a cooking with a change note, that note and the recipe; and, when you have a version checked, that version and an earlier one. We do not add your name or email address, but anything you write in the text or note is sent. We use Google’s paid service: Google does not use this to improve its products, keeps what is sent and what comes back for up to 55 days to detect abuse, and its staff may look at something that is flagged. It may be held outside the United States.',
         `YouTube: we use YouTube API Services. YouTube is sent the link of a video you bring in. If you play a video, YouTube receives your IP address and which video it is, and may store or read information in your browser and collect information about you across sites. Google’s privacy policy is at ${GOOGLE_PRIVACY_URL}.`,
+        'Facebook, if you bring in a Facebook link: the link.',
         'Google, if you sign in with Google: that you are signing in here. Google also provides our mailbox and so holds what you email us.',
         'Microsoft Azure, which hosts the server and database in the United States: everything we store, your IP address and your kind of browser or device.',
         'Cloudflare, which carries traffic to the site: everything sent between you and the site, including your password, your IP address and your kind of browser or device, and your browser’s reports of failed connections. It also forwards what you email us to our mailbox. It has servers outside the United States.',
@@ -49,7 +50,7 @@ export const PRIVACY_POLICY: LegalDocument = {
     {
       heading: 'Public recipe pages',
       paragraphs: [
-        'A recipe from a link gets a page that anybody can open. It shows the recipe as rewritten by AI, the original’s title, its creator’s name and page, and the link itself. It does not show who brought it in, or your versions, cookings or notes.',
+        'A recipe from a link gets a page that anybody can open. It shows the recipe as rewritten by AI, the original’s title, if it has one, its creator’s name and page, and the link itself. It does not show who brought it in, or your versions, cookings or notes.',
       ],
     },
     {
