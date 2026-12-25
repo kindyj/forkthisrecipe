@@ -43,6 +43,8 @@ export interface RecipeApi {
   getVersion(recipe_id: string, version_id: string): Promise<Version>;
   addVersion(recipe_id: string, adding: AddVersionRequest): Promise<Recipe>;
   setCurrentVersion(recipe_id: string, version_id: string): Promise<Recipe>;
+  /** Waits for the AI, and answers with the version and its new check. */
+  checkVersion(recipe_id: string, version_id: string): Promise<Version>;
 
   listCookings(recipe_id: string, cursor?: string): Promise<CookingList>;
   /** Waits for the AI when there is a change note. */
@@ -96,10 +98,7 @@ export function recipeCalls({ call, callSignedIn }: Callers): RecipeApi {
         callSignedIn('GET', `${recipePath(recipe_id)}/versions${pageQuery(cursor)}`),
       ),
     getVersion: (recipe_id, version_id) =>
-      read(
-        versionSchema,
-        callSignedIn('GET', `${recipePath(recipe_id)}/versions/${encodeURIComponent(version_id)}`),
-      ),
+      read(versionSchema, callSignedIn('GET', versionPath(recipe_id, version_id))),
     addVersion: (recipe_id, adding) =>
       read(recipeSchema, callSignedIn('POST', `${recipePath(recipe_id)}/versions`, adding)),
     setCurrentVersion: (recipe_id, version_id) =>
@@ -107,6 +106,8 @@ export function recipeCalls({ call, callSignedIn }: Callers): RecipeApi {
         recipeSchema,
         callSignedIn('PUT', `${recipePath(recipe_id)}/current-version`, { version_id }),
       ),
+    checkVersion: (recipe_id, version_id) =>
+      read(versionSchema, callSignedIn('POST', `${versionPath(recipe_id, version_id)}/check`)),
 
     listCookings: (recipe_id, cursor) =>
       read(
@@ -149,6 +150,8 @@ export function recipeCalls({ call, callSignedIn }: Callers): RecipeApi {
 
 // An id may come from the address of a screen, so it is not taken to be one.
 const recipePath = (recipe_id: string) => `/recipes/${encodeURIComponent(recipe_id)}`;
+const versionPath = (recipe_id: string, version_id: string) =>
+  `${recipePath(recipe_id)}/versions/${encodeURIComponent(version_id)}`;
 const cookingPath = (cooking_id: string) => `/cookings/${encodeURIComponent(cooking_id)}`;
 const pageQuery = (cursor?: string) =>
   cursor === undefined ? '' : `?cursor=${encodeURIComponent(cursor)}`;

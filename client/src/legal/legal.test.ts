@@ -137,6 +137,7 @@ test('the privacy policy names everybody who receives something, and what Google
     ...['Google Gemini', 'YouTube API Services', 'Microsoft Azure', 'Cloudflare', 'Resend'],
     'the video link, or the text of the web page, when you bring in a link; the text you paste',
     'a change note, that note and the recipe',
+    'when you have a version checked, that version and an earlier one',
     'anything you write in the text or note is sent',
     'Google does not use this to improve its products',
     'for up to 55 days to detect abuse, and its staff may look at something that is flagged',

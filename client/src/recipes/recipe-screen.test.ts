@@ -138,6 +138,20 @@ test('a recipe is removed only after a second press', async () => {
   assert.deepEqual(visited, ['dismissTo /']);
 });
 
+test('our version is checked from the recipe itself, and another version starts unchecked', async () => {
+  const server = smallServer();
+  const { id, version_id } = server.box.seedRecipe();
+  const { text, press, passTime } = await openRecipe(server, id);
+  await press('Check this version');
+  const [{ url } = assert.fail()] = server.writes();
+  assert.ok(url.endsWith(`/api/recipes/${id}/versions/${version_id}/check`));
+  assert.ok(text().includes('Nothing found.'));
+
+  server.box.seedVersion(id, 'Less salt');
+  await passTime(30_000);
+  assert.ok(text().includes('Our version: version 2') && !text().includes('Nothing found.'));
+});
+
 test('a recipe that is not in the box says so', async () => {
   const { text } = await openRecipe(smallServer(), 'nothing');
   assert.ok(text().includes('That recipe is not in your recipe box.'));

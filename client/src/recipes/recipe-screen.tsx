@@ -17,6 +17,7 @@ import {
   Paragraph,
   Quiet,
 } from '@/ui';
+import { CheckSection } from '@/versions';
 
 const WAY_BACK = { href: '/', label: 'Recipe box' } as const;
 
@@ -40,6 +41,12 @@ export function RecipeScreen() {
       />
       <LinkButton href={`/recipes/${id}/cook`} label="I cooked this" />
       <RecipeText content={current_version.content} />
+      <CheckSection
+        key={current_version.id}
+        recipe_id={id}
+        version={current_version}
+        onChecked={reload}
+      />
       {source && <SourceCredit source={source} />}
       <Heading>What we did with it</Heading>
       <LinkButton href={`/recipes/${id}/edit`} label="Fork it" tone="plain" />
