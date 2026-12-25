@@ -144,6 +144,8 @@ const ALLOWED_CODE = [
   ['server/src/ports/sqlite-database.ts', SQLITE_CODE],
   ['server/src/ports/resend-mail.ts', NETWORK_CODE],
   ['server/src/ports/google-http.ts', NETWORK_CODE],
+  ['server/src/ports/azure-backup-store.ts', NETWORK_CODE],
+  ['server/src/ports/managed-identity.ts', NETWORK_CODE],
   // Neighbours of those files, which are let off nothing.
   ['client/src/device/device.ts', []],
   ['client/src/app/index.tsx', []],
@@ -153,6 +155,8 @@ const ALLOWED_CODE = [
   ['server/src/ports/memory-mail.ts', []],
   ['server/src/ports/google.ts', []],
   ['server/src/auth/google-sign-in.ts', []],
+  ['server/src/ports/backup-store.ts', []],
+  ['server/src/backups/daily-backup.ts', []],
 ];
 
 for (const [path, allowed_code] of ALLOWED_CODE) {

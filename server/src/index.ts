@@ -1,11 +1,16 @@
 import { join, resolve } from 'node:path';
 
 import { createApp } from './app.ts';
+import { startBackups } from './backups/daily-backup.ts';
 import { migrate } from './migrations.ts';
+import { azureBackupStore } from './ports/azure-backup-store.ts';
 import { chooseMail } from './ports/choose-mail.ts';
 import { chooseRecipeAi } from './ports/choose-recipe-ai.ts';
+import { fileLastBackup } from './ports/file-last-backup.ts';
+import { fileSnapshots } from './ports/file-snapshots.ts';
 import { googleHttp } from './ports/google-http.ts';
 import { httpsPageReader } from './ports/https-page-reader.ts';
+import { managedIdentity } from './ports/managed-identity.ts';
 import { openSqliteDatabase } from './ports/sqlite-database.ts';
 import { systemClock } from './ports/system-clock.ts';
 import { youtubeVideoFacts } from './ports/youtube-video-facts.ts';
@@ -14,7 +19,7 @@ import { parseSettings } from './settings.ts';
 const repository_root = join(import.meta.dirname, '..', '..');
 const settings = parseSettings(process.env);
 const { host, port, data_dir, database_path, public_url, visitor_header, google } = settings;
-const { allowance_limits } = settings;
+const { allowance_limits, backup_container_url } = settings;
 
 const database = openSqliteDatabase(resolve(repository_root, database_path));
 migrate(database);
@@ -47,4 +52,21 @@ const app = createApp({
 const server = app.listen(port, host, (error) => {
   if (error) throw error;
   console.log('Fork This Recipe is listening on', server.address());
+  if (backup_container_url === undefined) {
+    console.log('The database is not backed up: BACKUP_CONTAINER_URL is not set.');
+    return;
+  }
+  console.log(`The database is backed up once a day to ${backup_container_url}.`);
+  const data_folder = resolve(repository_root, data_dir);
+  startBackups({
+    clock: systemClock,
+    snapshots: fileSnapshots({ database, path: join(data_folder, 'backup-snapshot.db') }),
+    backup_store: azureBackupStore({
+      container_url: backup_container_url,
+      identity: managedIdentity(settings),
+    }),
+    last_backup: fileLastBackup(join(data_folder, 'last-backup.txt')),
+    log_line: console.log,
+    log_error: console.error,
+  });
 });

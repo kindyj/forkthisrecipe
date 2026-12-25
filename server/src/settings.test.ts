@@ -16,6 +16,9 @@ test('every setting has a default', () => {
     google: undefined,
     gemini_api_key: undefined,
     gemini_model: 'gemini-3.1-flash-lite',
+    backup_container_url: undefined,
+    identity_endpoint: undefined,
+    identity_header: undefined,
     allowance_limits: {
       admin_emails: [],
       beta_uses_per_day: 20,
@@ -173,5 +176,36 @@ for (const [name, field] of [
     for (const uses of ['', '-1', '1.5', 'many']) {
       assert.throws(() => parseSettings({ [name]: uses }), new RegExp(`${name} must be a whole`));
     }
+  });
+}
+
+test('reads the container for backups, and the identity the host gives the server', () => {
+  const settings = parseSettings({
+    BACKUP_CONTAINER_URL: 'https://account1.blob.core.windows.net/daily-backups',
+    IDENTITY_ENDPOINT: 'http://127.0.0.1:4141/msi/token',
+    IDENTITY_HEADER: 'not-an-identity-header',
+  });
+  assert.equal(
+    settings.backup_container_url,
+    'https://account1.blob.core.windows.net/daily-backups',
+  );
+  assert.equal(settings.identity_endpoint, 'http://127.0.0.1:4141/msi/token');
+  assert.equal(settings.identity_header, 'not-an-identity-header');
+});
+
+for (const address of [
+  '',
+  'http://account1.blob.core.windows.net/backups',
+  'https://account1.blob.core.windows.net',
+  'https://account1.blob.core.windows.net/backups/',
+  'https://account1.blob.core.windows.net/backups?sig=a',
+  'https://account1.blob.core.windows.net.example.com/backups',
+  'https://example.com/backups',
+]) {
+  test(`refuses "${address}" as the container for backups, naming the setting`, () => {
+    assert.throws(
+      () => parseSettings({ BACKUP_CONTAINER_URL: address }),
+      /BACKUP_CONTAINER_URL must be/,
+    );
   });
 }

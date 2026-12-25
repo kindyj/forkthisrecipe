@@ -1,12 +1,16 @@
+import type { BackupStore } from './backup-store.ts';
 import type { Clock } from './clock.ts';
 import type { Database, Row } from './database.ts';
 import type { Google, GoogleKey } from './google.ts';
+import type { Identity } from './identity.ts';
+import type { LastBackup } from './last-backup.ts';
 import type { Mail } from './mail.ts';
 import type { Page, PageReader } from './page-reader.ts';
 import type { AiSpend, CheckOutcome, ReadOutcome, RecipeAi } from './recipe-ai.ts';
+import type { Snapshots } from './snapshots.ts';
 import type { VideoFacts, VideoFactsReader } from './video-facts.ts';
 
-/** Everything the server reaches outside itself for. `index.ts` picks the real ones, a test its own. */
+/** Everything a request can make the server reach outside itself for. `index.ts` picks the real ones, a test its own. */
 export interface Ports {
   database: Database;
   clock: Clock;
@@ -22,17 +26,21 @@ export { PageError } from './page-reader.ts';
 export { AiNotSetUpError, AiSentError } from './recipe-ai.ts';
 export type {
   AiSpend,
+  BackupStore,
   CheckOutcome,
   Clock,
   Database,
   Google,
   GoogleKey,
+  Identity,
+  LastBackup,
   Mail,
   Page,
   PageReader,
   ReadOutcome,
   RecipeAi,
   Row,
+  Snapshots,
   VideoFacts,
   VideoFactsReader,
 };
