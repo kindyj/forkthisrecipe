@@ -125,9 +125,9 @@ Azure sets `PORT` itself, and `IDENTITY_ENDPOINT` and `IDENTITY_HEADER` because 
 
 **It leaves the build for the owner when any of these is true, or when it cannot tell:**
 
-- The live commit cannot be read, or is not an ancestor of `origin/main`. After a failed deploy, when the home page shows no build, the commit that was live before that deploy stands for it.
+- The live commit cannot be read, or is not an ancestor of `origin/main`.
 - The `ci` run for the exact commit at the tip of `origin/main` has not completed successfully.
-- A deploy hold stands. The agent writes the hold, with the commit, the live commit and the time, in its own notes before it starts the script, and removes it only after the script and every check below have succeeded, or as "How it deploys" and "After a failed deploy" allow. A hold found at the start of a run or a relaunch means the last deploy failed or was cut short.
+- A deploy hold stands. The agent writes the hold, with the commit and the time, in its own notes before it starts the script, and removes it only after the script and every check below have succeeded, or as "How it deploys" and "After a failed deploy" allow. A hold found at the start of a run or a relaunch means the last deploy failed or was cut short.
 - A commit in the range came from a pull request opened by an account other than the owner's.
 - A path in that list is one of:
   - `server/src/migrations.ts`, anything under `shared/`, or any other code that changes the schema, changes or deletes stored rows in bulk, or could refuse a row that is already stored;
