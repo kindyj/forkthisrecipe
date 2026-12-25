@@ -1,7 +1,7 @@
 {
   "id": "/",
   "name": "Fork This Recipe",
-  "short_name": "Fork This Recipe",
+  "short_name": "Fork This",
   "description": "A recipe box for a household.",
   "lang": "en",
   "start_url": "/",
