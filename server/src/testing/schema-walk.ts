@@ -18,13 +18,14 @@ const TABLES_OUTSIDE_HOUSEHOLDS = [
  * all the recipe's versions in that statement.
  */
 const VERSION_MADE_FROM =
-  'recipe_versions (household_id, recipe_id, made_from_version_id) to recipe_versions, NO ACTION';
+  'recipe_versions (household_id, recipe_id, made_from_version_id) ' +
+  'to recipe_versions (household_id, recipe_id, id), NO ACTION';
 
 interface Reference {
   to: string;
   on_delete: string;
   is_required: boolean;
-  /** The whole reference in the words of `VERSION_MADE_FROM`, the same for each of its columns. */
+  /** Both tables, the columns on both sides and the action, written as `VERSION_MADE_FROM` is. */
   described: string;
 }
 
@@ -71,15 +72,21 @@ function referencesOf(database: Database, table: string): Reference[] {
     .all('SELECT name FROM pragma_table_info(?) WHERE "notnull" = 1', table)
     .map(({ name }) => name);
   const rows = database.all(
-    'SELECT id, "from", "table", on_delete FROM pragma_foreign_key_list(?) ORDER BY id, seq',
+    'SELECT id, "from", "to", "table", on_delete FROM pragma_foreign_key_list(?) ORDER BY id, seq',
     table,
   );
   // A reference of several columns has a row for each, under one id.
-  const columnsOf = (id: unknown) => rows.filter((row) => row.id === id).map(({ from }) => from);
+  const columnsOf = (id: unknown, side: 'from' | 'to') =>
+    rows
+      .filter((row) => row.id === id)
+      .map((row) => row[side])
+      .join(', ');
   return rows.map((row) => ({
     to: String(row.table),
     on_delete: String(row.on_delete),
     is_required: required_columns.includes(row.from),
-    described: `${table} (${columnsOf(row.id).join(', ')}) to ${row.table}, ${row.on_delete}`,
+    described:
+      `${table} (${columnsOf(row.id, 'from')}) ` +
+      `to ${row.table} (${columnsOf(row.id, 'to')}), ${row.on_delete}`,
   }));
 }

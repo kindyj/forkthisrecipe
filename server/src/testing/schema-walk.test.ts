@@ -8,18 +8,24 @@ import { tablesNotDeletedWithHousehold } from './schema-walk.ts';
 
 interface AddedReference {
   table: string;
-  /** The last column of the reference. It is added if the table has none by that name. */
+  /** A column the reference needs. It is added if the table has none by that name. */
   column: string;
+  /** The columns referred to, where the table has no such key yet. */
+  unique_key?: string;
   reference: string;
 }
 
 /** Makes an empty table of the real schema again, with one more reference. */
-function addReference(database: Database, { table, column, reference }: AddedReference) {
+function addReference(
+  database: Database,
+  { table, column, unique_key, reference }: AddedReference,
+) {
   const sql = String(database.get('SELECT sql FROM sqlite_schema WHERE name = ?', table)?.sql);
   const added_column = sql.includes(` ${column} `) ? '' : `${column} TEXT,`;
+  const added_key = unique_key === undefined ? '' : `, UNIQUE ${unique_key}`;
   const changed = sql
     .replace('(', `(${added_column}`)
-    .replace(/\) STRICT$/, `, FOREIGN KEY ${reference}) STRICT`);
+    .replace(/\) STRICT$/, `${added_key}, FOREIGN KEY ${reference}) STRICT`);
   database.exec(`PRAGMA foreign_keys = OFF; DROP TABLE ${table}; ${changed};`);
 }
 
@@ -41,12 +47,24 @@ const BAD_REFERENCES: Record<string, AddedReference> = {
   },
   'from what a version was made from to another table': {
     ...{ table: 'recipe_versions', column: 'made_from_version_id' },
-    reference: `${MADE_FROM_COLUMNS} REFERENCES version_checks (household_id, recipe_id, version_id)`,
+    reference: `${MADE_FROM_COLUMNS} REFERENCES cookings (household_id, recipe_id, id)`,
   },
   'from what a version was made from that is checked at once': {
     ...{ table: 'recipe_versions', column: 'made_from_version_id' },
     reference: `${MADE_FROM_COLUMNS}
       REFERENCES recipe_versions (household_id, recipe_id, id) ON DELETE RESTRICT`,
+  },
+  'from what a version was made from to a different household column': {
+    ...{ table: 'recipe_versions', column: 'shared_to_household_id' },
+    unique_key: '(shared_to_household_id, recipe_id, id)',
+    reference: `${MADE_FROM_COLUMNS}
+      REFERENCES recipe_versions (shared_to_household_id, recipe_id, id)`,
+  },
+  'from what a version was made from to a different recipe column': {
+    ...{ table: 'recipe_versions', column: 'shared_to_recipe_id' },
+    unique_key: '(household_id, shared_to_recipe_id, id)',
+    reference: `${MADE_FROM_COLUMNS}
+      REFERENCES recipe_versions (household_id, shared_to_recipe_id, id)`,
   },
   'from another table to a version by the same columns': {
     ...{ table: 'version_checks', column: 'made_from_version_id' },
