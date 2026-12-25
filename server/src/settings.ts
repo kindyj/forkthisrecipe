@@ -174,6 +174,8 @@ export function parseSettings(environment: Record<string, string | undefined>) {
       KROGER_CLIENT_ID && KROGER_CLIENT_SECRET
         ? { client_id: KROGER_CLIENT_ID, client_secret: KROGER_CLIENT_SECRET }
         : undefined,
+    /** The one that is not there, when the other is. */
+    kroger_missing_setting: missingOfPair({ KROGER_CLIENT_ID, KROGER_CLIENT_SECRET }),
     gemini_api_key: GEMINI_API_KEY,
     gemini_model: GEMINI_MODEL,
     allowance_limits: {
@@ -186,4 +188,10 @@ export function parseSettings(environment: Record<string, string | undefined>) {
     identity_endpoint: IDENTITY_ENDPOINT,
     identity_header: IDENTITY_HEADER,
   };
+}
+
+/** The name of the only setting without a value, or undefined when none or all are without. */
+function missingOfPair(pair: Record<string, string | undefined>): string | undefined {
+  const missing = Object.keys(pair).filter((name) => pair[name] === undefined);
+  return missing.length === 1 ? missing[0] : undefined;
 }

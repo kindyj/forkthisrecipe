@@ -15,6 +15,7 @@ test('every setting has a default', () => {
     mail_from: 'Fork This Recipe <no-reply@mail.forkthisrecipe.com>',
     google: undefined,
     kroger: undefined,
+    kroger_missing_setting: undefined,
     gemini_api_key: undefined,
     gemini_model: 'gemini-3.1-flash-lite',
     backup_container_url: undefined,
@@ -222,8 +223,14 @@ test('Kroger is used once both its settings are there, whichever is saved first'
     client_id: KROGER_CLIENT_ID,
     client_secret: KROGER_CLIENT_SECRET,
   });
-  assert.equal(parseSettings({ KROGER_CLIENT_ID }).kroger, undefined);
-  assert.equal(parseSettings({ KROGER_CLIENT_SECRET }).kroger, undefined);
+  assert.equal(parseSettings(KROGER).kroger_missing_setting, undefined);
+  for (const [half, missing] of [
+    [{ KROGER_CLIENT_ID }, 'KROGER_CLIENT_SECRET'],
+    [{ KROGER_CLIENT_SECRET }, 'KROGER_CLIENT_ID'],
+  ] as const) {
+    const { kroger, kroger_missing_setting } = parseSettings(half);
+    assert.deepEqual([kroger, kroger_missing_setting], [undefined, missing]);
+  }
 });
 
 for (const [setting, wrong] of [

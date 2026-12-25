@@ -123,6 +123,11 @@ export async function openScreen(
       container.all
         .filter(({ attributes }) => attributes.get('aria-current') === 'page')
         .map(({ textContent }) => textContent),
+    /** The words of each place a screen reader is told about when it changes. */
+    liveWords: () =>
+      container.all
+        .filter(({ attributes }) => attributes.get('aria-live') === 'polite')
+        .map(({ textContent }) => textContent),
     /** The addresses of the pages shown in frames now. */
     frames: () => container.frames,
     /** The frames themselves. One that is made anew starts its page again. */

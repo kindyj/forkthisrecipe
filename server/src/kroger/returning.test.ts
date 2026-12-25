@@ -195,9 +195,16 @@ const CARTS_ARE_FULL =
 
 test('the site adds to 2,000 carts a day, and says so before and after Kroger', async (t) => {
   const { kroger, server, ada, recipe_id } = await startWithKroger(t);
+  // A member has a few trips an hour, so many share these.
+  let walker = ada;
+  let trip_count = 0;
   const goOnce = async () => {
-    const { state } = await leaveForKroger(ada, recipe_id);
-    return finishTrip(ada, { state, code });
+    if (trip_count % 10 === 0) {
+      walker = addMember(server, `member-${trip_count}@example.test`, ada.household_id);
+    }
+    trip_count += 1;
+    const { state } = await leaveForKroger(walker, recipe_id);
+    return finishTrip(walker, { state, code });
   };
   // A trip that adds nothing leaves the count as it was.
   const { exchangeCode } = kroger;
@@ -230,5 +237,6 @@ test('the site adds to 2,000 carts a day, and says so before and after Kroger', 
   assert.ok(wait_secs > 0 && wait_secs * 1000 <= DAY_MS);
 
   server.clock.advance(wait_secs * 1000);
+  trip_count = 5000;
   assert.equal((await goOnce()).outcome, 'added');
 });

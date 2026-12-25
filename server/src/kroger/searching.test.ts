@@ -139,6 +139,34 @@ test('when Kroger fails nothing more is asked, and the answer says to try later'
   assert.match(String(server.logged_errors[0]), /Kroger is down/);
 });
 
+test('all the searches for a recipe share one limit of 45 seconds', async (t) => {
+  const { kroger, server, ada } = await start(t);
+  const search = await recipeOf(ada, 6);
+  const limits_ms: number[] = [];
+  const ending = new AbortController();
+  const startLimit = AbortSignal.timeout.bind(AbortSignal);
+  t.mock.method(AbortSignal, 'timeout', (limit_ms: number) => {
+    if (limit_ms !== 45_000) return startLimit(limit_ms);
+    limits_ms.push(limit_ms);
+    return ending.signal;
+  });
+  kroger.findProducts = async (term, signal) => {
+    kroger.terms.push(term);
+    if (kroger.terms.length <= 2) return [FLOUR];
+    if (kroger.terms.length === 6) setImmediate(() => ending.abort(new Error('time is up')));
+    return new Promise((_resolve, reject) =>
+      signal.addEventListener('abort', () => reject(signal.reason)),
+    );
+  };
+  assert.equal(
+    await refusalOf(search(), 503),
+    'Kroger could not be searched just now. Try again later.',
+  );
+  assert.deepEqual(limits_ms, [45_000]);
+  assert.equal(kroger.terms.length, 6);
+  assert.match(String(server.logged_errors[0]), /time is up/);
+});
+
 test('a member has ten searches an hour, whatever address they come from', async (t) => {
   const { server, ada } = await start(t);
   const search = await recipeOf(ada, 1);

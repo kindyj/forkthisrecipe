@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 
 import {
   krogerItemSchema,
+  startKrogerTripRequestSchema,
   type KrogerItem,
   type StartKrogerTripRequest,
 } from '@forkthisrecipe/shared';
@@ -9,6 +10,7 @@ import { z } from 'zod';
 
 import { createToken, hashToken } from '../auth/index.ts';
 import type { Database } from '../ports/index.ts';
+import { parseBody } from '../reply-error.ts';
 
 const tripRowSchema = z.object({
   code_verifier: z.string(),
@@ -35,7 +37,7 @@ export function startTrip(
 ): { state: string; code_verifier: string } {
   const { token: state, token_hash, expires_at_ms } = createToken('kroger_trip', now_ms);
   const code_verifier = randomBytes(32).toString('base64url');
-  const kept_items = JSON.stringify(mergeItems(items));
+  const kept_items = JSON.stringify(items);
   database.transaction(() => {
     database.run(
       'DELETE FROM kroger_trips WHERE member_id = ? OR expires_at_ms <= ?',
@@ -86,11 +88,15 @@ export function takeTrip(
   });
 }
 
-/** The same product chosen for two ingredients is one item, of both quantities. */
-function mergeItems(items: KrogerItem[]): KrogerItem[] {
+/**
+ * The same product chosen for two ingredients is one item, of both quantities. Answers 400 when that
+ * is more than one trip can add.
+ */
+export function mergeItems(items: KrogerItem[]): KrogerItem[] {
   const quantities = new Map<string, number>();
   for (const { upc, quantity } of items) {
     quantities.set(upc, (quantities.get(upc) ?? 0) + quantity);
   }
-  return [...quantities].map(([upc, quantity]) => ({ upc, quantity }));
+  const merged = [...quantities].map(([upc, quantity]) => ({ upc, quantity }));
+  return parseBody(startKrogerTripRequestSchema.pick({ items: true }), { items: merged }).items;
 }

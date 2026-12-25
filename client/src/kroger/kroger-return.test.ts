@@ -182,6 +182,23 @@ for (const [outcome, items_count, words] of [
   });
 }
 
+test('the place for the ending is on both pages before there is one', async () => {
+  const server = smallServer();
+  const { id: recipe_id } = server.box.seedRecipe();
+  for (const screen of [RecipeScreen, RecipeBoxScreen]) {
+    const { liveWords, services, setFocused } = await openScreen(createElement(screen), {
+      ...{ token: 'token-1', server, params: { recipe_id } },
+    });
+    const empty_count = liveWords().filter((words) => words === '').length;
+    assert.ok(empty_count > 0, screen.name);
+    await setFocused(false);
+    services.kroger_trip_end.keep(NOWHERE);
+    await setFocused(true);
+    assert.equal(liveWords().filter((words) => words === '').length, empty_count - 1);
+    assert.ok(liveWords().some((words) => words.includes(EXPIRED)));
+  }
+});
+
 test('the recipe box says how a trip ended whose recipe is gone', async () => {
   const { text } = await openAfter(RecipeBoxScreen, {
     ...{ outcome: 'added', items_count: 2, recipe_id: null },

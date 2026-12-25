@@ -97,6 +97,45 @@ test('gives three products at most, and leaves out one that could not be added o
   assert.equal(found?.length, 3);
 });
 
+test('takes a null for what is not said, and keeps the product', async () => {
+  const nameless = { upc: '1', description: 'Bare' };
+  for (const unsaid of [
+    { brand: null },
+    { items: null },
+    { items: [] },
+    { items: [null] },
+    { items: [{ size: null }] },
+  ]) {
+    const { kroger } = connect(async () =>
+      Response.json({ ['data']: [{ ...nameless, ...unsaid }] }),
+    );
+    assert.deepEqual(
+      await kroger.findProducts('flour', soon()),
+      [{ ...nameless, brand: null, size_text: null }],
+      JSON.stringify(unsaid),
+    );
+  }
+});
+
+test('a search ends at its own limit while the app token is still coming', async () => {
+  let sendToken = () => {};
+  const { kroger, to } = connect(
+    async () => Response.json({ ['data']: [] }),
+    () => new Promise((resolve) => (sendToken = () => resolve(tokenReply()))),
+  );
+  const ending = new AbortController();
+  const [short, long] = [
+    outcomeOf(kroger.findProducts('a', ending.signal)),
+    kroger.findProducts('b', soon()),
+  ];
+  ending.abort(new DOMException('over', 'TimeoutError'));
+  assert.equal(await short, 'Kroger could not be used: it could not be reached (TimeoutError).');
+  // The other search, which has time left, still gets the same token.
+  sendToken();
+  assert.deepEqual(await long, []);
+  assert.equal(to(TOKEN_PATH).length, 1);
+});
+
 test('the app token is asked for once by searches together, and again a minute before it ends', async () => {
   const { kroger, clock, to } = connect(async () => Response.json({ ['data']: [] }));
   await Promise.all(['a', 'b', 'c'].map((term) => kroger.findProducts(term, soon())));

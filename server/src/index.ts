@@ -2,6 +2,7 @@ import { join, resolve } from 'node:path';
 
 import { createApp } from './app.ts';
 import { startBackups } from './backups/daily-backup.ts';
+import { clearExpiredTrips, snapshotsWithoutExpiredTrips } from './kroger/expired-trips.ts';
 import { migrate } from './migrations.ts';
 import { azureBackupStore } from './ports/azure-backup-store.ts';
 import { chooseMail } from './ports/choose-mail.ts';
@@ -21,10 +22,11 @@ import { parseSettings } from './settings.ts';
 const repository_root = join(import.meta.dirname, '..', '..');
 const settings = parseSettings(process.env);
 const { host, port, data_dir, database_path, public_url, visitor_header } = settings;
-const { google, kroger, allowance_limits, backup_container_url } = settings;
+const { google, kroger, kroger_missing_setting, allowance_limits, backup_container_url } = settings;
 
 const database = openSqliteDatabase(resolve(repository_root, database_path));
 migrate(database);
+clearExpiredTrips(database, systemClock);
 const { mail, description } = chooseMail({
   ...settings,
   mail_folder: resolve(repository_root, data_dir, 'outbox-mail'),
@@ -33,6 +35,9 @@ const { mail, description } = chooseMail({
 console.log(description);
 const { recipe_ai, description: ai_description } = chooseRecipeAi(settings);
 console.log(ai_description);
+if (kroger_missing_setting) {
+  console.log(`Adding to a Kroger cart is hidden: ${kroger_missing_setting} is not set.`);
+}
 
 const app = createApp({
   ports: {
@@ -62,9 +67,12 @@ const server = app.listen(port, host, (error) => {
   }
   console.log(`The database is backed up once a day to ${backup_container_url}.`);
   const data_folder = resolve(repository_root, data_dir);
+  const snapshots = fileSnapshots({ database, path: join(data_folder, 'backup-snapshot.db') });
   startBackups({
     clock: systemClock,
-    snapshots: fileSnapshots({ database, path: join(data_folder, 'backup-snapshot.db') }),
+    snapshots: snapshotsWithoutExpiredTrips(snapshots, {
+      ...{ database, clock: systemClock, log_error: console.error },
+    }),
     backup_store: azureBackupStore({
       container_url: backup_container_url,
       clock: systemClock,

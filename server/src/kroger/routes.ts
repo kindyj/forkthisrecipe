@@ -12,10 +12,10 @@ import { signedIn } from '../auth/index.ts';
 import type { Ports } from '../ports/index.ts';
 import { getVersion, hasRecipe, recipeNotFound } from '../recipes/index.ts';
 import { parseBody } from '../reply-error.ts';
-import { cartCalls } from './limits.ts';
+import { cartCalls, tripFinishes, tripStarts } from './limits.ts';
 import { returnAddress, tripFinisher } from './returning.ts';
 import { productFinder } from './searching.ts';
-import { startTrip } from './trips.ts';
+import { mergeItems, startTrip } from './trips.ts';
 
 /** Where Kroger sends the browser back to. The site's application at Kroger must name it exactly. */
 const CALLBACK_PATH = '/kroger/callback';
@@ -42,6 +42,7 @@ export function krogerRoutes(options: KrogerOptions): Router {
   const redirect_uri = `${public_url}/api${CALLBACK_PATH}`;
   const findProducts = productFinder({ ...options, kroger });
   const cart_calls = cartCalls(clock);
+  const [trip_starts, trip_finishes] = [tripStarts(clock), tripFinishes(clock)];
   const finishTrip = tripFinisher({ ...options, kroger, cart_calls, redirect_uri });
 
   router.post(
@@ -56,15 +57,18 @@ export function krogerRoutes(options: KrogerOptions): Router {
   router.post(
     '/kroger/trips',
     signedIn(options, ({ id: member_id, household_id }, request, response) => {
-      const asked = parseBody(startKrogerTripRequestSchema, request.body);
+      const { items: chosen, ...asked } = parseBody(startKrogerTripRequestSchema, request.body);
+      const items = mergeItems(chosen);
       if (!hasRecipe(database, { household_id, recipe_id: asked.recipe_id })) {
         throw recipeNotFound();
       }
       // Before the member goes to sign in at Kroger for nothing.
       cart_calls.check(1);
+      trip_starts.add(member_id);
       const now_ms = clock.now().getTime();
       const { state, code_verifier } = startTrip(database, {
         ...asked,
+        items,
         member_id,
         household_id,
         now_ms,
@@ -89,6 +93,7 @@ export function krogerRoutes(options: KrogerOptions): Router {
     '/kroger/trips/finish',
     signedIn(options, async (member, request, response) => {
       const brought = parseBody(finishKrogerTripRequestSchema, request.body);
+      trip_finishes.add(member.id);
       response.json(await finishTrip(member, brought));
     }),
   );

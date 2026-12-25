@@ -61,6 +61,7 @@ function ChooseProducts({ recipe_id, found }: { recipe_id: string; found: Kroger
   const { is_sending, problem, send } = useSend();
   const items = chosen_upcs.flatMap((upc) => (upc === null ? [] : [{ upc, quantity: 1 }]));
   const not_found = ingredients.filter(({ products }) => products.length === 0);
+  const has_products = not_found.length < ingredients.length;
 
   const leave = async () => {
     const returns_to = browser ? 'website' : 'app';
@@ -71,16 +72,18 @@ function ChooseProducts({ recipe_id, found }: { recipe_id: string; found: Kroger
 
   return (
     <>
-      <Prose>
-        <Paragraph>
-          These are products Kroger lists for each ingredient. Check them against the recipe: one of
-          each is added, whatever amount the recipe needs.
-        </Paragraph>
-        <Quiet>
-          They go into your own cart at Kroger, after you sign in and agree there. Fork This Recipe
-          is not part of Kroger.
-        </Quiet>
-      </Prose>
+      {has_products && (
+        <Prose>
+          <Paragraph>
+            These are products Kroger lists for each ingredient. Check them against the recipe: one
+            of each is added, whatever amount the recipe needs.
+          </Paragraph>
+          <Quiet>
+            They go into your own cart at Kroger, after you sign in and agree there. Fork This
+            Recipe is not part of Kroger.
+          </Quiet>
+        </Prose>
+      )}
       {ingredients.map(
         (ingredient, index) =>
           ingredient.products.length > 0 && (
@@ -113,9 +116,7 @@ function ChooseProducts({ recipe_id, found }: { recipe_id: string; found: Kroger
           />
         </Actions>
       )}
-      {items.length === 0 && not_found.length < ingredients.length && (
-        <Quiet>Choose at least one product to go on.</Quiet>
-      )}
+      {items.length === 0 && has_products && <Quiet>Choose at least one product to go on.</Quiet>}
     </>
   );
 }

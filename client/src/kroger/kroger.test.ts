@@ -131,6 +131,8 @@ test('a recipe of which nothing was found says so, and offers nothing to add', a
   server.box.kroger = {};
   const { text } = await openKroger({ server });
   assert.ok(text().includes('Not found at Kroger: flour, salt.'));
+  assert.ok(!text().includes('These are products Kroger lists'), text());
+  assert.ok(!text().includes('They go into your own cart'), text());
   assert.ok(!text().includes('Choose at least one'));
 });
 

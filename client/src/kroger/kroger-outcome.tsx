@@ -23,7 +23,7 @@ export function KrogerOutcomeWords() {
     }, [kroger_trip_end]),
   );
 
-  return words === undefined ? null : <Status words={words} />;
+  return <Status words={words} />;
 }
 
 function outcomeWords({ outcome, items_count }: KrogerTripEnd): string {

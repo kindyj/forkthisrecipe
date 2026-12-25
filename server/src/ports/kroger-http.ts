@@ -35,8 +35,8 @@ const productListSchema = z.object({ ['data']: z.array(z.unknown()) });
 const productSchema = z.object({
   upc: z.string().regex(/^\d{1,14}$/),
   description: z.string().min(1),
-  brand: z.string().optional(),
-  items: z.array(z.object({ size: z.string().optional() })).optional(),
+  brand: z.string().nullish(),
+  items: z.array(z.object({ size: z.string().nullish() }).nullish()).nullish(),
 });
 
 /**
@@ -85,13 +85,16 @@ export function krogerHttp({
     return access_token;
   }
 
-  /** The app's own token, kept in memory. Searches that run together wait for the same one. */
-  async function appToken(): Promise<string> {
+  /**
+   * The app's own token, kept in memory. Searches that run together wait for the same one, each no
+   * longer than its own `signal` allows.
+   */
+  async function appToken(signal: AbortSignal): Promise<string> {
     if (app_token && clock.now().getTime() < app_token.ends_at_ms) return app_token.token;
     app_token_coming ??= fetchAppToken().finally(() => {
       app_token_coming = undefined;
     });
-    return app_token_coming;
+    return untilEnded(signal, app_token_coming);
   }
 
   return {
@@ -109,7 +112,7 @@ export function krogerHttp({
     },
 
     async findProducts(term, signal) {
-      const authorization = `Bearer ${await appToken()}`;
+      const authorization = `Bearer ${await appToken(signal)}`;
       const query = new URLSearchParams({
         'filter.term': term,
         'filter.limit': String(PRODUCTS_FOR_EACH_TERM),
@@ -158,8 +161,23 @@ export function krogerHttp({
 function readProduct(sent: unknown): KrogerProduct[] {
   const product = productSchema.safeParse(sent).data;
   if (!product) return [];
-  const { upc, description, brand = null, items } = product;
-  return [{ upc, description, brand, size_text: items?.[0]?.size ?? null }];
+  const { upc, description, brand, items } = product;
+  return [{ upc, description, brand: brand ?? null, size_text: items?.[0]?.size ?? null }];
+}
+
+/** Waits for work that others may be waiting for too, until `signal` ends the wait. */
+async function untilEnded<Outcome>(signal: AbortSignal, work: Promise<Outcome>): Promise<Outcome> {
+  let end = () => {};
+  const ended = new Promise<never>((_resolve, reject) => {
+    end = () => reject(unreachable(signal.reason));
+  });
+  signal.addEventListener('abort', end, { once: true });
+  if (signal.aborted) end();
+  try {
+    return await Promise.race([work, ended]);
+  } finally {
+    signal.removeEventListener('abort', end);
+  }
 }
 
 const problemWords = (reason: string) => `Kroger could not be used: ${reason}.`;
