@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { LANDING_WORDS } from '@forkthisrecipe/shared';
 
 import { startTestServer, TEST_PUBLIC_URL } from '../testing/test-server.ts';
-import { writeLandingPage } from './page.ts';
+import { escapeHtml, writeLandingPage } from './page.ts';
 
 /** The website's own page, before Expo adds its scripts. */
 const CLIENT_PAGE = readFileSync(
@@ -96,6 +96,28 @@ test('robots.txt and the sitemap name the public screens by the address of the s
     addresses.map(([, address]) => address),
     ['/', '/privacy', '/terms'].map((path) => `https://other.example.test${path}`),
   );
+});
+
+test('text is escaped for a page', () => {
+  assert.equal(
+    escapeHtml('salt & <b>"pepper"</b>'),
+    'salt &amp; &lt;b&gt;&quot;pepper&quot;&lt;/b&gt;',
+  );
+  assert.equal(escapeHtml('&lt;'), '&amp;lt;');
+});
+
+test('the tags of the page escape the address of the site', () => {
+  const page = writeLandingPage(CLIENT_PAGE, 'https://site.example.test/a&b<c>"d"');
+  const escaped = 'https://site.example.test/a&amp;b&lt;c&gt;&quot;d&quot;';
+  assert.ok(page.includes(`<meta property="og:url" content="${escaped}/" />`));
+  assert.ok(page.includes(`<meta property="og:image" content="${escaped}/icon-512.png" />`));
+});
+
+test('the sitemap escapes the address of the site', async (t) => {
+  const server = await openSite(t, 'https://site.example.test/a&b');
+  const sitemap = await (await server.request('/sitemap.xml')).text();
+  assert.ok(sitemap.includes('<loc>https://site.example.test/a&amp;b/privacy</loc>'));
+  assert.ok(!sitemap.includes('a&b'));
 });
 
 test("the words go into the client's own page, which keeps everything else it had", () => {
