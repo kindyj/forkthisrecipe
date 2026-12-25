@@ -19,7 +19,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'If you sign in with Google: your email address and the number that identifies your Google account, which we store, and whether Google has verified the address and whether it is a work or school account, which we only check.',
         'Who is in your household and when each member joined, and the address of each person invited and who invited them.',
         'The recipes, versions and cookings your household saves, with their dates and times, your clock’s difference from UTC, verdicts and notes, and which member added each.',
-        'For a recipe from a link: the link, the original’s title and creator, the recipe as rewritten by AI, and which member brought it in first.',
+        'For a recipe from a link: the link, the original’s title, its creator’s name and page, the recipe as rewritten by AI, and which member brought it in first.',
         'Each use of the AI: who, when, what kind, the allowance and model, and the amount of text.',
         'The email addresses of beta testers, which we may add before they sign up, and when each was added.',
         'Requests to remove a page: the reason, the time, and an email address if one is given.',
@@ -27,6 +27,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'Your IP address, and what kind of browser or device you use.',
       ],
       closing: [
+        'You or the person who invites you give us this, your device sends it, or it is made as you use the service; Google, YouTube and the pages you link to supply the rest.',
         'We use this to provide the service, keep it safe, count its costs and credit creators. The IP address is used to limit repeated requests.',
       ],
     },
@@ -42,14 +43,12 @@ export const PRIVACY_POLICY: LegalDocument = {
         'Cloudflare, which carries traffic to the site: everything sent between you and the site, including your password, your IP address and your kind of browser or device, and your browser’s reports of failed connections. It has servers outside the United States.',
         'Resend, which sends our email through Amazon Web Services: the address and the message.',
       ],
-      closing: [
-        'We can read what is saved here. We may disclose information when the law requires it.',
-      ],
+      closing: ['We may disclose information when the law requires it.'],
     },
     {
       heading: 'Public recipe pages',
       paragraphs: [
-        'A recipe from a link gets a page that anybody can open. It shows the recipe as rewritten by AI, the original’s title and creator, and the link itself. It does not show who brought it in, or your versions, cookings or notes.',
+        'A recipe from a link gets a page that anybody can open. It shows the recipe as rewritten by AI, the original’s title, its creator’s name and page, and the link itself. It does not show who brought it in, or your versions, cookings or notes.',
       ],
     },
     {
@@ -58,14 +57,11 @@ export const PRIVACY_POLICY: LegalDocument = {
         'We set no cookies of our own. Microsoft Azure and Cloudflare may set cookies that are needed to deliver the site. We store these on your device:',
       ],
       bullets: [
-        'the code that keeps you signed in;',
+        'the code that keeps you signed in, and after you sign out, until our server confirms it;',
         'your choice of dark or light;',
         'the website’s own files;',
         'the public recipe you chose to save before signing in;',
         'three random codes while you sign in with Google.',
-      ],
-      closing: [
-        'We do not track you across other sites, so we do nothing different when a browser sends a Do Not Track signal.',
       ],
     },
     {
@@ -92,9 +88,10 @@ export const PRIVACY_POLICY: LegalDocument = {
       heading: 'If you are in the EEA, the UK or Switzerland',
       paragraphs: [
         'Joshua Kindy is the controller of your information, and the contact address is at the top. The recipients and the time each thing is kept are listed above.',
-        'We use what you give us to provide the service you ask for (contract; without an email address there can be no account). We limit requests, count costs, choose beta testers, publish and credit recipes from links, and handle removal requests on the basis of our legitimate interests in a service that is safe, affordable and fair to creators.',
-        'Your information is transferred to and stored in the United States, where the law may protect it less than where you live.',
-        'You have the right to access your information, to have it corrected or deleted, to restrict its use, to object to its use, and to receive it in a portable form. You also have the right to complain to your data protection authority.',
+        'We use what you give us to provide the service you ask for (contract; without an email address there can be no account). We limit requests, send invitations, count costs, choose beta testers, publish and credit recipes from links, and handle removal requests on the basis of our legitimate interests in a service that is safe, affordable and fair to creators.',
+        'You give your information directly to us in the United States, where it is stored and where the law may protect it less than where you live.',
+        'You have the right to access your information, to have it corrected or deleted, to restrict its use, and to receive it in a portable form. You also have the right to complain to your data protection authority.',
+        'You have the right to object to our use of your information based on legitimate interests.',
       ],
     },
     { heading: 'Age', paragraphs: [MINIMUM_AGE] },

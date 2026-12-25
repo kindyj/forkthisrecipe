@@ -120,12 +120,13 @@ test('the privacy policy names everything that is collected, and why', () => {
     'the number that identifies your Google account, which we store',
     'when each member joined, and the address of each person invited and who invited them',
     'dates and times, your clock’s difference from UTC, verdicts and notes, and which member',
-    'the recipe as rewritten by AI, and which member brought it in first',
+    'its creator’s name and page, the recipe as rewritten by AI, and which member brought it in first',
     'Each use of the AI: who, when, what kind, the allowance and model, and the amount of text',
     'beta testers, which we may add before they sign up',
     'the reason, the time, and an email address if one is given',
     'codes for sign-ins and for the links we email',
     'Your IP address',
+    'Google, YouTube and the pages you link to supply the rest',
     'to provide the service, keep it safe, count its costs and credit creators',
   ];
   assertSays(PRIVACY_POLICY, phrases, 'What we collect');
@@ -149,7 +150,7 @@ test('the privacy policy names everybody who receives something, and what Google
 test('the privacy policy says what is public', () => {
   const phrases = [
     'a page that anybody can open',
-    'and the link itself',
+    'its creator’s name and page, and the link itself',
     'does not show who brought it in, or your versions, cookings or notes',
   ];
   assertSays(PRIVACY_POLICY, phrases, 'Public recipe pages');
@@ -158,8 +159,12 @@ test('the privacy policy says what is public', () => {
 test('the privacy policy names the cookies there may be and everything kept on the device', () => {
   const phrases = [
     'We set no cookies of our own. Microsoft Azure and Cloudflare may set cookies',
-    ...['the code that keeps you signed in', 'dark or light', 'the website’s own files'],
-    ...['chose to save before signing in', 'three random codes', 'Do Not Track signal'],
+    ...[
+      'the code that keeps you signed in, and after you sign out, until our server confirms it',
+      'dark or light',
+      'the website’s own files',
+    ],
+    ...['chose to save before signing in', 'three random codes'],
   ];
   assertSays(PRIVACY_POLICY, phrases, 'Cookies and storage on your device');
 });
@@ -182,8 +187,14 @@ test('the privacy policy says how long things are kept, and what outlives an acc
 
 test('the privacy policy gives people in Europe their grounds and rights', () => {
   const phrases = [
-    ...['the controller', 'contract', 'legitimate interests', 'stored in the United States'],
-    ...['to access', 'corrected or deleted', 'to restrict', 'to object', 'a portable form'],
+    ...[
+      'the controller',
+      'contract',
+      'legitimate interests',
+      'in the United States, where it is stored',
+    ],
+    ...['to access', 'corrected or deleted', 'to restrict', 'a portable form'],
+    'You have the right to object to our use of your information based on legitimate interests.',
     'to complain to your data protection authority',
   ];
   assertSays(PRIVACY_POLICY, phrases, 'If you are in the EEA, the UK or Switzerland');
@@ -191,7 +202,6 @@ test('the privacy policy gives people in Europe their grounds and rights', () =>
 
 test('the terms say what may be submitted, and how to send a copyright notice', () => {
   assertSays(TERMS_OF_USE, [
-    'A link to a public video or page that somebody else made is allowed.',
     'publish that recipe with a credit and a link to the original',
     'you also agree to YouTube’s Terms of Service',
     'only for people in countries where Google offers the Gemini API',

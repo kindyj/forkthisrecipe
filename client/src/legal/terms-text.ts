@@ -42,7 +42,6 @@ export const TERMS_OF_USE: LegalDocument = {
         'bring in a link that is private or gives access to something private;',
         'ask for a page to be removed, unless you made the original, act for whoever did, or have another honest reason.',
       ],
-      closing: ['A link to a public video or page that somebody else made is allowed.'],
     },
     {
       heading: 'What you submit',
@@ -55,7 +54,7 @@ export const TERMS_OF_USE: LegalDocument = {
     {
       heading: 'Copyright',
       paragraphs: [
-        'The button on a public recipe page hides that page.',
+        'To ask for a public recipe page to be removed, use the button on it.',
         `A notice under the United States Digital Millennium Copyright Act goes to ${CONTACT_EMAIL} and must include:`,
       ],
       bullets: [
