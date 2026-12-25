@@ -6,11 +6,24 @@ import type { RecipeKey } from './versions.ts';
 
 const checkRowSchema = z
   .object({ findings: z.string(), checked_at_ms: z.int() })
-  .transform(({ findings, checked_at_ms }) =>
-    versionCheckSchema.parse({ ...JSON.parse(findings), checked_at_ms }),
-  );
+  .transform(({ findings, checked_at_ms }): VersionCheck | null => {
+    const check = versionCheckSchema.safeParse({ ...parseObject(findings), checked_at_ms });
+    return check.success ? check.data : null;
+  });
 
-/** The latest check of a version, or null if it has had none. */
+function parseObject(text: string): object | null {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The latest check of a version, or null if it has had none. One that the schema no longer takes
+ * counts as none, so that the version can still be read and checked again.
+ */
 export function findCheck(
   database: Database,
   { household_id, recipe_id }: RecipeKey,

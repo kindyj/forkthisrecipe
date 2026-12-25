@@ -44,7 +44,7 @@ export function versionChecker(options: CheckingOptions): CheckVersion {
 
   return async (member, key, version_id) => {
     const version = getVersion(database, key, version_id);
-    const check_key = `${key.household_id} ${member.id} ${version_id}`;
+    const check_key = `${key.household_id} ${member.id} ${key.recipe_id} ${version_id}`;
     let checking = checks_under_way.get(check_key);
     if (!checking) {
       checking = check(member, key, version).finally(() => checks_under_way.delete(check_key));

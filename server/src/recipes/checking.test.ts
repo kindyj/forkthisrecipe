@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test, type TestContext } from 'node:test';
+import { setTimeout as wait } from 'node:timers/promises';
 
 import { versionSchema, type Recipe, type RecipeContent } from '@forkthisrecipe/shared';
 
@@ -232,6 +233,55 @@ for (const { title, status } of [
     assert.equal(response.status, status);
     const checks = server.database.all('SELECT version_id FROM version_checks');
     assert.equal(checks.length, status === 200 ? 1 : 0);
+  });
+}
+
+test('a version put under another recipe while the AI reads has a check of its own', async (t) => {
+  const { server, ada, recipe } = await start(t);
+  const version_id = randomUUID();
+  await addVersion(ada, recipe, 'Thin', version_id);
+  const { inspect } = server.recipe_ai;
+  let second: Response | undefined;
+  server.recipe_ai.inspect = async (...asked) => {
+    server.recipe_ai.inspect = inspect;
+    await ada.api('DELETE', `/recipes/${recipe.id}`);
+    const other = await typeRecipe(ada);
+    await addVersion(ada, other, 'Thin', version_id);
+    const answer = askForCheck(ada, other, version_id);
+    // Long enough for the second request to have joined this one, if it were to.
+    second = await Promise.race([answer, wait(1000, undefined)]);
+    return inspect(...asked);
+  };
+
+  await refusalOf(askForCheck(ada, recipe, version_id), 404);
+
+  assert.equal(second?.status, 200);
+  assert.equal(server.recipe_ai.asked.length, 2);
+});
+
+const [FINDING] = FINDINGS.findings;
+for (const [name, stored] of Object.entries({
+  'is not JSON': '{"summary": ',
+  'is null': 'null',
+  'is empty': '{}',
+  'has a kind that is not known': JSON.stringify({
+    ...FINDINGS,
+    findings: [{ ...FINDING, kind: 'taste' }],
+  }),
+  'is over the limits': JSON.stringify({ ...FINDINGS, summary: 'a'.repeat(301) }),
+})) {
+  test(`a stored check that ${name} counts as none, and a new one replaces it`, async (t) => {
+    const { server, ada, recipe } = await start(t);
+    await check(ada, recipe);
+    server.database.run('UPDATE version_checks SET findings = ?', stored);
+
+    const read = await ada.api('GET', versionPath(recipe));
+    assert.equal(read.status, 200);
+    assert.equal(versionSchema.parse(await read.json()).check, null);
+    assert.equal((await readRecipe(ada, recipe)).current_version.check, null);
+
+    assert.equal((await check(ada, recipe)).check?.summary, FINDINGS.summary);
+    assert.equal((await readRecipe(ada, recipe)).current_version.check?.summary, FINDINGS.summary);
   });
 }
 
