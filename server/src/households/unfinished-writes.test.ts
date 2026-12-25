@@ -16,6 +16,7 @@ interface WriteCase {
   /** Makes what the request needs, and returns the request. */
   prepare(members: {
     server: TestServer;
+    kroger: ReturnType<typeof standInKroger>;
     ada: TestMember;
     bob: TestMember;
   }): Promise<() => Promise<Response>>;
@@ -132,6 +133,18 @@ const CASES: WriteCase[] = [
     },
   },
   {
+    name: 'finishing a trip to Kroger',
+    failing_write: /^DELETE FROM kroger_trips WHERE expires_at_ms/,
+    async prepare({ ada, kroger }) {
+      const { id: recipe_id } = await typeRecipe(ada);
+      await ada.api('POST', '/kroger/trips', {
+        ...{ recipe_id, items: [ADAS_ITEM], returns_to: 'website' },
+      });
+      const body = { state: kroger.states.at(-1), code: 'a-code' };
+      return () => ada.api('POST', '/kroger/trips/finish', body);
+    },
+  },
+  {
     name: 'asking for a removal',
     failing_write: /^UPDATE sources SET is_hidden/,
     async prepare({ server, ada }) {
@@ -149,11 +162,12 @@ function everyRow({ database }: TestServer) {
 
 for (const { name, failing_write, prepare } of CASES) {
   test(`${name} leaves nothing half-done when a write fails`, async (t) => {
-    const server = await startTestServer({ google: standInGoogle(), kroger: standInKroger() });
+    const kroger = standInKroger();
+    const server = await startTestServer({ google: standInGoogle(), kroger });
     t.after(server.stop);
     const ada = addMember(server, 'ada@example.test');
     const bob = addMember(server, 'bob@example.test', ada.household_id);
-    const send = await prepare({ server, ada, bob });
+    const send = await prepare({ server, kroger, ada, bob });
     const before = everyRow(server);
     server.database.interrupt(failing_write, () => {
       throw new Error('the disk is full');

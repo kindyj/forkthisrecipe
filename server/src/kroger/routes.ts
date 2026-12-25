@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import {
+  finishKrogerTripRequestSchema,
   startKrogerTripRequestSchema,
   type KrogerSetup,
   type KrogerTrip,
@@ -11,7 +12,8 @@ import { signedIn } from '../auth/index.ts';
 import type { Ports } from '../ports/index.ts';
 import { getVersion, hasRecipe, recipeNotFound } from '../recipes/index.ts';
 import { parseBody } from '../reply-error.ts';
-import { tripFinisher } from './returning.ts';
+import { cartCalls } from './limits.ts';
+import { returnAddress, tripFinisher } from './returning.ts';
 import { productFinder } from './searching.ts';
 import { startTrip } from './trips.ts';
 
@@ -39,7 +41,8 @@ export function krogerRoutes(options: KrogerOptions): Router {
 
   const redirect_uri = `${public_url}/api${CALLBACK_PATH}`;
   const findProducts = productFinder({ ...options, kroger });
-  const finishTrip = tripFinisher({ ...options, kroger, redirect_uri });
+  const cart_calls = cartCalls(clock);
+  const finishTrip = tripFinisher({ ...options, kroger, cart_calls, redirect_uri });
 
   router.post(
     '/recipes/:recipe_id/versions/:version_id/kroger-products',
@@ -57,8 +60,15 @@ export function krogerRoutes(options: KrogerOptions): Router {
       if (!hasRecipe(database, { household_id, recipe_id: asked.recipe_id })) {
         throw recipeNotFound();
       }
+      // Before the member goes to sign in at Kroger for nothing.
+      cart_calls.check(1);
       const now_ms = clock.now().getTime();
-      const { state, code_verifier } = startTrip(database, { ...asked, member_id, now_ms });
+      const { state, code_verifier } = startTrip(database, {
+        ...asked,
+        member_id,
+        household_id,
+        now_ms,
+      });
       const code_challenge = createHash('sha256').update(code_verifier).digest('base64url');
       const reply: KrogerTrip = {
         address: kroger.signInAddress({ state, code_challenge, redirect_uri }),
@@ -67,13 +77,21 @@ export function krogerRoutes(options: KrogerOptions): Router {
     }),
   );
 
-  // Not wrapped in `signedIn`: Kroger sends the browser here, and a browser adds no bearer token.
-  router.get(CALLBACK_PATH, async ({ query }, response) => {
-    // The address of this request holds a code, which is for no other site to see.
+  // Kroger sends the browser here, and a browser adds no bearer token. So this only passes on what
+  // it brought, to our own page, which finishes the trip as the signed-in member.
+  router.get(CALLBACK_PATH, ({ query }, response) => {
+    // Both addresses hold a code, which is for no other site to see.
     response.set('Referrer-Policy', 'no-referrer');
-    const address = await finishTrip(query);
-    response.status(302).set('Location', address).end();
+    response.status(302).set('Location', returnAddress(options, query)).end();
   });
+
+  router.post(
+    '/kroger/trips/finish',
+    signedIn(options, async (member, request, response) => {
+      const brought = parseBody(finishKrogerTripRequestSchema, request.body);
+      response.json(await finishTrip(member, brought));
+    }),
+  );
 
   return router;
 }

@@ -31,7 +31,7 @@ test('lists the files of the export, the scripts its page names, and the page le
   const { files, page_scripts, server_pages } = writeShellWorker(anExport(t).folder, 1);
   assert.deepEqual(files, ['/_expo/entry-1.js', '/_expo/settings-1.js', '/icon.png', '/']);
   assert.deepEqual(page_scripts, ['/_expo/entry-1.js']);
-  assert.deepEqual(server_pages, ['/google-sign-in']);
+  assert.deepEqual(server_pages, ['/google-sign-in', '/kroger-return']);
 });
 
 test('the page and the worker say when the build was made', (t) => {

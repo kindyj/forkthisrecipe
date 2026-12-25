@@ -39,7 +39,7 @@ export default function RootLayout() {
   const router_theme = theme_name === 'dark' ? DarkTheme : DefaultTheme;
 
   // A screen outside both guards is open to everybody: a source's public page, and those not named
-  // here, such as a mailed link's, the one Google sends the browser back to or the privacy policy.
+  // here, such as a mailed link's, those Google and Kroger send the browser back to or the privacy policy.
   return (
     <ThemeProvider
       value={{ ...router_theme, colors: { ...router_theme.colors, background: theme.ground } }}

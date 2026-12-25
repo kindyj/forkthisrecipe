@@ -1,78 +1,103 @@
-import type { KrogerReturn } from '@forkthisrecipe/shared';
+import {
+  KROGER_RETURN_PATH,
+  type FinishKrogerTripRequest,
+  type KrogerTripEnd,
+} from '@forkthisrecipe/shared';
 import type { Request } from 'express';
 
+import type { SignedInMember } from '../auth/index.ts';
 import { KrogerRefusedError, type Kroger, type Ports } from '../ports/index.ts';
-import { takeTrip, type Trip } from './trips.ts';
+import { hasRecipe } from '../recipes/index.ts';
+import type { SiteDay } from './site-day.ts';
+import { isTripFromApp, takeTrip, type Trip } from './trips.ts';
 
 /** The `scheme` in `client/app.json`, which opens the iPhone app. */
 const APP_SCHEME = 'forkthisrecipe';
 
-interface ReturnOptions extends Pick<Ports, 'database' | 'clock'> {
+interface FinishOptions extends Pick<Ports, 'database' | 'clock'> {
   kroger: Kroger;
-  public_url: string;
+  cart_calls: SiteDay;
   /** The address Kroger sent the browser to, which it wants named again. */
   redirect_uri: string;
   log_error: (error: unknown) => void;
 }
 
 /**
- * Finishes the trip of a browser that is back from Kroger, and gives the address to send it to. The
- * `state` in the request names the trip and serves once. The address
- * is made from what the trip kept and never from the request.
+ * The page that finishes a trip, with what Kroger sent the browser back with. Nothing else in the
+ * request is passed on, and nothing is changed.
  */
-export function tripFinisher(options: ReturnOptions) {
-  const { database, clock, public_url } = options;
+export function returnAddress(
+  { database, public_url }: Pick<Ports, 'database'> & { public_url: string },
+  { code, state, error }: Request['query'],
+): string {
+  const passed_on = new URLSearchParams();
+  for (const [name, brought] of Object.entries({ code, state, error })) {
+    if (typeof brought === 'string') passed_on.set(name, brought);
+  }
+  const start =
+    typeof state === 'string' && isTripFromApp(database, state) ? `${APP_SCHEME}:/` : public_url;
+  const query = passed_on.size > 0 ? `?${passed_on}` : '';
+  return `${start}${KROGER_RETURN_PATH}${query}`;
+}
 
-  return async ({ state, code, error }: Request['query']): Promise<string> => {
+/** Finishes a trip for the signed-in member who started it, once. */
+export function tripFinisher(options: FinishOptions) {
+  const { database, clock } = options;
+
+  return async (
+    { id: member_id, household_id }: SignedInMember,
+    { state, ...brought }: FinishKrogerTripRequest,
+  ): Promise<KrogerTripEnd> => {
     const now_ms = clock.now().getTime();
-    const trip = typeof state === 'string' ? takeTrip(database, state, now_ms) : undefined;
-    if (!trip) return `${public_url}/?${returnQuery({ kroger_outcome: 'expired' })}`;
-    const came_to: KrogerReturn =
+    const trip = takeTrip(database, { state, member_id, household_id, now_ms });
+    if (!trip) return { outcome: 'expired', items_count: null, recipe_id: null };
+    const end =
       trip.expires_at_ms <= now_ms
-        ? { kroger_outcome: 'expired' }
-        : await addItems(options, trip, { code, error });
-    const start = trip.returns_to === 'app' ? `${APP_SCHEME}:/` : public_url;
-    return `${start}/recipes/${trip.recipe_id}?${returnQuery(came_to)}`;
+        ? ({ outcome: 'expired', items_count: null } as const)
+        : await addItems(options, trip, brought);
+    const { recipe_id } = trip;
+    // Looked for only now, since it may have been removed while Kroger was asked.
+    return {
+      ...end,
+      recipe_id: hasRecipe(database, { household_id, recipe_id }) ? recipe_id : null,
+    };
   };
 }
 
 /** Uses the customer's token for this one request, and keeps it nowhere. */
 async function addItems(
-  { kroger, redirect_uri, log_error }: ReturnOptions,
+  { kroger, cart_calls, redirect_uri, log_error }: FinishOptions,
   { code_verifier, items }: Trip,
-  { code, error: refusal }: Request['query'],
-): Promise<KrogerReturn> {
-  if (refusal === 'access_denied') return { kroger_outcome: 'declined' };
-  if (refusal !== undefined || typeof code !== 'string') {
+  { code, error: refusal }: Omit<FinishKrogerTripRequest, 'state'>,
+): Promise<Omit<KrogerTripEnd, 'recipe_id'>> {
+  if (refusal === 'access_denied') return { outcome: 'declined', items_count: null };
+  if (refusal !== undefined || code === undefined) {
     log_error(new Error(`Kroger sent a member back without a sign-in (${reasonOf(refusal)}).`));
-    return { kroger_outcome: 'sign_in_failed' };
+    return { outcome: 'sign_in_failed', items_count: null };
   }
 
+  cart_calls.check(1);
   let customer_token: string | undefined;
   try {
     customer_token = await kroger.exchangeCode({ code, code_verifier, redirect_uri });
   } catch (error) {
     log_error(error);
   }
-  if (customer_token === undefined) return { kroger_outcome: 'sign_in_failed' };
+  if (customer_token === undefined) return { outcome: 'sign_in_failed', items_count: null };
 
+  // Counted only now, so that a code Kroger does not take uses up nothing.
+  cart_calls.add(1);
   try {
     await kroger.addToCart(customer_token, items);
   } catch (error) {
     log_error(error);
-    return { kroger_outcome: error instanceof KrogerRefusedError ? 'not_added' : 'unsure' };
+    const outcome = error instanceof KrogerRefusedError ? 'not_added' : 'unsure';
+    return { outcome, items_count: null };
   }
-  const kroger_items = items.reduce((total, { quantity }) => total + quantity, 0);
-  return { kroger_outcome: 'added', kroger_items };
+  const items_count = items.reduce((total, { quantity }) => total + quantity, 0);
+  return { outcome: 'added', items_count };
 }
 
-/** Such as `invalid_scope`. Anybody can write an address, so only a word of that form is logged. */
-const reasonOf = (refusal: string | string[] | undefined) =>
-  typeof refusal === 'string' && /^[a-z_]{1,40}$/.test(refusal) ? refusal : 'no reason given';
-
-function returnQuery({ kroger_outcome, kroger_items }: KrogerReturn): URLSearchParams {
-  return new URLSearchParams({
-    kroger_outcome,
-    ...(kroger_items !== undefined && { kroger_items: String(kroger_items) }),
-  });
-}
+/** Such as `invalid_scope`. Anybody can write one, so only a word of that form is logged. */
+const reasonOf = (refusal: string | undefined) =>
+  refusal !== undefined && /^[a-z_]{1,40}$/.test(refusal) ? refusal : 'no reason given';

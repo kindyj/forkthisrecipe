@@ -1,8 +1,8 @@
 import type { Clock } from '../ports/index.ts';
 import { ReplyError } from '../reply-error.ts';
+import { siteDay, type SiteDay } from './site-day.ts';
 
 const HOUR_MS = 60 * 60 * 1000;
-const DAY_MS = 24 * HOUR_MS;
 
 /** How many times an hour a member may have a recipe's ingredients looked for. */
 const MEMBER_SEARCHES_PER_HOUR = 10;
@@ -11,6 +11,8 @@ const MEMBER_SEARCHES_PER_HOUR = 10;
  * when its day starts, so two of these together stay below that.
  */
 const SITE_TERMS_PER_DAY = 4500;
+/** How many times the whole site adds to a cart in a UTC day. Kroger allows 5,000. */
+const SITE_CART_CALLS_PER_DAY = 2000;
 
 /**
  * Counts a member's search and the terms it asks Kroger about, or answers 429 when either limit is
@@ -18,26 +20,26 @@ const SITE_TERMS_PER_DAY = 4500;
  */
 export function searchLimits(clock: Clock): (member_id: string, terms: number) => void {
   const windows = new Map<string, { searches: number; ends_at_ms: number }>();
-  let site = { terms: 0, ends_at_ms: 0 };
+  const site_terms = siteDay(clock, {
+    limit: SITE_TERMS_PER_DAY,
+    words: 'This site has searched Kroger as often as it can today. Try again tomorrow.',
+  });
 
   return (member_id, terms) => {
     const now_ms = clock.now().getTime();
     for (const [id, { ends_at_ms }] of windows) if (ends_at_ms <= now_ms) windows.delete(id);
-    if (site.ends_at_ms <= now_ms) {
-      site = { terms: 0, ends_at_ms: (Math.floor(now_ms / DAY_MS) + 1) * DAY_MS };
-    }
     const own = windows.get(member_id) ?? { searches: 0, ends_at_ms: now_ms + HOUR_MS };
-    const waitSecs = (ends_at_ms: number) => Math.ceil((ends_at_ms - now_ms) / 1000);
-
     if (own.searches >= MEMBER_SEARCHES_PER_HOUR) {
       const words = 'Too many attempts. Wait a while and try again.';
-      throw new ReplyError(429, words, waitSecs(own.ends_at_ms));
+      throw new ReplyError(429, words, Math.ceil((own.ends_at_ms - now_ms) / 1000));
     }
-    if (site.terms + terms > SITE_TERMS_PER_DAY) {
-      const words = 'This site has searched Kroger as often as it can today. Try again tomorrow.';
-      throw new ReplyError(429, words, waitSecs(site.ends_at_ms));
-    }
+    site_terms.add(terms);
     windows.set(member_id, { ...own, searches: own.searches + 1 });
-    site.terms += terms;
   };
 }
+
+export const cartCalls = (clock: Clock): SiteDay =>
+  siteDay(clock, {
+    limit: SITE_CART_CALLS_PER_DAY,
+    words: 'This site has added to Kroger carts as often as it can today. Try again tomorrow.',
+  });

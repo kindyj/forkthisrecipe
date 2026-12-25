@@ -18,6 +18,7 @@ import { startTestServer, type TestServer } from '../testing/test-server.ts';
 /** The household under test: two members, and what the seeds recorded in it. */
 interface Neighbours {
   server: TestServer;
+  kroger: ReturnType<typeof standInKroger>;
   ada: TestMember;
   bob: TestMember;
   /** Ada's recipe, with one version and one cooking. */
@@ -169,6 +170,13 @@ const ROUTES: RouteCase[] = [
     body: ({ recipe }) => krogerTripTo(recipe),
     status: 404,
   },
+  {
+    method: 'POST',
+    path: '/kroger/trips/finish',
+    // Ada's own trip, which in another household is nobody's.
+    body: ({ kroger }) => ({ state: kroger.states.at(-1), code: 'a-code' }),
+    status: 200,
+  },
   { method: 'GET', path: '/ai-allowance', status: 200 },
   { method: 'GET', path: '/admin/beta-testers', status: 403 },
   {
@@ -186,14 +194,15 @@ const ROUTES: RouteCase[] = [
 ];
 
 async function startNeighbours(t: TestContext): Promise<Neighbours> {
-  const server = await startTestServer({ kroger: standInKroger() });
+  const kroger = standInKroger();
+  const server = await startTestServer({ kroger });
   t.after(server.stop);
   const ada = addMember(server, 'ada@example.test');
   const bob = addMember(server, 'bob@example.test', ada.household_id);
   const recipe = await typeRecipe(ada, { content: { ...PANCAKES, title: 'Ada family pancakes' } });
   const notes = { change_note: 'Ada used less salt', next_time_note: 'Ada wants more milk' };
   const { cooking } = await cook(ada, recipe, notes);
-  const neighbours = { server, ada, bob, recipe, cooking_id: cooking.id };
+  const neighbours = { server, kroger, ada, bob, recipe, cooking_id: cooking.id };
   for (const seed of Object.values(SEEDS)) await seed(neighbours);
   return neighbours;
 }

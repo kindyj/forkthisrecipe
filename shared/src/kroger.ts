@@ -59,11 +59,24 @@ export const krogerOutcomeSchema = z.enum([
   'unsure',
 ]);
 
-/** What follows the `?` in the address that a trip to Kroger ends at. */
-export const krogerReturnSchema = z.object({
-  kroger_outcome: krogerOutcomeSchema,
-  /** How many items were added, once some were. */
-  kroger_items: z.coerce.number().int().positive().optional(),
+/** The page of the website, and the screen of the app, that Kroger's answer is brought to. */
+export const KROGER_RETURN_PATH = '/kroger-return';
+
+/** `POST /api/kroger/trips/finish`: what Kroger sent the browser back with. */
+export const finishKrogerTripRequestSchema = z.object({
+  /** Names the trip, which is finished by the signed-in member who started it. */
+  state: z.string().min(1).max(200),
+  code: z.string().max(4000).optional(),
+  error: z.string().max(200).optional(),
+});
+
+/** What `POST /api/kroger/trips/finish` answers. */
+export const krogerTripEndSchema = z.object({
+  outcome: krogerOutcomeSchema,
+  /** How many items were added, or null when none were or nobody can tell. */
+  items_count: z.int().positive().nullable(),
+  /** The recipe the trip was for, or null when the trip is unknown or the recipe has been removed. */
+  recipe_id: z.uuid().nullable(),
 });
 
 export type KrogerSetup = z.infer<typeof krogerSetupSchema>;
@@ -73,4 +86,5 @@ export type KrogerItem = z.infer<typeof krogerItemSchema>;
 export type StartKrogerTripRequest = z.infer<typeof startKrogerTripRequestSchema>;
 export type KrogerTrip = z.infer<typeof krogerTripSchema>;
 export type KrogerOutcome = z.infer<typeof krogerOutcomeSchema>;
-export type KrogerReturn = z.infer<typeof krogerReturnSchema>;
+export type FinishKrogerTripRequest = z.infer<typeof finishKrogerTripRequestSchema>;
+export type KrogerTripEnd = z.infer<typeof krogerTripEndSchema>;

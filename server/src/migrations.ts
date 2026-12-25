@@ -247,6 +247,7 @@ const KROGER_TRIPS = `
   CREATE TABLE kroger_trips (
     state_hash TEXT PRIMARY KEY,
     member_id TEXT NOT NULL UNIQUE REFERENCES members (id) ON DELETE CASCADE,
+    household_id TEXT NOT NULL REFERENCES households (id) ON DELETE CASCADE,
     code_verifier TEXT NOT NULL,
     items TEXT NOT NULL,
     recipe_id TEXT NOT NULL,

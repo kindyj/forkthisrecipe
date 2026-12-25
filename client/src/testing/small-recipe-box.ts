@@ -10,10 +10,12 @@ import {
   pasteRecipeRequestSchema,
   recipeContentSchema,
   removalRequestSchema,
+  finishKrogerTripRequestSchema,
   startKrogerTripRequestSchema,
   type AiAllowance,
   type Cooking,
   type KrogerProduct,
+  type KrogerTripEnd,
   type Recipe,
   type RecipeContent,
   type RecipeContentInput,
@@ -104,6 +106,9 @@ export function smallRecipeBox() {
     kroger: undefined as Record<string, KrogerProduct[]> | undefined,
     /** How many of a recipe's ingredients are looked for at Kroger. */
     kroger_limit: 40,
+    /** How a trip to Kroger ends, or the server's refusal to finish it. */
+    kroger_end: { outcome: 'expired', items_count: null, recipe_id: null } as
+      KrogerTripEnd | Response,
 
     /** Puts a recipe in the box, typed unless it has a source. */
     seedRecipe(content: RecipeContentInput = PANCAKES, source: Source | null = null) {
@@ -200,7 +205,7 @@ export function smallRecipeBox() {
     const page = <Item>(items: Item[]) => pageOf(items, searchParams.get('cursor'));
 
     if (kind === 'ai-allowance') return Response.json(box.allowance);
-    if (kind === 'kroger') return answerKroger(id, body);
+    if (kind === 'kroger') return answerKroger(id, part, body);
     if (kind === 'admin') return answerBetaTesters(method, body);
     if (kind === 'removal-requests') {
       const { address } = removalRequestSchema.parse(body);
@@ -295,8 +300,13 @@ export function smallRecipeBox() {
     return Response.json({ ...version, is_current: version.id === recipe.current_version_id });
   }
 
-  function answerKroger(part: string, body: unknown) {
-    if (part === 'setup') return Response.json({ is_set_up: box.kroger !== undefined });
+  function answerKroger(kind: string, part: string | undefined, body: unknown) {
+    if (kind === 'setup') return Response.json({ is_set_up: box.kroger !== undefined });
+    if (part === 'finish') {
+      finishKrogerTripRequestSchema.parse(body);
+      const { kroger_end } = box;
+      return kroger_end instanceof Response ? kroger_end : Response.json(kroger_end);
+    }
     startKrogerTripRequestSchema.parse(body);
     return Response.json({ address: KROGER_PAGE }, { status: 201 });
   }

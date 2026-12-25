@@ -2,18 +2,19 @@
 
 How the client shows the recipe box, as built on 2026-12-24. The routes they call are in `0006-recipe-box.md`, and how every screen looks and saves is in `0003-client-screens.md`, and how they are arranged on a wide window in `0009-desktop-layout.md`.
 
-| Address                                             | Screen                                                               | Folder      |
-| --------------------------------------------------- | -------------------------------------------------------------------- | ----------- |
-| `/`                                                 | The recipe box                                                       | `recipes/`  |
-| `/add-recipe`                                       | Paste a link, paste text, or type it in                              | `recipes/`  |
-| `/recipes/<recipe_id>`                              | The recipe: open notes for next time, then our version and its check | `recipes/`  |
-| `/recipes/<recipe_id>/cook`                         | "I cooked this", and what came of it                                 | `cookings/` |
-| `/recipes/<recipe_id>/cookings`                     | The recipe's cookings, to read, edit and delete                      | `cookings/` |
-| `/recipes/<recipe_id>/edit`                         | "Fork it": a version by hand                                         | `versions/` |
-| `/recipes/<recipe_id>/versions`                     | The line of versions                                                 | `versions/` |
-| `/recipes/<recipe_id>/versions/<version_id>`        | One version in full, its check, and "Make this our version"          | `versions/` |
-| `/recipes/<recipe_id>/versions/<version_id>/kroger` | Choosing products for a Kroger cart. See `0010-kroger-cart.md`       | `kroger/`   |
-| `/r/<source_id>`                                    | A source's public page, open to everybody                            | `sources/`  |
+| Address                                             | Screen                                                                              | Folder      |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------- | ----------- |
+| `/`                                                 | The recipe box                                                                      | `recipes/`  |
+| `/add-recipe`                                       | Paste a link, paste text, or type it in                                             | `recipes/`  |
+| `/recipes/<recipe_id>`                              | The recipe: open notes for next time, then our version and its check                | `recipes/`  |
+| `/recipes/<recipe_id>/cook`                         | "I cooked this", and what came of it                                                | `cookings/` |
+| `/recipes/<recipe_id>/cookings`                     | The recipe's cookings, to read, edit and delete                                     | `cookings/` |
+| `/recipes/<recipe_id>/edit`                         | "Fork it": a version by hand                                                        | `versions/` |
+| `/recipes/<recipe_id>/versions`                     | The line of versions                                                                | `versions/` |
+| `/recipes/<recipe_id>/versions/<version_id>`        | One version in full, its check, and "Make this our version"                         | `versions/` |
+| `/recipes/<recipe_id>/versions/<version_id>/kroger` | Choosing products for a Kroger cart. See `0010-kroger-cart.md`                      | `kroger/`   |
+| `/kroger-return`                                    | Where Kroger's answer is brought to. It finishes the trip and goes on to the recipe | `kroger/`   |
+| `/r/<source_id>`                                    | A source's public page, open to everybody                                           | `sources/`  |
 
 Settings has the allowance and, for an admin, the beta testers (`allowance/`). What a recipe says is drawn and typed in one place, `recipe-content/`, for all of these.
 

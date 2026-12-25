@@ -7,7 +7,7 @@ import {
 
 import type { Clock, Kroger } from '../ports/index.ts';
 import { ReplyError } from '../reply-error.ts';
-import { searchLimits } from './search-limits.ts';
+import { searchLimits } from './limits.ts';
 
 const SEARCHES_AT_ONCE = 4;
 /** For all of a recipe's searches together. Cloudflare waits 125 seconds for the server. */

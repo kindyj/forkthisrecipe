@@ -69,22 +69,25 @@ export {
   type Household,
 } from './households.ts';
 export {
+  finishKrogerTripRequestSchema,
+  KROGER_RETURN_PATH,
   krogerItemSchema,
   krogerOutcomeSchema,
   krogerProductSchema,
   krogerProductsSchema,
-  krogerReturnSchema,
   krogerSetupSchema,
+  krogerTripEndSchema,
   krogerTripSchema,
   MAX_KROGER_INGREDIENTS,
   startKrogerTripRequestSchema,
+  type FinishKrogerTripRequest,
   type KrogerItem,
   type KrogerOutcome,
   type KrogerProduct,
   type KrogerProducts,
-  type KrogerReturn,
   type KrogerSetup,
   type KrogerTrip,
+  type KrogerTripEnd,
   type StartKrogerTripRequest,
 } from './kroger.ts';
 export {

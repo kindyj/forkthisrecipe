@@ -16,11 +16,14 @@ export const FLOUR: KrogerProduct = {
 /** Kroger for tests: it finds the same product for every term, takes every code, and adds everything. */
 export function standInKroger() {
   const stand_in = {
+    states: [] as string[],
     terms: [] as string[],
     grants: [] as Parameters<Kroger['exchangeCode']>[0][],
     added: [] as { customer_token: string; items: KrogerItem[] }[],
-    signInAddress: ({ state, code_challenge, redirect_uri }) =>
-      `https://api.kroger.com/v1/connect/oauth2/authorize?${new URLSearchParams({ state, code_challenge, redirect_uri })}`,
+    signInAddress({ state, code_challenge, redirect_uri }) {
+      stand_in.states.push(state);
+      return `https://api.kroger.com/v1/connect/oauth2/authorize?${new URLSearchParams({ state, code_challenge, redirect_uri })}`;
+    },
     async findProducts(term) {
       stand_in.terms.push(term);
       return [FLOUR];
@@ -33,6 +36,8 @@ export function standInKroger() {
       stand_in.added.push({ customer_token, items });
     },
   } as Kroger & {
+    /** The state of every trip that was started, the newest last. */
+    states: string[];
     terms: string[];
     grants: Parameters<Kroger['exchangeCode']>[0][];
     added: { customer_token: string; items: KrogerItem[] }[];

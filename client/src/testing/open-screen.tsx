@@ -7,7 +7,7 @@ import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 
 import { createSession } from '@/auth';
-import { createServices, loadKept, ServicesContext } from '@/services';
+import { createServices, loadKept, ServicesContext, type Services } from '@/services';
 import type { Browser } from '@/browser';
 import type { NewBuild } from '@/install';
 import type { TextStorage } from '@/storage';
@@ -36,6 +36,8 @@ interface Opening {
   server?: Pick<ReturnType<typeof recordedServer>, 'requests' | 'send'>;
   storage?: TextStorage;
   new_build?: NewBuild;
+  /** Does what a screen before this one did. */
+  prepare?: (services: Services) => void;
   /** The browser tab, whose address gives the screen its parameters. Without one it is the iPhone app. */
   browser?: Browser & { address: string };
   /** Leaves loading the session to the screen, as when the app has just been opened. */
@@ -63,6 +65,7 @@ export async function openScreen(
     server = recordedServer(...replies),
     storage = memoryStorage(),
     new_build,
+    prepare = () => {},
     browser,
     is_app_start = false,
     is_brought_by_guard = false,
@@ -83,6 +86,7 @@ export async function openScreen(
     ...(new_build && { new_build }),
   });
   if (!is_app_start) await loadKept(services);
+  prepare(services);
   shown_window.setWidth(window_width);
   router_stub.visited.length = 0;
   router_stub.pathname = pathname;

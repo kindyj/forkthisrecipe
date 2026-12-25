@@ -5,6 +5,7 @@ import {
   cookingSchema,
   krogerProductsSchema,
   krogerSetupSchema,
+  krogerTripEndSchema,
   krogerTripSchema,
   logCookingReplySchema,
   recipeListSchema,
@@ -20,9 +21,11 @@ import {
   type CookingList,
   type EditCookingRequest,
   type ImportRecipeRequest,
+  type FinishKrogerTripRequest,
   type KrogerProducts,
   type KrogerSetup,
   type KrogerTrip,
+  type KrogerTripEnd,
   type LogCookingReply,
   type LogCookingRequest,
   type NextTimeStateRequest,
@@ -71,6 +74,8 @@ export interface RecipeApi {
   findKrogerProducts(recipe_id: string, version_id: string): Promise<KrogerProducts>;
   /** Answers with Kroger's page, where the member signs in and agrees. */
   startKrogerTrip(starting: StartKrogerTripRequest): Promise<KrogerTrip>;
+  /** Finishes a trip this member started, with what Kroger sent the browser back with. */
+  finishKrogerTrip(brought: FinishKrogerTripRequest): Promise<KrogerTripEnd>;
 
   getAiAllowance(): Promise<AiAllowance>;
   listBetaTesters(cursor?: string): Promise<BetaTesterList>;
@@ -158,6 +163,8 @@ export function recipeCalls({ call, callSignedIn }: Callers): RecipeApi {
       ),
     startKrogerTrip: (starting) =>
       read(krogerTripSchema, callSignedIn('POST', '/kroger/trips', starting)),
+    finishKrogerTrip: (brought) =>
+      read(krogerTripEndSchema, callSignedIn('POST', '/kroger/trips/finish', brought)),
 
     getAiAllowance: () => read(aiAllowanceSchema, callSignedIn('GET', '/ai-allowance')),
     listBetaTesters: (cursor) =>

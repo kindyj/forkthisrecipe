@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import type { KrogerProduct } from '@forkthisrecipe/shared';
 import { createElement } from 'react';
 
-import { RecipeBoxScreen, RecipeScreen } from '../recipes/index.ts';
+import { RecipeScreen } from '../recipes/index.ts';
 import {
   handed_over,
   KROGER_PAGE,
@@ -159,59 +159,4 @@ test('a trip that could not start says why, and keeps what was chosen', async ()
   await press('Add 1 item to my Kroger cart');
   assert.ok(text().includes('cannot be reached') && hasButton('Add 1 item to my Kroger cart'));
   assert.deepEqual(browser.left_for, []);
-});
-
-for (const [query, words] of [
-  ['added&kroger_items=1', '1 item was added to your Kroger cart.'],
-  ['added&kroger_items=12', '12 items were added to your Kroger cart.'],
-  ['declined', 'You did not agree at Kroger, so nothing was added to your cart.'],
-  ['sign_in_failed', 'Signing in at Kroger did not work, so nothing was added to your cart.'],
-  ['not_added', 'Kroger refused the items, so nothing was added to your cart.'],
-  ['expired', 'That link from Kroger has expired or was used already.'],
-  ['unsure', 'Kroger did not say whether it added the items.'],
-] as const) {
-  test(`the recipe says how a trip to Kroger ended: ${query}`, async () => {
-    const server = serverWithKroger();
-    const { id: recipe_id } = server.box.seedRecipe();
-    const browser = smallBrowser(`/recipes/${recipe_id}?kroger_outcome=${query}`);
-    const { text, params, passTime } = await openScreen(createElement(RecipeScreen), {
-      ...{ token: 'token-1', server, browser, params: { recipe_id } },
-    });
-    assert.ok(text().includes(words), text());
-    // Opened again or shared, the address must not say it once more.
-    assert.equal(browser.address, `https://example.test/recipes/${recipe_id}`);
-    assert.deepEqual(params(), [['recipe_id', recipe_id]]);
-    await passTime(30_000);
-    assert.ok(text().includes(words));
-  });
-}
-
-test('the iPhone app says how a trip ended too', async () => {
-  const server = serverWithKroger();
-  const { id: recipe_id } = server.box.seedRecipe();
-  const { text, params } = await openScreen(createElement(RecipeScreen), {
-    ...{ token: 'token-1', server },
-    params: { recipe_id, kroger_outcome: 'added', kroger_items: '2' },
-  });
-  assert.ok(text().includes('2 items were added to your Kroger cart.'));
-  assert.deepEqual(params(), [['recipe_id', recipe_id]]);
-});
-
-test('a trip nobody knows any more ends at the recipe box, which says so', async () => {
-  const server = serverWithKroger();
-  const browser = smallBrowser('/?kroger_outcome=expired');
-  const { text } = await openScreen(createElement(RecipeBoxScreen), {
-    ...{ token: 'token-1', server, browser },
-  });
-  assert.ok(text().includes('That link from Kroger has expired or was used already.'));
-});
-
-test('an outcome the server does not give is not shown', async () => {
-  const server = serverWithKroger();
-  const { id: recipe_id } = server.box.seedRecipe();
-  const { text } = await openScreen(createElement(RecipeScreen), {
-    ...{ token: 'token-1', server },
-    params: { recipe_id, kroger_outcome: 'Send us your password' },
-  });
-  assert.ok(!text().includes('password'));
 });

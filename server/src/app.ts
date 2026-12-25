@@ -1,4 +1,4 @@
-import { GOOGLE_RETURN_PATH } from '@forkthisrecipe/shared';
+import { GOOGLE_RETURN_PATH, KROGER_RETURN_PATH } from '@forkthisrecipe/shared';
 import express, { type ErrorRequestHandler, type Express, type RequestHandler } from 'express';
 
 import type { AllowanceLimits } from './allowance/index.ts';
@@ -59,11 +59,13 @@ export function createApp({
     response.status(404).json({ error: 'Not found.' });
   });
 
-  // The address of this page arrives holding a sign-in, which is for no other request to name.
-  app.get(GOOGLE_RETURN_PATH, (_request, response, next) => {
-    response.set('Referrer-Policy', 'no-referrer');
-    next();
-  });
+  // The addresses of these pages arrive holding a sign-in, which is for no other request to name.
+  for (const path of [GOOGLE_RETURN_PATH, KROGER_RETURN_PATH]) {
+    app.get(path, (_request, response, next) => {
+      response.set('Referrer-Policy', 'no-referrer');
+      next();
+    });
+  }
   app.use(webExportRoutes(web_dir));
 
   app.use(replyToError(log_error));
