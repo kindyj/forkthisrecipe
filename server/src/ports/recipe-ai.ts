@@ -45,7 +45,8 @@ export interface RecipeAi {
 
 /**
  * The question was sent and may have been paid for, but no answer of any use came, or a video was
- * fetched for it in vain. Either counts as a use. When it was not sent, or the provider answered that it did not do the work, any other error is thrown.
+ * fetched for it in vain. Either counts as a use. When it was not sent, or the provider answered that
+ * it did not do the work, any other error is thrown.
  */
 export class AiSentError extends Error {
   readonly spend: AiSpend;

@@ -53,14 +53,14 @@ export function geminiFiles({
 }: GeminiFilesOptions) {
   const key_header = { 'x-goog-api-key': api_key };
 
-  async function send(url: string, init: RequestInit): Promise<Response> {
+  async function send(url: string, init: RequestInit & { signal: AbortSignal }): Promise<Response> {
     let response: Response;
     try {
       response = await sendRequest(url, { ...init, redirect: 'error' });
     } catch (error) {
       throw geminiFailure(`its files could not be reached (${failureName(error)})`);
     }
-    if (!response.ok) throw geminiFailure(await refusalReason(response));
+    if (!response.ok) throw geminiFailure(await refusalReason(response, init.signal));
     return response;
   }
 
@@ -87,9 +87,9 @@ export function geminiFiles({
     return upload_url;
   }
 
-  /** Uploads the video and gives Google's answer. It is stored once there is one. */
-  async function upload(url: string, video: VideoFile, signal: AbortSignal): Promise<unknown> {
-    const response = await send(url, {
+  /** Uploads the video, which is stored once there is an answer. */
+  function upload(url: string, video: VideoFile, signal: AbortSignal): Promise<Response> {
+    return send(url, {
       method: 'POST',
       headers: {
         // `fetch` fails if the video turns out shorter. It sends no more than this of a longer one,
@@ -102,7 +102,13 @@ export function geminiFiles({
       duplex: 'half',
       signal,
     });
-    return readBoundedJson(response, MAX_ANSWER_BYTES).catch(() => undefined);
+  }
+
+  /** Gives undefined for an answer that is no JSON. */
+  function readAnswer(response: Response, signal: AbortSignal): Promise<unknown> {
+    return readBoundedJson(response, MAX_ANSWER_BYTES, signal).catch((error: unknown) => {
+      throw geminiFailure(`its answer about the video broke off (${failureName(error)})`);
+    });
   }
 
   async function untilReady(uploaded: GeminiFile, signal: AbortSignal): Promise<GeminiFile> {
@@ -113,24 +119,25 @@ export function geminiFiles({
         throw geminiFailure(`the video was not ready in time (${failureName(error)})`);
       });
       const response = await send(FILES_START + uploaded.name, { headers: key_header, signal });
-      file = parseFile(await readBoundedJson(response, MAX_ANSWER_BYTES).catch(() => undefined));
+      file = parseFile(await readAnswer(response, signal));
     }
     return file;
   }
 
   /** Deletes the copy. Google deletes one that is left after 48 hours. */
   async function remove({ name, is_stored }: Copy): Promise<void> {
+    const signal = AbortSignal.timeout(DELETE_TIMEOUT_MS);
     try {
       const response = await sendRequest(FILES_START + name, {
         method: 'DELETE',
         headers: key_header,
         redirect: 'error',
-        signal: AbortSignal.timeout(DELETE_TIMEOUT_MS),
+        signal,
       });
       // Google may answer either for a file that it does not have.
       const is_missing = response.status === 403 || response.status === 404;
       if (response.ok || (is_missing && !is_stored)) await response.body?.cancel();
-      else log_error(notDeleted(await refusalReason(response)));
+      else log_error(notDeleted(await refusalReason(response, signal)));
     } catch (error) {
       log_error(notDeleted(failureName(error)));
     }
@@ -149,7 +156,9 @@ export function geminiFiles({
       try {
         const upload_url = await start(name, video, signal);
         copies = [{ name, is_stored: false }];
-        const answer = await upload(upload_url, video, signal);
+        const response = await upload(upload_url, video, signal);
+        copies = [{ name, is_stored: true }];
+        const answer = await readAnswer(response, signal);
         copies = copiesOf(name, answer);
         const uploaded = parseFile(uploadSchema.safeParse(answer).data?.file);
         video.close();

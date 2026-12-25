@@ -20,15 +20,16 @@ const NOTHING: PageContent = {
  * Reads a post from the page's Open Graph tags. The title is `<name> on Instagram: "<caption>"`
  * and the description `<counts> - <username> on <date>: "<caption>". `. The video, and the name again,
  * are in the data the page carries for its scripts. A page that is not a post's, such as a sign-in
- * page, gives no text and no video, and neither does one of another post than its address names.
+ * page, gives no text and no video. Neither does one that does not say which post it is, or that says
+ * another than its address names.
  */
 export function pageFromInstagram(html: string, url?: string): PageContent {
   const properties = readOpenGraph(html);
   const property = (name: string) => decodeEntities(properties.get(`og:${name}`) ?? '').trim();
   const [, username, code] = POST_ADDRESS.exec(property('url')) ?? [];
   const asked_code = url && POST_ADDRESS.exec(url.replace(/[?#].*$/, ''))?.[2];
-  if (asked_code && code && asked_code !== code) return NOTHING;
-  const facts = code === undefined ? undefined : findPostFacts(html, code);
+  if (!code || (asked_code && asked_code !== code)) return NOTHING;
+  const facts = findPostFacts(html, code);
 
   const known_name = facts?.full_name ?? null;
   const parts = splitTitle(property('title'), property('description'), known_name);

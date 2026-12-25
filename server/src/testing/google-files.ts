@@ -6,7 +6,7 @@ import { PANCAKES } from './recipe-ports.ts';
 
 export const API_KEY = 'not-a-gemini-key-at-all';
 export const GOOGLE = 'https://generativelanguage.googleapis.com';
-const UPLOAD_URL = `${GOOGLE}/upload/v1beta/files?upload_id=not-an-upload&upload_protocol=resumable`;
+export const UPLOAD_URL = `${GOOGLE}/upload/v1beta/files?upload_id=not-an-upload&upload_protocol=resumable`;
 
 export type Step = 'start' | 'upload' | 'look' | 'ask' | 'delete';
 export interface Sent {
@@ -16,12 +16,26 @@ export interface Sent {
   body: string;
 }
 
-function stepOf(url: string, method = 'GET'): Step {
+export function stepOf(url: string, method = 'GET'): Step {
   if (url === `${GOOGLE}/upload/v1beta/files`) return 'start';
   if (url === UPLOAD_URL) return 'upload';
   if (url.endsWith(':generateContent')) return 'ask';
   return method === 'DELETE' ? 'delete' : 'look';
 }
+
+export const fileAs = (name: string, state: string) => ({
+  name,
+  uri: `${GOOGLE}/v1beta/${name}`,
+  state,
+});
+
+export const geminiAnswer = () =>
+  Response.json({
+    candidates: [
+      { content: { parts: [{ text: JSON.stringify({ is_recipe: true, ...PANCAKES }) }] } },
+    ],
+    usageMetadata: { promptTokenCount: 9000, candidatesTokenCount: 70 },
+  });
 
 /** Google's file store and model, with the answers of some steps replaced. */
 export function google(
@@ -30,21 +44,14 @@ export function google(
   const sent: Sent[] = [];
   const logged: unknown[] = [];
   let name = '';
-  const fileAs = (state: string) => ({ name, uri: `${GOOGLE}/v1beta/${name}`, state });
   const usual: Record<Step, (sent: Sent) => Response> = {
     start: ({ body }) => {
       name = JSON.parse(body).file.name;
       return new Response(null, { headers: { 'x-goog-upload-url': UPLOAD_URL } });
     },
-    upload: () => Response.json({ file: fileAs('PROCESSING') }),
-    look: () => Response.json(fileAs('ACTIVE')),
-    ask: () =>
-      Response.json({
-        candidates: [
-          { content: { parts: [{ text: JSON.stringify({ is_recipe: true, ...PANCAKES }) }] } },
-        ],
-        usageMetadata: { promptTokenCount: 9000, candidatesTokenCount: 70 },
-      }),
+    upload: () => Response.json({ file: fileAs(name, 'PROCESSING') }),
+    look: () => Response.json(fileAs(name, 'ACTIVE')),
+    ask: geminiAnswer,
     delete: () => Response.json({}),
   };
   const recipe_ai = geminiRecipeAi({

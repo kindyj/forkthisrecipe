@@ -17,9 +17,9 @@ export function failureMessage(reason: string): string {
 }
 
 /** What an answer with an error status says went wrong. */
-export async function refusalReason(response: Response): Promise<string> {
+export async function refusalReason(response: Response, signal: AbortSignal): Promise<string> {
   // A proxy in between may answer with something other than JSON.
-  const body = await readBoundedJson(response, MAX_ANSWER_BYTES).catch(() => undefined);
+  const body = await readBoundedJson(response, MAX_ANSWER_BYTES, signal).catch(() => undefined);
   const refusal = refusalSchema.safeParse(body);
   // Such as `RESOURCE_EXHAUSTED`.
   const status = refusal.success ? refusal.data.error.status : 'no reason given';

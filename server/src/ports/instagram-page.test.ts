@@ -137,6 +137,10 @@ for (const [name, html] of Object.entries({
       url: 'https://www.instagram.com/cook.example/',
     },
   }),
+  'does not name its post': instagramHtml({ video_url: POST_VIDEO_URL, tags: { url: undefined } }),
+  'names a post elsewhere': instagramHtml({
+    tags: { url: 'https://bad.example.com/cook.example/reel/AbC-12_xYz9/' },
+  }),
   'has no title': instagramHtml({ has_script_data: false, tags: { title: undefined } }),
 })) {
   test(`there is nothing to read on a page that ${name}`, () => {
@@ -145,19 +149,11 @@ for (const [name, html] of Object.entries({
   });
 }
 
-for (const url of [
-  undefined,
-  'https://bad.example.com/cook.example/reel/AbC-12_xYz9/',
-  'https://www.instagram.com/reel/AbC-12_xYz9/',
-  'javascript:alert(1)',
-]) {
-  test(`the creator has no address when the page gives ${url} as its own`, () => {
-    const { author_name, author_url } = pageFromInstagram(
-      instagramHtml({ has_script_data: false, tags: { url } }),
-    );
-    assert.deepEqual([author_name, author_url], ['Cook Example', null]);
-  });
-}
+test('the creator has no address when the page’s own does not name them', () => {
+  const url = 'https://www.instagram.com/reel/AbC-12_xYz9/';
+  const { author_name, author_url } = pageFromInstagram(instagramHtml({ tags: { url } }));
+  assert.deepEqual([author_name, author_url], ['Cook Example', null]);
+});
 
 test('a caption has the limit of any page', () => {
   const page = pageFromInstagram(instagramHtml({ caption: 'a'.repeat(40_000) }));

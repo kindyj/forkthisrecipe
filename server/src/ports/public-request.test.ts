@@ -156,7 +156,7 @@ for (const [encoding, compress] of Object.entries(ENCODINGS)) {
     const send = publicRequest(async () => [], plain);
 
     const response = await send(`http://127.0.0.1:${port}/`, sending());
-    const { bytes, is_cut } = await readBoundedBody(response, 1024 * 1024);
+    const { bytes, is_cut } = await readBoundedBody(response, 1024 * 1024, sending().signal);
     assert.deepEqual([bytes.length, is_cut], [1024 * 1024, true]);
 
     const reader = httpsPageReader({

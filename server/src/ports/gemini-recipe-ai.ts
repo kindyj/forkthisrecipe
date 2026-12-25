@@ -73,10 +73,10 @@ export function geminiRecipeAi({
     const response = await send(geminiBody(parts, json_schema), signal);
     if (!response.ok) {
       // An error status says that the work was not done.
-      throw geminiFailure(await refusalReason(response));
+      throw geminiFailure(await refusalReason(response, signal));
     }
     const reply = answerSchema.safeParse(
-      await readBoundedJson(response, MAX_ANSWER_BYTES).catch((error: unknown) => {
+      await readBoundedJson(response, MAX_ANSWER_BYTES, signal).catch((error: unknown) => {
         throw sentFailure(`its answer broke off (${failureName(error)})`);
       }),
     );

@@ -32,7 +32,7 @@ export function httpsPageReader({
 
   async function read(first_url: string, signal: AbortSignal): Promise<Page> {
     const { url, response } = await follow(first_url, QUESTION, signal);
-    return { url: url.href, ...(await readAnswer(response, url)) };
+    return { url: url.href, ...(await readAnswer(response, url, signal)) };
   }
 
   return {
@@ -43,7 +43,11 @@ export function httpsPageReader({
   };
 }
 
-async function readAnswer(response: Response, { hostname, href: url }: URL): Promise<PageContent> {
+async function readAnswer(
+  response: Response,
+  { hostname, href: url }: URL,
+  signal: AbortSignal,
+): Promise<PageContent> {
   const site = findPageSite(hostname);
   const content_type = response.headers.get('content-type') ?? '';
   const media_type = content_type.split(';')[0]?.trim().toLowerCase();
@@ -54,7 +58,7 @@ async function readAnswer(response: Response, { hostname, href: url }: URL): Pro
       response.ok ? 'it is not a page of text' : `it answered ${response.status}`,
     );
   }
-  const { bytes } = await readBoundedBody(response, MAX_BYTES);
+  const { bytes } = await readBoundedBody(response, MAX_BYTES, signal);
   const text = decoderFor(content_type).decode(bytes);
   const page = is_html
     ? (site ?? { pageFromHtml }).pageFromHtml(text, url)
