@@ -7,7 +7,7 @@ import type { LastBackup } from './last-backup.ts';
 import type { Mail } from './mail.ts';
 import type { Page, PageReader } from './page-reader.ts';
 import type { AiSpend, CheckOutcome, ReadOutcome, RecipeAi } from './recipe-ai.ts';
-import type { Snapshots } from './snapshots.ts';
+import type { Snapshot, Snapshots } from './snapshots.ts';
 import type { VideoFacts, VideoFactsReader } from './video-facts.ts';
 
 /** Everything a request can make the server reach outside itself for. `index.ts` picks the real ones, a test its own. */
@@ -40,6 +40,7 @@ export type {
   ReadOutcome,
   RecipeAi,
   Row,
+  Snapshot,
   Snapshots,
   VideoFacts,
   VideoFactsReader,
