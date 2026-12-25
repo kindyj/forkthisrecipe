@@ -145,6 +145,7 @@ test('the privacy policy names everybody who receives something, and what Google
     'It may be held outside the United States',
     'An invitation shows your email address',
     'including your password',
+    'It also forwards what you email us to our mailbox',
   ];
   assertSays(PRIVACY_POLICY, phrases, 'Who receives it');
 });
