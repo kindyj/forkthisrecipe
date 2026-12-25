@@ -5,13 +5,14 @@ import { inspect } from 'node:util';
 import { PANCAKES } from '../testing/recipe-ports.ts';
 import { chooseRecipeAi } from './choose-recipe-ai.ts';
 import { geminiRecipeAi } from './gemini-recipe-ai.ts';
-import { AiAnswerError } from './recipe-ai.ts';
+import { AiSentError } from './recipe-ai.ts';
 import type { SendRequest } from './send-request.ts';
 
 const API_KEY = 'not-a-gemini-key-at-all';
 const MODEL = 'gemini-test-model';
 const VIDEO = 'https://www.youtube.com/watch?v=abcdefghijk';
 const USAGE = { promptTokenCount: 900, candidatesTokenCount: 70, thoughtsTokenCount: 5 };
+const NO_SPEND = { model_id: MODEL, input_tokens: null, output_tokens: null };
 const SPEND = { model_id: MODEL, input_tokens: 900, output_tokens: 75 };
 
 const written = (answer: unknown) => ({
@@ -124,7 +125,7 @@ test('a note that changes nothing says so', async () => {
   });
 });
 
-const NOT_ANSWERED: { name: string; answer: SendRequest; message: string }[] = [
+const FAILURES: { name: string; answer: SendRequest; message: string }[] = [
   {
     name: 'a refusal',
     answer: async () =>
@@ -166,10 +167,11 @@ const NOT_ANSWERED: { name: string; answer: SendRequest; message: string }[] = [
   },
 ];
 
-for (const { name, answer, message } of NOT_ANSWERED) {
-  test(`${name} is thrown as no answer, without the key`, async () => {
+for (const { name, answer, message } of FAILURES) {
+  test(`${name} is thrown as sent, without the key`, async () => {
     await assert.rejects(gemini(answer).recipe_ai.readText('text'), (error: Error) => {
-      assert.ok(!(error instanceof AiAnswerError));
+      assert.ok(error instanceof AiSentError);
+      assert.deepEqual(error.spend, NO_SPEND);
       assert.equal(error.message, message);
       // The app takes a status for the visitor's own mistake.
       assert.ok(!('status' in error));
@@ -179,7 +181,20 @@ for (const { name, answer, message } of NOT_ANSWERED) {
   });
 }
 
-const NO_SPEND = { model_id: MODEL, input_tokens: null, output_tokens: null };
+for (const code of ['ENOTFOUND', 'ECONNREFUSED', 'UND_ERR_CONNECT_TIMEOUT']) {
+  test(`${code} is thrown as not sent`, async () => {
+    const cause = Object.assign(new Error(API_KEY), { code });
+    const answer = async () => {
+      throw new TypeError('fetch failed', { cause });
+    };
+    await assert.rejects(gemini(answer).recipe_ai.readText('text'), (error: Error) => {
+      assert.ok(!(error instanceof AiSentError));
+      assert.equal(error.message, `Gemini could not be used: it could not be reached (${code}).`);
+      return true;
+    });
+  });
+}
+
 const USELESS_ANSWERS: { name: string; body: unknown; spend: object }[] = [
   { name: 'is not JSON', body: undefined, spend: NO_SPEND },
   {
@@ -211,7 +226,7 @@ for (const { name, body, spend } of USELESS_ANSWERS) {
   test(`an answer that ${name} is an error that says what it cost`, async () => {
     const answer = async () => new Response(body === undefined ? '<p>' : JSON.stringify(body));
     await assert.rejects(gemini(answer).recipe_ai.readVideo(VIDEO), (error) => {
-      assert.ok(error instanceof AiAnswerError);
+      assert.ok(error instanceof AiSentError);
       assert.deepEqual(error.spend, spend);
       return true;
     });

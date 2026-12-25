@@ -70,6 +70,7 @@ export const versionOutcomeSchema = z.enum([
   'no_change_found',
   'ai_not_set_up',
   'out_of_allowance',
+  'too_many_attempts',
   'ai_failed',
   'already_logged',
 ]);

@@ -18,7 +18,7 @@ export type RewriteOutcome =
   /** The note does not say what to change, such as "everybody liked it". */
   | { kind: 'no_change'; spend: AiSpend };
 
-/** Every call is paid for. One that gets no answer throws, and is then not counted as a use. */
+/** Every call is paid for. One that fails throws, an `AiSentError` if it may have been paid for. */
 export interface RecipeAi {
   readVideo(watch_url: string): Promise<ReadOutcome>;
   /** Reads a web page's text or what a member pasted. */
@@ -26,8 +26,11 @@ export interface RecipeAi {
   rewrite(content: RecipeContent, change_note: string): Promise<RewriteOutcome>;
 }
 
-/** The provider answered, and was paid, but the answer is no use. */
-export class AiAnswerError extends Error {
+/**
+ * The question was sent, so it may have been paid for, but no answer of any use came. A failure
+ * before that is any other error.
+ */
+export class AiSentError extends Error {
   readonly spend: AiSpend;
 
   constructor(message: string, spend: AiSpend) {

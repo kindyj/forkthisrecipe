@@ -17,7 +17,11 @@ import { ReplyError } from '../reply-error.ts';
 import { cookingNotFound, findCooking, getCooking, insertCooking } from './cookings.ts';
 
 type SentCooking = z.output<typeof logCookingRequestSchema>;
-type LoggingOptions = Ports & AllowanceOptions;
+
+interface LoggingOptions extends Ports, AllowanceOptions {
+  /** Counts a question to the AI, or throws a 429 when there were too many. */
+  countRewrite: () => void;
+}
 
 const NO_CHANGE_FOUND =
   'The cooking is saved. Your note does not say what to change in the recipe, so no new version was made.';
@@ -25,6 +29,8 @@ const NOT_SET_UP =
   'The cooking is saved with your notes. No new version was made, because AI is not set up yet.';
 const AI_FAILED =
   'The cooking is saved with your notes. No new version was made, because the AI could not be used just now.';
+const TOO_MANY_ATTEMPTS =
+  'The cooking is saved with your notes. No new version was made, because too many were asked for in the last hour.';
 const ALREADY_LOGGED = 'This cooking was saved before. No new version has been made from it.';
 
 /**
@@ -84,7 +90,13 @@ async function makeVersion(
   member: SignedInMember,
   { key, cooking_id, content, change_note }: Rewriting,
 ): Promise<{ version_outcome: VersionOutcome; message: string | null }> {
-  const { database, clock, recipe_ai } = options;
+  const { database, clock, recipe_ai, countRewrite } = options;
+  try {
+    countRewrite();
+  } catch (error) {
+    if (!(error instanceof ReplyError)) throw error;
+    return { version_outcome: 'too_many_attempts', message: TOO_MANY_ATTEMPTS };
+  }
   let outcome;
   try {
     outcome = await useAi(options, { member, kind: 'cooking' }, () =>

@@ -4,7 +4,7 @@ import { test, type TestContext } from 'node:test';
 
 import { aiAllowanceSchema, betaTesterListSchema } from '@forkthisrecipe/shared';
 
-import { AiAnswerError } from '../ports/index.ts';
+import { AiSentError } from '../ports/index.ts';
 import { addMember, type TestMember } from '../testing/members.ts';
 import { SPEND } from '../testing/recipe-ports.ts';
 import { refusalOf } from '../testing/recipes.ts';
@@ -134,24 +134,24 @@ test('a use is kept with what it cost, and outlives the account without its name
   assert.deepEqual(usesIn(server), [{ ...use, member_id: null }]);
 });
 
-test('a use the AI never answered is not counted, and the failure is logged', async (t) => {
+test('a use that was never sent to the AI is not counted, and the failure is logged', async (t) => {
   const server = await start(t);
   const ada = addMember(server, 'ada@example.test');
   server.recipe_ai.read = async () => {
-    throw new Error('Gemini could not be used: it answered 500.');
+    throw new Error('Gemini could not be used: it could not be reached (ENOTFOUND).');
   };
 
   assert.match(await refusalOf(paste(ada), 503), /could not read that just now/);
 
   assert.deepEqual(usesIn(server), []);
-  assert.match(String(server.logged_errors), /it answered 500/);
+  assert.match(String(server.logged_errors), /could not be reached/);
 });
 
-test('an answer that is no use was paid for, so it is counted', async (t) => {
+test('a use that was sent may have been paid for, so it is counted', async (t) => {
   const server = await start(t);
   const ada = addMember(server, 'ada@example.test');
   server.recipe_ai.read = async () => {
-    throw new AiAnswerError('its answer could not be read', SPEND);
+    throw new AiSentError('its answer could not be read', SPEND);
   };
   assert.match(await refusalOf(paste(ada), 503), /could not read that just now/);
 

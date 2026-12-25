@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import type { SignedInMember } from '../auth/index.ts';
-import { AiAnswerError, type AiSpend, type Database, type Ports } from '../ports/index.ts';
+import { AiSentError, type AiSpend, type Database, type Ports } from '../ports/index.ts';
 import { ReplyError } from '../reply-error.ts';
 import { readStanding, type AllowanceLimits, type Standing } from './limits.ts';
 
@@ -39,7 +39,7 @@ export class AiFailedError extends ReplyError {
 
 /**
  * Asks the AI on a member's behalf and counts it as one use. The use is taken before asking, so that
- * requests sent together cannot pass the limit, and given back if the AI never answered.
+ * requests sent together cannot pass the limit, and given back if it was never sent.
  */
 export async function useAi<Outcome extends { spend: AiSpend }>(
   { database, clock, allowance_limits, log_error }: AllowanceOptions,
@@ -57,7 +57,7 @@ export async function useAi<Outcome extends { spend: AiSpend }>(
   try {
     outcome = await ask();
   } catch (error) {
-    if (error instanceof AiAnswerError) recordSpend(database, use_id, error.spend);
+    if (error instanceof AiSentError) recordSpend(database, use_id, error.spend);
     else database.run('DELETE FROM ai_uses WHERE id = ?', use_id);
     if (error instanceof ReplyError) throw error;
     log_error(error);

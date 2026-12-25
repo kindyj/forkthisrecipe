@@ -6,7 +6,7 @@ import {
 import { Router } from 'express';
 
 import type { AllowanceOptions } from '../allowance/index.ts';
-import { signedIn } from '../auth/index.ts';
+import { signedIn, type CountAttempt } from '../auth/index.ts';
 import type { Ports } from '../ports/index.ts';
 import { sentCursor } from '../pages.ts';
 import { hasRecipe, recipeNotFound } from '../recipes/index.ts';
@@ -20,8 +20,12 @@ import {
 } from './cookings.ts';
 import { logCooking } from './logging.ts';
 
-export function cookingRoutes(options: Ports & AllowanceOptions): Router {
-  const { database } = options;
+interface CookingOptions extends Ports, AllowanceOptions {
+  countAttempt: CountAttempt;
+}
+
+export function cookingRoutes(options: CookingOptions): Router {
+  const { database, countAttempt } = options;
   const router = Router();
 
   router.get(
@@ -39,7 +43,11 @@ export function cookingRoutes(options: Ports & AllowanceOptions): Router {
     signedIn(options, async (member, request, response) => {
       const recipe_id = String(request.params.recipe_id);
       const sent = parseBody(logCookingRequestSchema, request.body);
-      const { reply, is_new } = await logCooking(options, { member, recipe_id, sent });
+      const countRewrite = () => countAttempt('cooking_rewrite', request);
+      const { reply, is_new } = await logCooking(
+        { ...options, countRewrite },
+        { member, recipe_id, sent },
+      );
       response.status(is_new ? 201 : 200).json(reply);
     }),
   );

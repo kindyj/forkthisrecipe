@@ -4,13 +4,23 @@ import { z } from 'zod';
 import { readBoundedJson } from './bounded-body.ts';
 import { geminiBody, READ_SCHEMA, REWRITE_SCHEMA, type GeminiPart } from './gemini-body.ts';
 import { REWRITE_PROMPT, TEXT_PROMPT, VIDEO_PROMPT } from './gemini-prompts.ts';
-import { AiAnswerError, type AiSpend, type ReadOutcome, type RecipeAi } from './recipe-ai.ts';
+import { AiSentError, type AiSpend, type ReadOutcome, type RecipeAi } from './recipe-ai.ts';
 import { failureName, type SendRequest } from './send-request.ts';
 
 const MODELS_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 const VIDEO_TIMEOUT_MS = 60_000;
 const TEXT_TIMEOUT_MS = 30_000;
 const MAX_ANSWER_BYTES = 1024 * 1024;
+
+/** What `fetch` fails with while it has no connection, so that nothing can have been sent. */
+const NOT_CONNECTED = [
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'ECONNREFUSED',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'UND_ERR_CONNECT_TIMEOUT',
+];
 
 interface GeminiOptions {
   api_key: string;
@@ -77,11 +87,11 @@ export function geminiRecipeAi({
   ): Promise<{ answer: z.output<Schema>; spend: AiSpend }> {
     const response = await send(geminiBody(parts, json_schema), timeout_ms);
     if (!response.ok) {
-      throw failure(`it answered ${response.status} (${await refusalStatus(response)})`);
+      throw sentFailure(`it answered ${response.status} (${await refusalStatus(response)})`);
     }
     const reply = answerSchema.safeParse(
       await readBoundedJson(response, MAX_ANSWER_BYTES).catch((error: unknown) => {
-        throw failure(`its answer broke off (${failureName(error)})`);
+        throw sentFailure(`its answer broke off (${failureName(error)})`);
       }),
     );
     const spend = spendOf(reply.data?.usageMetadata);
@@ -91,7 +101,7 @@ export function geminiRecipeAi({
       .join('');
     const answer = schema.safeParse(parseJson(written ?? ''));
     if (!answer.success) {
-      throw new AiAnswerError('Gemini could not be used: its answer could not be read.', spend);
+      throw sentFailure('its answer could not be read', spend);
     }
     return { answer: answer.data, spend };
   }
@@ -106,8 +116,14 @@ export function geminiRecipeAi({
         signal: AbortSignal.timeout(timeout_ms),
       });
     } catch (error) {
-      throw failure(`it could not be reached (${failureName(error)})`);
+      const name = failureName(error);
+      const reason = `it could not be reached (${name})`;
+      throw NOT_CONNECTED.includes(name) ? new Error(failureMessage(reason)) : sentFailure(reason);
     }
+  }
+
+  function sentFailure(reason: string, spend = spendOf()): AiSentError {
+    return new AiSentError(failureMessage(reason), spend);
   }
 
   function spendOf(usage: z.infer<typeof answerSchema>['usageMetadata'] = {}): AiSpend {
@@ -149,8 +165,8 @@ export function geminiRecipeAi({
   };
 }
 
-function failure(reason: string): Error {
-  return new Error(`Gemini could not be used: ${reason}.`);
+function failureMessage(reason: string): string {
+  return `Gemini could not be used: ${reason}.`;
 }
 
 /** Such as `RESOURCE_EXHAUSTED`. A proxy in between may answer with something other than JSON. */

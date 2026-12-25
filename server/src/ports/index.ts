@@ -19,7 +19,7 @@ export interface Ports {
 }
 
 export { PageError } from './page-reader.ts';
-export { AiAnswerError, AiNotSetUpError } from './recipe-ai.ts';
+export { AiNotSetUpError, AiSentError } from './recipe-ai.ts';
 export type {
   AiSpend,
   Clock,

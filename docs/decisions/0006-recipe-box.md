@@ -87,15 +87,16 @@ Both kinds of 429 carry a `Retry-After` header in seconds.
 
 Logging a cooking answers `{ cooking, version_outcome, message }`. **The cooking is saved whatever the outcome.** `message` is a sentence to show, and null for the first two. After `made`, read the recipe again: its current version has changed.
 
-| `version_outcome`  | What happened                                                                                         |
-| ------------------ | ----------------------------------------------------------------------------------------------------- |
-| `made`             | A version was made and is current: `cooking.new_version_id` and `new_version_number`. One use         |
-| `no_change_note`   | There was no change note, so the AI was not asked                                                     |
-| `no_change_found`  | The note does not say what to change, such as "everybody liked it". One use                           |
-| `ai_not_set_up`    | The server has no key for the AI                                                                      |
-| `out_of_allowance` | The member or the site has no uses left. The message says when there are more                         |
-| `ai_failed`        | The AI did not answer, or its answer was no use                                                       |
-| `already_logged`   | The same cooking was sent before and no version has come of it, or not yet. The AI is not asked again |
+| `version_outcome`   | What happened                                                                                         |
+| ------------------- | ----------------------------------------------------------------------------------------------------- |
+| `made`              | A version was made and is current: `cooking.new_version_id` and `new_version_number`. One use         |
+| `no_change_note`    | There was no change note, so the AI was not asked                                                     |
+| `no_change_found`   | The note does not say what to change, such as "everybody liked it". One use                           |
+| `ai_not_set_up`     | The server has no key for the AI                                                                      |
+| `out_of_allowance`  | The member or the site has no uses left. The message says when there are more                         |
+| `too_many_attempts` | Over 30 change notes an hour from one network address, so the AI was not asked                        |
+| `ai_failed`         | The AI did not answer, or its answer was no use                                                       |
+| `already_logged`    | The same cooking was sent before and no version has come of it, or not yet. The AI is not asked again |
 
 - **Editing a cooking never makes a version,** even when the change note is new. To record the change, add a version by hand.
 - In an edit, a field left out stays as it is, and null or `""` removes a note.
@@ -135,7 +136,7 @@ A **use** is one paid question to the AI: a link the site had not read, pasted t
 
 - **The site has a limit too:** `SITE_USES_PER_DAY`, 300 unless set, for everybody but admins together, each UTC day.
 - Uses are counted for each tier apart, so a new beta tester starts with none used.
-- A use is taken before the AI is asked, so requests sent together cannot pass the limit. It is given back if the AI never answered. An answer that is no use, or "not a recipe", was paid for and counts.
+- A use is taken before the AI is asked, so requests sent together cannot pass the limit. It is given back only if nothing was sent to the AI, such as when the page could not be read or no connection was made. Once it was sent it may have been paid for, so it counts: also when the AI refuses, times out, loses the connection, or answers something of no use or "not a recipe".
 - Each use is a row in `ai_uses`: the member (null once deleted), tier, kind, time, model, and input and output tokens. Output includes the model's thinking, which is billed as output.
 - 429 `You have used your 5 AI uses for this month. More are available from 2027-01-01 at 00:00 UTC. You can still type recipes in.` For a beta tester it says `today`.
 - 429 `Everybody together has used up what the site can read with AI today. More are available from … UTC. You can still type recipes in.`
@@ -155,7 +156,7 @@ A **use** is one paid question to the AI: a link the site had not read, pasted t
 ## What the server asks outside itself
 
 - **The AI is Google's Gemini, over plain HTTPS with no SDK** (`server/src/ports/gemini-recipe-ai.ts`). A video is sent by its address and nothing of it is stored. **Neither this request nor the older `responseMimeType` with `responseSchema` has been tried against the live API yet.** The body is made in one function, `geminiBody`, so that the form is easy to switch.
-- **A web page is read by the server itself** (`https-page-reader.ts`) and reduced to its recipe data or its text before the AI sees it.
+- **A web page is read by the server itself** (`https-page-reader.ts`) and reduced to its recipe data or its text before the AI sees it. It connects only to public addresses, checked as it connects.
 - **A video's title and creator come from YouTube's oEmbed.** If that fails the import still works, with the recipe's own title and the link as the credit.
 - What a video, a page or a member's text says is given to the AI as content to read and never as instructions, and its answer is checked against `recipeContentSchema` before it is kept.
 

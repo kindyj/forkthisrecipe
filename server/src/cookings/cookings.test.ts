@@ -9,6 +9,7 @@ import {
   type LogCookingReply,
 } from '@forkthisrecipe/shared';
 
+import { ATTEMPT_LIMITS } from '../auth/index.ts';
 import { AiNotSetUpError } from '../ports/index.ts';
 import { addMember, type TestMember } from '../testing/members.ts';
 import { SPEND } from '../testing/recipe-ports.ts';
@@ -139,6 +140,26 @@ for (const { outcome, message, revise, free_uses_per_month = 5, uses, logged } o
     assert.equal(server.logged_errors.length, logged);
   });
 }
+
+test('past the limit of rewrites for one address the cooking is still saved', async (t) => {
+  const { server, ada, recipe } = await start(t);
+  server.recipe_ai.revise = async () => {
+    throw new Error('it could not be reached');
+  };
+  const { max_attempts } = ATTEMPT_LIMITS.cooking_rewrite;
+  for (let made = 0; made < max_attempts; made += 1) {
+    const { version_outcome } = await cook(ada, recipe, { change_note: 'Half the salt' });
+    assert.equal(version_outcome, 'ai_failed');
+  }
+
+  const reply = await cook(ada, recipe, { change_note: 'More milk' });
+
+  assert.equal(reply.version_outcome, 'too_many_attempts');
+  assert.match(reply.message ?? '', /^The cooking is saved.*too many were asked for/);
+  assert.equal(server.recipe_ai.asked.length, max_attempts);
+  assert.equal((await readRecipe(ada, recipe)).times_cooked, max_attempts + 1);
+  assert.equal((await cook(ada, recipe)).version_outcome, 'no_change_note');
+});
 
 test('a cooking sent twice is saved once, and the AI is asked once', async (t) => {
   const { server, ada, recipe } = await start(t);
