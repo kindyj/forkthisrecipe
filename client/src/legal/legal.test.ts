@@ -121,6 +121,7 @@ test('the privacy policy names everything that is collected, and why', () => {
     'when each member joined, and the address of each person invited and who invited them',
     'dates and times, your clock’s difference from UTC, verdicts and notes, and which member',
     'its creator’s name and page, the recipe as rewritten by AI, and which member brought it in first',
+    'The latest AI check of a version: its summary, its findings and when it was made',
     'Each use of the AI: who, when, what kind, the allowance and model, and the amount of text',
     'beta testers, which we may add before they sign up',
     'the reason, the time, and an email address if one is given',

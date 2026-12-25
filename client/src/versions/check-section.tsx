@@ -39,8 +39,13 @@ export function CheckSection({ recipe_id, version, onChecked }: CheckSectionProp
   const { is_sending, problem, send } = useSend();
 
   const check = async () => {
-    await api.checkVersion(recipe_id, version.id);
-    await Promise.all([onChecked(), reloadAllowance()]);
+    try {
+      await api.checkVersion(recipe_id, version.id);
+      await onChecked();
+    } finally {
+      // A check that failed may have been paid for all the same.
+      await reloadAllowance();
+    }
   };
 
   return (

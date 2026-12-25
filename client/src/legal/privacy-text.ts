@@ -20,6 +20,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'Who is in your household and when each member joined, and the address of each person invited and who invited them.',
         'The recipes, versions and cookings your household saves, with their dates and times, your clock’s difference from UTC, verdicts and notes, and which member added each.',
         'For a recipe from a link: the link, the original’s title, its creator’s name and page, the recipe as rewritten by AI, and which member brought it in first.',
+        'The latest AI check of a version: its summary, its findings and when it was made.',
         'Each use of the AI: who, when, what kind, the allowance and model, and the amount of text.',
         'The email addresses of beta testers, which we may add before they sign up, and when each was added.',
         'Requests to remove a page: the reason, the time, and an email address if one is given.',

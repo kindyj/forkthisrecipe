@@ -107,3 +107,14 @@ test('a refusal is shown in its own words, and the last check stays', async () =
   await press('Check this version again');
   assert.ok(text().includes('cannot be reached') && text().includes('too dry'));
 });
+
+test('a check that failed after it was paid for shows what is left of the allowance', async () => {
+  const { server, text, press } = await openVersion();
+  server.box.check = async () => {
+    server.box.allowance.uses_left = 2;
+    return refusal(503, 'The AI could not check this version just now. Try again later.');
+  };
+  await press('Check this version');
+  assert.ok(text().includes('could not check this version just now'));
+  assert.ok(text().includes('2 of 5') && !text().includes('3 of 5'));
+});

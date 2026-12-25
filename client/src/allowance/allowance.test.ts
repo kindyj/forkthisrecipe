@@ -41,6 +41,13 @@ async function openSection(tier: 'admin' | 'free') {
   return { server, ...(await openScreen(createElement(AllowanceSection), opening)) };
 }
 
+test('everything that uses an import is named', async () => {
+  const { text } = await openSection('free');
+  for (const words of ['from a link or from text', 'describing a change', 'checking a version']) {
+    assert.ok(text().includes(words), words);
+  }
+});
+
 test('only an admin sees the beta testers', async () => {
   const { text, server } = await openSection('free');
   assert.ok(!text().includes('Beta testers'));
