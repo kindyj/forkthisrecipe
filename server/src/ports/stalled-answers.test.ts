@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { outcomeOf, startStallingServer } from '../testing/stalling-server.ts';
+import { cutLimits, outcomeOf, startStallingServer } from '../testing/stalling-server.ts';
 import { geminiRecipeAi } from './gemini-recipe-ai.ts';
 import { httpsPageReader } from './https-page-reader.ts';
 import { httpsVideoFiles } from './https-video-files.ts';
@@ -33,18 +33,7 @@ for (const [name, ask, status, outcome] of [
         sendRequest: send,
       }).accessToken('https://storage.azure.com/'),
     200,
-    /timeout/,
-  ],
-  [
-    'Resend about a mail',
-    (send) =>
-      resendMail({ api_key: 'k', from: 'a@example.com', sendRequest: send }).send({
-        to: 'b@example.com',
-        subject: 'Hi',
-        text: 'Hi',
-      }),
-    500,
-    /answered 500/,
+    /^No access token: .*\(TimeoutError\)/,
   ],
 ] as [string, (send: SendRequest) => Promise<unknown>, number, RegExp][]) {
   test(`an answer ${status} from ${name} that never ends is given up at the limit`, async (t) => {
@@ -52,6 +41,19 @@ for (const [name, ask, status, outcome] of [
     assert.match(await outcomeOf(ask(sendRequest)), outcome);
   });
 }
+
+test('a refusal of a mail that never ends is given up at the limit', async (t) => {
+  cutLimits(t);
+  // Its body knows nothing of the request's signal, so only the reader of it can end the wait.
+  const refusal = new Response(new ReadableStream(), { status: 500 });
+  const mail = resendMail({
+    api_key: 'k',
+    from: 'a@example.com',
+    sendRequest: async () => refusal,
+  });
+  const sending = mail.send({ to: 'b@example.com', subject: 'Hi', text: 'Hi' });
+  assert.match(await outcomeOf(sending), /answered 500/);
+});
 
 test('a page that never ends is given up at the limit', async (t) => {
   const { sendPageRequest } = await startStallingServer(t);

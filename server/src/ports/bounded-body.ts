@@ -16,6 +16,8 @@ export async function readBoundedBody(
   const ended = new Promise<never>((_resolve, reject) => {
     end = () => reject(signal.reason);
   });
+  // Without a body nothing below waits for it, and a rejection nobody handles ends the process.
+  ended.catch(() => {});
   signal.addEventListener('abort', end, { once: true });
   if (signal.aborted) end();
   try {

@@ -54,7 +54,13 @@ export function managedIdentity({
           `No access token: the managed identity endpoint answered ${response.status}.`,
         );
       }
-      const reply = replySchema.safeParse(await readBoundedJson(response, MAX_BYTES, signal));
+      const answer = await readBoundedJson(response, MAX_BYTES, signal).catch((error: unknown) => {
+        const failure = failureName(error);
+        throw new Error(
+          `No access token: the answer of the managed identity endpoint broke off (${failure}).`,
+        );
+      });
+      const reply = replySchema.safeParse(answer);
       if (!reply.success) {
         throw new Error('No access token: the managed identity endpoint sent none.');
       }

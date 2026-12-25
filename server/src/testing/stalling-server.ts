@@ -42,10 +42,7 @@ export async function startStallingServer(
     server.close();
   });
   collectGarbage(t);
-  const startLimit = AbortSignal.timeout.bind(AbortSignal);
-  t.mock.method(AbortSignal, 'timeout', (limit_ms: number) =>
-    startLimit(Math.min(limit_ms, LIMIT_MS)),
-  );
+  cutLimits(t);
 
   const { port } = server.address() as AddressInfo;
   const here = (address: string) => {
@@ -57,6 +54,14 @@ export async function startStallingServer(
   const sendPublic = publicRequest(async () => [], plain);
   const sendPageRequest: SendPageRequest = (url, init) => sendPublic(here(url), init);
   return { sendRequest, sendPageRequest };
+}
+
+/** Cuts every limit of `AbortSignal.timeout` to a moment during the test. */
+export function cutLimits(t: TestContext): void {
+  const startLimit = AbortSignal.timeout.bind(AbortSignal);
+  t.mock.method(AbortSignal, 'timeout', (limit_ms: number) =>
+    startLimit(Math.min(limit_ms, LIMIT_MS)),
+  );
 }
 
 /**
