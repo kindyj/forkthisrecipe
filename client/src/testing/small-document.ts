@@ -86,6 +86,8 @@ class SmallFrame {}
 const small_document = {
   nodeType: 9,
   activeElement: null,
+  /** What the browser's tab says. */
+  title: '',
   /** The page's own element, whose background shows around the app. */
   documentElement: { style: { backgroundColor: '', colorScheme: '' } },
   /** The page's `theme-color`, the one tag of its head that the app changes. */
@@ -105,6 +107,9 @@ const small_document = {
 
 /** The colour the page last gave the browser's own bar. */
 export const themeColor = () => small_document.theme_color.content;
+
+/** The name the page was last given. */
+export const pageTitle = () => small_document.title;
 
 /** An empty element to put a screen in. */
 export function smallContainer() {

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
+import { LANDING_WORDS } from '@forkthisrecipe/shared';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
@@ -14,18 +15,49 @@ import {
   memoryStorage,
   noContent,
   openScreen,
+  pageTitle,
   router_background,
   themeColor,
 } from './testing/index.ts';
 
 const layout = createElement(RootLayout);
 
-test('a signed-out visitor is sent to sign in when the app opens', async () => {
+test('a signed-out visitor has home, and is sent to sign in from a screen that needs a member', async () => {
   const { text } = await openScreen(layout, { is_app_start: true });
   assert.equal(
     text(),
-    'blocked, go to  sign-in sign-in sign-up forgot-password check-your-email r/[source_id]',
+    'index blocked, go to  sign-in sign-in sign-up forgot-password check-your-email r/[source_id]',
   );
+});
+
+test('only these screens open without signing in', async () => {
+  const folder = new URL('app/', import.meta.url);
+  const screens = readdirSync(folder, { recursive: true, encoding: 'utf8' })
+    .filter((name) => name.endsWith('.tsx') && name !== '_layout.tsx')
+    .map((name) => name.replaceAll('\\', '/').replace(/\.tsx$/, ''));
+  const namesShown = async (opening: { token?: string }) => {
+    const { text } = await openScreen(layout, { ...opening, is_app_start: true });
+    const words = text().split(/\s+/);
+    return screens.filter((name) => words.includes(name));
+  };
+  const to_visitors = await namesShown({});
+  const to_members = await namesShown({ token: 'token-1' });
+  // The router opens a screen that the layout does not name to everybody.
+  const is_open = (name: string) => to_visitors.includes(name) || !to_members.includes(name);
+  assert.deepEqual(screens.filter(is_open).sort(), [
+    'accept-invitation',
+    'check-your-email',
+    'confirm-email',
+    'forgot-password',
+    'google-sign-in',
+    'index',
+    'privacy',
+    'r/[source_id]',
+    'reset-password',
+    'sign-in',
+    'sign-up',
+    'terms',
+  ]);
 });
 
 test('a signed-in member opens the app at home, not at the screens for signing in', async () => {
@@ -48,7 +80,7 @@ test('the layout looks for a new build of the website, and offers it above the s
   const new_build = { ...NO_NEW_BUILD, watch, isReady: () => true };
   const { text } = await openScreen(layout, { new_build, is_app_start: true });
   assert.equal(watches, 1);
-  assert.match(text(), /^A new version is ready\. Update blocked, go to/);
+  assert.match(text(), /^A new version is ready\. Update index blocked, go to/);
 });
 
 test('the layout puts the bar above the screens', async () => {
@@ -84,6 +116,18 @@ test('a kept sign-out is sent when the app opens, and when it returns to the fro
     requests.map(({ url, token }) => [url, token]),
     Array(3).fill(['https://example.test/api/sign-out', 'Bearer token-0']),
   );
+});
+
+test('the page is named for what the site is only while a visitor is at home', async () => {
+  const { session, catchUp } = await openScreen(layout, { is_app_start: true });
+  assert.equal(pageTitle(), LANDING_WORDS.title);
+  await session.start('token-1');
+  await catchUp();
+  assert.equal(pageTitle(), 'Fork This Recipe');
+  await openScreen(layout, { is_app_start: true });
+  assert.equal(pageTitle(), LANDING_WORDS.title);
+  await openScreen(layout, { is_app_start: true, pathname: '/sign-in' });
+  assert.equal(pageTitle(), 'Fork This Recipe');
 });
 
 test('the page around the app is dark until the member chooses light', async () => {

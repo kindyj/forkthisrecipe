@@ -7,6 +7,6 @@ export { smallBrowser } from './small-browser';
 export { handed_over } from './react-native';
 export { MEMBER_ID, offline, smallServer } from './small-server';
 export { PANCAKES, VIDEO } from './small-recipe-box';
-export { themeColor } from './small-document';
+export { pageTitle, themeColor } from './small-document';
 export { OPENED_AT_MS } from './still-device';
 export { noContent, recordedServer, refusal } from './recorded-server';
