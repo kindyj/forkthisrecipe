@@ -2,7 +2,7 @@
 
 A recipe box for a household: save a recipe from a video, a blog or your own head, log each time you cook it, and never lose what you changed or whether you liked it. One codebase for the website at forkthisrecipe.com and an iPhone app.
 
-**The website is not live yet.** What the app does so far:
+**The website is live at https://forkthisrecipe.com.** What the app does so far:
 
 - Adds a recipe from a YouTube link, a web page, pasted text or by hand.
 - Keeps every version of it. The household cooks from one, "our version", and can go back to any other.

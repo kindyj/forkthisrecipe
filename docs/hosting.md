@@ -1,13 +1,14 @@
 # Hosting
 
-**Nothing here is in place yet:** not the Azure web app, the DNS records, the mail domain or the first deploy. This page describes the setup that `scripts/deploy.sh` and `azure/origin-access.json` are written for. What is missing is listed under [Not in place yet](#not-in-place-yet).
+**The site has been live since its first deploy on 2026-12-25.** This page describes the setup that `scripts/deploy.sh` and `azure/origin-access.json` are written for. What is still missing is listed under [Not in place yet](#not-in-place-yet).
 
 **Every deploy, and every change to Azure or DNS, needs the owner's approval first** (see `CLAUDE.md`).
 
 ## The app and Cloudflare
 
-- Web app **`forkthisrecipe`** in resource group **`forkthisrecipe`** (Central US), Linux, Node 22. It is to run on a plan shared with the owner's other apps, so it shares that plan's CPU and memory; which plan is the owner's decision. HTTPS only, minimum TLS 1.2, HTTP/2, always on, FTPS disabled.
-- **https://forkthisrecipe.com** is to reach the app through Cloudflare's proxy. Visitors then get Cloudflare's certificate.
+- Web app **`forkthisrecipe`** in resource group **`forkthisrecipe`** (Central US), Linux, Node 22. It runs on a plan shared with the owner's other apps, so it shares that plan's CPU and memory. HTTPS only, minimum TLS 1.2, HTTP/2, always on, FTPS disabled.
+- **https://forkthisrecipe.com** reaches the app through Cloudflare's proxy. Visitors get Cloudflare's certificate.
+- **Session affinity is off.** The app runs as one copy, so no visitor needs routing to a particular one, and with it off Azure sets no routing cookie. Read 2026-12-25: `clientAffinityEnabled` is false and the home page answers with no `Set-Cookie`.
 
 | Record  | Name                     | Points to                                                                            | Proxied |
 | ------- | ------------------------ | ------------------------------------------------------------------------------------ | ------- |
@@ -47,13 +48,20 @@ Configuration lives in the app's settings on Azure, not in the repository. `serv
 | `PUBLIC_URL`                     | `https://forkthisrecipe.com`   | Where people open the site. Links in mail start with it.                                                                            |
 | `VISITOR_HEADER`                 | set, to one header's name      | The header in which Cloudflare names the visitor's address. The script checks only that it is set.                                  |
 
-Also set:
+Planned, and neither set on the host nor read by the server yet:
 
-| Setting          | What it is for                                        |
-| ---------------- | ----------------------------------------------------- |
-| `SQLITE_JOURNAL` | The journal mode the database must use. Not read yet. |
+| Setting          | What it is for                          |
+| ---------------- | --------------------------------------- |
+| `SQLITE_JOURNAL` | The journal mode the database must use. |
 
-Signing in with Google needs these two. Neither is set yet, and `scripts/deploy.sh` does not check them.
+Sending mail needs `RESEND_API_KEY`. It is set (setting names read 2026-12-25), and `scripts/deploy.sh` does not check it.
+
+| Setting          | What it is                                                                    |
+| ---------------- | ----------------------------------------------------------------------------- |
+| `RESEND_API_KEY` | Secret. The key for Resend. Set it with `scripts/set-key.ps1 Resend`.         |
+| `MAIL_FROM`      | The sender. `Fork This Recipe <no-reply@mail.forkthisrecipe.com>` unless set. |
+
+Signing in with Google needs these two. Both are set (setting names read 2026-12-25), and `scripts/deploy.sh` does not check them.
 
 | Setting                | What it is                                                                                                    |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -64,7 +72,7 @@ Signing in with Google needs these two. Neither is set yet, and `scripts/deploy.
 - **The owner enters the secret:** `pwsh -NoProfile -File scripts/set-key.ps1 Google`, which asks for it at a hidden prompt. How Google shows and replaces a secret: https://support.google.com/cloud/answer/15549257, read 2026-12-22.
 - **Before the id is set, the website's client at Google must have `https://forkthisrecipe.com/google-sign-in` as an authorised redirect URI.** The server names that address from `PUBLIC_URL`, and it must match exactly.
 
-Reading recipes with AI needs these. None is set yet, and `scripts/deploy.sh` does not check them.
+Reading recipes with AI needs these. `GEMINI_API_KEY` and `ADMIN_EMAILS` are set (setting names read 2026-12-25) and the others are left at their defaults; `scripts/deploy.sh` does not check them.
 
 | Setting               | What it is                                                                                                                                       |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -112,11 +120,9 @@ A package the running server imports belongs in `dependencies` in `server/packag
 
 ## Not in place yet
 
-- The Azure web app and its resource group, its settings, and the access restrictions.
-- The Cloudflare DNS records and the `www` redirect.
-- Mail: the sending domain at Resend, and its key on the host.
-- The first deploy. `scripts/deploy.sh` has never been run against this app, only against stand-ins in `tooling/`.
-- The client at Google for signing in with Google.
-- The key for Gemini, and the admins' addresses.
-- The server reading `SQLITE_JOURNAL`.
-- Database backups.
+- A sign-up mail has not been seen to arrive (#1).
+- A sign-in with Google has not been tried on the live site (#23).
+- The app at Google is in Testing status (#23). That does not limit who can sign in: the app asks only for `openid email`, and Google exempts such requests from the test-user list ([Google](https://support.google.com/cloud/answer/15549945), read 2026-12-25).
+- `SQLITE_JOURNAL`: the setting on the host, and the server reading it.
+- A copy of the database that leaves the host (#6). Azure keeps its own snapshots of `/home` on this plan for 30 days in the same datacentre ([Microsoft](https://learn.microsoft.com/en-us/azure/app-service/manage-backup), read 2026-12-24). A restore from one has not been tried.
+- An iPhone build (#20).
