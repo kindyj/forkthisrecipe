@@ -1,17 +1,20 @@
 import type { BackupStore } from './backup-store.ts';
+import type { Clock } from './clock.ts';
 import type { Identity } from './identity.ts';
 import { failureName, type SendRequest } from './send-request.ts';
 
 const STORAGE_RESOURCE = 'https://storage.azure.com/';
 /** One request may carry 5,000 MiB in this version. */
 const API_VERSION = '2026-04-06';
-const TIMEOUT_MS = 10 * 60 * 1000;
+const CHECK_TIMEOUT_MS = 10_000;
+const UPLOAD_TIMEOUT_MS = 10 * 60 * 1000;
 
 interface AzureBackupStoreOptions {
   /** Such as https://account.blob.core.windows.net/container. */
   container_url: string;
-  /** Must be allowed to write blobs in that container. */
+  /** Must be allowed to read and write blobs in that container. */
   identity: Identity;
+  clock: Clock;
   sendRequest?: SendRequest;
 }
 
@@ -25,46 +28,67 @@ interface AzureBackupStoreOptions {
 export function azureBackupStore({
   container_url,
   identity,
+  clock,
   sendRequest = fetch,
 }: AzureBackupStoreOptions): BackupStore {
+  async function send(url: string, token: string, request: RequestInit, timeout_ms: number) {
+    let response: Response;
+    try {
+      response = await sendRequest(url, {
+        ...request,
+        headers: {
+          ...request.headers,
+          authorization: `Bearer ${token}`,
+          'x-ms-date': clock.now().toUTCString(),
+          'x-ms-version': API_VERSION,
+        },
+        redirect: 'error',
+        signal: AbortSignal.timeout(timeout_ms),
+      });
+    } catch (error) {
+      throw notSaved(`could not be reached (${failureName(error)})`);
+    }
+    await response.body?.cancel();
+    return { status: response.status, code: errorCode(response) };
+  }
+
   return {
-    async save(name, snapshot) {
+    async open(name) {
+      const url = `${container_url}/${name}`;
       const token = await identity.accessToken(STORAGE_RESOURCE);
-      let response: Response;
-      try {
-        // `fetch` sends the length, which Azure requires, because a Blob knows its size.
-        response = await sendRequest(`${container_url}/${name}`, {
-          method: 'PUT',
-          headers: {
-            authorization: `Bearer ${token}`,
-            'content-type': 'application/vnd.sqlite3',
-            // Never writes over a backup.
-            'if-none-match': '*',
-            'x-ms-blob-type': 'BlockBlob',
-            'x-ms-version': API_VERSION,
-          },
-          body: snapshot,
-          redirect: 'error',
-          signal: AbortSignal.timeout(TIMEOUT_MS),
-        });
-      } catch (error) {
-        const failure = failureName(error);
-        throw new Error(
-          `The backup was not saved: Azure Storage could not be reached (${failure}).`,
-        );
+      // Asks after the blob to be written. Only a server with a role there is told that it is absent.
+      const { status, code } = await send(url, token, { method: 'HEAD' }, CHECK_TIMEOUT_MS);
+      if (status !== 404 || code !== 'BlobNotFound') {
+        throw notSaved(`answered ${status} (${code})`);
       }
-      await response.body?.cancel();
-      if (response.status !== 201) {
-        throw new Error(
-          `The backup was not saved: Azure Storage answered ${response.status} (${refusalCode(response)}).`,
-        );
-      }
+
+      return {
+        async save(snapshot) {
+          // `fetch` sends the length, which Azure requires, because a Blob knows its size.
+          const upload: RequestInit = {
+            method: 'PUT',
+            headers: {
+              'content-type': 'application/vnd.sqlite3',
+              // Never writes over a backup.
+              'if-none-match': '*',
+              'x-ms-blob-type': 'BlockBlob',
+            },
+            body: snapshot,
+          };
+          const { status, code } = await send(url, token, upload, UPLOAD_TIMEOUT_MS);
+          if (status !== 201) throw notSaved(`answered ${status} (${code})`);
+        },
+      };
     },
   };
 }
 
+function notSaved(reason: string): Error {
+  return new Error(`The backup was not saved: Azure Storage ${reason}.`);
+}
+
 /** Such as `AuthorizationPermissionMismatch`. A proxy in between may answer with anything. */
-function refusalCode(response: Response): string {
+function errorCode(response: Response): string {
   const code = response.headers.get('x-ms-error-code') ?? '';
   return /^[A-Za-z]+$/.test(code) ? code : 'no reason given';
 }

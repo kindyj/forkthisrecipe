@@ -132,7 +132,7 @@ The daily manager agent may deploy `main` with nobody asked: once in a day's run
 - A path in that list is one of:
   - `server/src/migrations.ts`, anything under `shared/`, or any other code that changes the schema, changes or deletes stored rows in bulk, or could refuse a row that is already stored;
   - `server/src/settings.ts`, or code that needs a setting the host does not have (setting names: see [Settings](#settings));
-  - anything under `server/src/ports/`, `server/src/app.ts`, `server/src/index.ts`, or code that adds an outbound call or a question to the AI;
+  - anything under `server/src/ports/`, `server/src/backups/`, `server/src/app.ts`, `server/src/index.ts`, or code that adds an outbound call or a question to the AI;
   - `client/src/legal/`, or code that changes what is collected, who can see or receives it, or how long it is kept;
   - anything under `scripts/`, `azure/`, `.github/` or `tooling/`, a `package.json`, `package-lock.json`, `eslint.config.js`, `CLAUDE.md` or this page;
   - anything under `auth/`, `households/` or `allowance/` on either side, `client/src/install/`, or account deletion.
@@ -158,10 +158,10 @@ A package the running server imports belongs in `dependencies` in `server/packag
 While `BACKUP_CONTAINER_URL` is set, the server sends a copy of the whole database to that container once in each UTC day. The code is `server/src/backups/`.
 
 - **Where:** the container `backups` in the storage account `forkthisrecipebackups` (East US 2; the web app is in Central US). The server signs in with the web app's managed identity, which has the role Storage Blob Data Contributor on that container only. There is no key: shared-key access is off.
-- **When:** the server checks as it starts and every hour after. It makes a backup unless `/home/data/last-backup.txt` holds a time in the same UTC day, so a restart neither skips a day nor makes a second. A failed backup is logged and tried again an hour later. To have one made at the next check, delete that file.
-- **What:** SQLite's `VACUUM INTO` writes a consistent snapshot to `/home/data/backup-snapshot.db`, which is uploaded and deleted. The server answers nothing while the snapshot is written: 1.5 seconds for a 50 MB database on the owner's PC (2026-12-25), and not measured on the host.
+- **When:** the server checks as it starts and every hour after. It makes a backup unless `/home/data/last-backup.txt` holds a time in the same UTC day, so a restart does not skip a day. A second backup in one day is possible, and harmless: when that time could not be written, or when two copies of the server overlap during a restart. A failed backup is logged and tried again an hour later. To have one made at the next check, delete that file.
+- **What:** the server first asks the container about the new backup's name, so a missing role or an unreachable account fails there. Then SQLite's `VACUUM INTO` writes a consistent snapshot to `/home/data/backup-snapshot.db`, which is uploaded and deleted. The server answers nothing while the snapshot is written: on the owner's PC (2026-12-25) 1.5 seconds for 50 MB, but anything from 0.05 to 12 seconds for less than 1 MB while the PC was busy. It has not been measured on the host.
 - **Names:** `forkthisrecipe-2026-12-25T03-04-05-678Z.db`, with the UTC time. A backup never replaces another.
-- **How long:** the account deletes a backup 90 days after it was made, and keeps what was deleted for 30 days more.
+- **How long:** 90 days, plus 30 days after deletion: the account deletes a backup 90 days after it was made and can still bring it back for 30 days. The privacy policy says about 120 days, so change both together.
 - **Did it work:** the app's log says `The database was backed up as <name>.` or the error, and the container lists the backups:
 
 ```sh
@@ -184,12 +184,14 @@ az storage blob list --account-name forkthisrecipebackups --container-name backu
 
 2. Stop the app: `az webapp stop -g forkthisrecipe -n forkthisrecipe`
 3. Set the old database aside. In the app's Advanced Tools (Kudu, at `https://forkthisrecipe.scm.azurewebsites.net`), open a shell and rename `/home/data/forkthisrecipe.db` to `before-restore.db`. If there is a `forkthisrecipe.db-journal`, rename it to `before-restore.db-journal`: SQLite would otherwise apply the old database's journal to the restored one.
-4. Put the backup at `DATABASE_PATH`. **`--clean false` matters:** cleaning would empty the folder the file goes to, which holds everything the server has written.
+4. Put the backup at `DATABASE_PATH`. **`--clean false` matters:** cleaning would empty the folder the file goes to, which holds everything the server has written. `--track-status false` is there because the app is stopped: the command would otherwise wait for it to start, and can report a failure although the file arrived. A target outside `/home/site/wwwroot` has not been tried on this host.
 
    ```sh
    az webapp deploy -g forkthisrecipe -n forkthisrecipe --src-path restore.db --type static \
-     --target-path /home/data/forkthisrecipe.db --clean false --restart false
+     --target-path /home/data/forkthisrecipe.db --clean false --restart false --track-status false
    ```
+
+   If the upload is refused, delete any partial `forkthisrecipe.db`, rename `before-restore.db` back to `forkthisrecipe.db` (and its journal, if there was one), and start the app as in step 5. The site is then as it was.
 
 5. Start the app: `az webapp start -g forkthisrecipe -n forkthisrecipe`. The server brings an older schema up to date as it starts.
 6. Check https://forkthisrecipe.com/api/health, sign in and open a recipe. Then delete `restore.db` from the PC, and `before-restore.db` from the host once it is not needed: both hold personal data.

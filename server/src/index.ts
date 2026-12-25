@@ -63,6 +63,7 @@ const server = app.listen(port, host, (error) => {
     snapshots: fileSnapshots({ database, path: join(data_folder, 'backup-snapshot.db') }),
     backup_store: azureBackupStore({
       container_url: backup_container_url,
+      clock: systemClock,
       identity: managedIdentity(settings),
     }),
     last_backup: fileLastBackup(join(data_folder, 'last-backup.txt')),

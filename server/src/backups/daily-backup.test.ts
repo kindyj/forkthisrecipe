@@ -29,10 +29,12 @@ async function setUp(t: TestContext) {
   const options: BackupOptions = {
     clock,
     backup_store: {
-      async save(name, snapshot) {
-        assert.equal(await snapshot.slice(0, 15).text(), 'SQLite format 3');
-        saved.push(name);
-      },
+      open: async (name) => ({
+        async save(snapshot) {
+          assert.equal(await snapshot.slice(0, 15).text(), 'SQLite format 3');
+          saved.push(name);
+        },
+      }),
     },
     snapshots: fileSnapshots({ database, path: join(folder, 'snapshot.db') }),
     last_backup: fileLastBackup(join(folder, 'last-backup.txt')),
@@ -70,13 +72,53 @@ test('a failed backup is logged, leaves no snapshot and is due again', async (t)
   const failure = new Error('the store is away');
   const save = () => Promise.reject(failure);
 
-  await backUpIfDue({ ...options, backup_store: { save } });
+  await backUpIfDue({ ...options, backup_store: { open: async () => ({ save }) } });
   assert.deepEqual(errors, [failure]);
   assert.deepEqual(await readdir(folder), ['live.db']);
 
   clock.advance(HOUR_MS);
   await backUpIfDue(options);
   assert.deepEqual(saved, ['forkthisrecipe-2026-01-02T23-30-00-000Z.db']);
+});
+
+test('no snapshot is taken while the store refuses the server', async (t) => {
+  const { options, errors } = await setUp(t);
+  const refusal = new Error('no access token');
+  let snapshots_taken = 0;
+  const take = () => {
+    snapshots_taken += 1;
+    return options.snapshots.take();
+  };
+  await backUpIfDue({
+    ...options,
+    snapshots: { ...options.snapshots, take },
+    backup_store: { open: () => Promise.reject(refusal) },
+  });
+  assert.equal(snapshots_taken, 0);
+  assert.deepEqual(errors, [refusal]);
+});
+
+test('a snapshot that cannot be removed does not hide why the backup failed', async (t) => {
+  const { options, errors } = await setUp(t);
+  const failure = new Error('the store is away');
+  const cleanup_failure = new Error('the file is busy');
+  const save = () => Promise.reject(failure);
+  await backUpIfDue({
+    ...options,
+    snapshots: { ...options.snapshots, remove: () => Promise.reject(cleanup_failure) },
+    backup_store: { open: async () => ({ save }) },
+  });
+  assert.deepEqual(errors, [cleanup_failure, failure]);
+});
+
+test('a snapshot that cannot be removed is logged, and the backup is not due again', async (t) => {
+  const { options, saved, errors } = await setUp(t);
+  const cleanup_failure = new Error('the file is busy');
+  const snapshots = { ...options.snapshots, remove: () => Promise.reject(cleanup_failure) };
+  await backUpIfDue({ ...options, snapshots });
+  await backUpIfDue({ ...options, snapshots });
+  assert.equal(saved.length, 1);
+  assert.deepEqual(errors, [cleanup_failure]);
 });
 
 test('a database that cannot be read is logged, not thrown', async (t) => {

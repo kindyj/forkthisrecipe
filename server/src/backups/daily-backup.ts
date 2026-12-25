@@ -20,8 +20,8 @@ export function startBackups(options: BackupOptions): void {
 
 /**
  * Makes a backup unless one was made this UTC day. The day of the last one is kept outside the
- * running server, so a restart neither skips a day nor makes a second. Never rejects: what goes
- * wrong is logged, and the backup stays due.
+ * running server, so a restart does not skip a day or start one again. Never rejects: what goes wrong
+ * is logged, and the next check tries again while the backup is due.
  */
 export async function backUpIfDue({
   clock,
@@ -37,13 +37,16 @@ export async function backUpIfDue({
     if (last_made_at && utcDay(last_made_at) === utcDay(now)) return;
 
     const name = `forkthisrecipe-${now.toISOString().replaceAll(/[:.]/g, '-')}.db`;
+    // Before the snapshot, which holds up every request, so that a refusal costs the site nothing.
+    const backup = await backup_store.open(name);
     try {
-      await backup_store.save(name, await snapshots.take());
+      await backup.save(await snapshots.take());
+      await last_backup.write(now);
+      log_line(`The database was backed up as ${name}.`);
     } finally {
-      await snapshots.remove();
+      // Logged here, so that it neither hides why a backup failed nor undoes one that was made.
+      await snapshots.remove().catch(log_error);
     }
-    await last_backup.write(now);
-    log_line(`The database was backed up as ${name}.`);
   } catch (error) {
     log_error(error);
   }

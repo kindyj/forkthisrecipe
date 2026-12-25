@@ -1,4 +1,9 @@
 /** Where backups are kept, away from the server. */
 export interface BackupStore {
-  save(name: string, snapshot: Blob): Promise<void>;
+  /** Throws if the store cannot be reached or refuses the server, before there is anything to send. */
+  open(name: string): Promise<OpenBackup>;
+}
+
+export interface OpenBackup {
+  save(snapshot: Blob): Promise<void>;
 }

@@ -177,7 +177,8 @@ test('the privacy policy says how long things are kept, and what outlives an acc
     'A sign-up link lasts 24 hours, a password-reset link 1 hour, an invitation 7 days and a sign-in 180 days',
     'a removed one is hidden, not deleted',
     'Text you paste: not stored by us',
-    ...['at Resend: 30 days', 'backups of everything we store: 30 days'],
+    'at Resend: 30 days',
+    'Backups of everything we store, including what has since been deleted: about 120 days.',
   ];
   assertSays(PRIVACY_POLICY, kept, 'How long it is kept');
   const outliving = [
