@@ -5,6 +5,7 @@ import { AllowanceLine, useAllowance } from '@/allowance';
 import { useRecipe } from '@/recipe-content';
 import { useServices } from '@/services';
 import {
+  Actions,
   Button,
   LoadingPage,
   Page,
@@ -26,8 +27,8 @@ export function LogCookingScreen() {
 
   if (saved) return <CookingSaved saved={saved} way_back={way_back} />;
   if (!recipe) {
-    const waiting = { title: 'I cooked this', way_back, problem, onRetry: () => void reload() };
-    return <LoadingPage {...waiting} />;
+    const waiting = { title: 'I cooked this', way_back, wide_width: 'form', problem } as const;
+    return <LoadingPage {...waiting} onRetry={() => void reload()} />;
   }
   return <LogCooking recipe={recipe} way_back={way_back} onSaved={setSaved} />;
 }
@@ -60,7 +61,7 @@ function LogCooking({ recipe, way_back, onSaved }: LogCookingProps) {
     : 'Saving…';
 
   return (
-    <Page title="I cooked this" way_back={way_back}>
+    <Page title="I cooked this" way_back={way_back} wide_width="form">
       <Paragraph>{`${version.content.title}, version ${version.version_number}`}</Paragraph>
       <CookingFields draft={draft} onChange={setDraft}>
         <Quiet>
@@ -72,7 +73,9 @@ function LogCooking({ recipe, way_back, onSaved }: LogCookingProps) {
       </CookingFields>
       <Status words={is_sending ? waiting_words : undefined} />
       <Problem words={problem} />
-      <Button label="Save" is_disabled={is_sending} onPress={() => void send(save)} />
+      <Actions>
+        <Button label="Save" is_disabled={is_sending} onPress={() => void send(save)} />
+      </Actions>
     </Page>
   );
 }

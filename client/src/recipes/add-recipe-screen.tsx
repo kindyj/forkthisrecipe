@@ -6,6 +6,7 @@ import { AllowanceLine, useAllowance } from '@/allowance';
 import { EMPTY_DRAFT, RecipeForm } from '@/recipe-content';
 import { useServices } from '@/services';
 import {
+  Actions,
   Button,
   ChoiceRow,
   Page,
@@ -69,7 +70,7 @@ export function AddRecipeScreen() {
     );
   }
   return (
-    <Page title={TITLE} way_back={WAY_BACK}>
+    <Page title={TITLE} way_back={WAY_BACK} wide_width="form">
       {way === 'link' ? (
         <ImportForm
           key="link"
@@ -151,7 +152,9 @@ function ImportForm({ choice, field, about, waiting_words, onSubmit }: ImportFor
       <Quiet>Google’s Gemini AI reads what you submit here.</Quiet>
       <Status words={is_sending ? waiting_words : undefined} />
       <Problem words={problem} />
-      <Button label="Read the recipe" is_disabled={is_sending} onPress={() => void submit()} />
+      <Actions>
+        <Button label="Read the recipe" is_disabled={is_sending} onPress={() => void submit()} />
+      </Actions>
     </>
   );
 }

@@ -16,7 +16,11 @@ export function CookingSaved({ saved, way_back }: CookingSavedProps) {
   const { cooking, version_outcome, message } = saved;
   const is_made = version_outcome === 'made' && cooking.new_version_id !== null;
   return (
-    <Page title={is_made ? 'Saved, with a new version' : 'Saved'} way_back={way_back}>
+    <Page
+      title={is_made ? 'Saved, with a new version' : 'Saved'}
+      way_back={way_back}
+      wide_width="form"
+    >
       <Paragraph>{`Verdict: ${VERDICT_WORDS[cooking.verdict]}.`}</Paragraph>
       {cooking.next_time_note && (
         <Paragraph>Your note for next time is on top of the recipe.</Paragraph>

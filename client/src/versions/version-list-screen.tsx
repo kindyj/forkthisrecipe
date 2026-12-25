@@ -31,6 +31,7 @@ export function VersionListScreen() {
     <Page
       title="Versions"
       way_back={{ href: `/recipes/${recipe_id}`, label: 'Back to the recipe' }}
+      wide_width="form"
     >
       <Paragraph>Every version is kept. Open one to read it or to make it ours.</Paragraph>
       {problem && <LoadProblem words={problem} onRetry={() => void reload()} />}

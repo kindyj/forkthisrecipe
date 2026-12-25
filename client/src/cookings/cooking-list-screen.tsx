@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 
 import { useServices } from '@/services';
 import {
+  Actions,
   Button,
   Card,
   LoadProblem,
@@ -39,6 +40,7 @@ export function CookingListScreen() {
     <Page
       title="Cookings"
       way_back={{ href: `/recipes/${recipe_id}`, label: 'Back to the recipe' }}
+      wide_width="form"
     >
       {problem && <LoadProblem words={problem} onRetry={() => void reload()} />}
       {!cookings && !problem && <Paragraph>One moment…</Paragraph>}
@@ -98,21 +100,23 @@ function CookingCard({ cooking, onChange }: { cooking: Cooking; onChange: () => 
             Delete this cooking? Its verdict and notes are lost. A version made from it stays.
           </Paragraph>
           <Problem words={problem} />
-          <Button
-            label="Delete it for good"
-            tone="danger"
-            is_disabled={is_sending}
-            onPress={() =>
-              void send(async () => {
-                await api.deleteCooking(cooking.id);
-                await onChange();
-              })
-            }
-          />
-          <Button label="Keep it" tone="plain" onPress={close} />
+          <Actions>
+            <Button
+              label="Delete it for good"
+              tone="danger"
+              is_disabled={is_sending}
+              onPress={() =>
+                void send(async () => {
+                  await api.deleteCooking(cooking.id);
+                  await onChange();
+                })
+              }
+            />
+            <Button label="Keep it" tone="plain" onPress={close} />
+          </Actions>
         </>
       ) : (
-        <>
+        <Actions>
           <Button
             label="Edit"
             spoken_label={`Edit the cooking of ${day}`}
@@ -125,7 +129,7 @@ function CookingCard({ cooking, onChange }: { cooking: Cooking; onChange: () => 
             tone="plain"
             onPress={() => setOpenPart('delete')}
           />
-        </>
+        </Actions>
       )}
     </Card>
   );

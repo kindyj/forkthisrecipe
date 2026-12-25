@@ -1,11 +1,18 @@
 import type { RecipeContent } from '@forkthisrecipe/shared';
+import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { useTheme } from '@/theme';
-import { Heading, Paragraph, Quiet } from '@/ui';
+import { Beside, Heading, Paragraph, Part, Prose, Quiet } from '@/ui';
+
+interface RecipeTextProps {
+  content: RecipeContent;
+  /** What follows the recipe. A wide window has it beside the steps. */
+  children?: ReactNode;
+}
 
 /** What a recipe says, below its title. It may be a stranger's words, so it is only ever text. */
-export function RecipeText({ content }: { content: RecipeContent }) {
+export function RecipeText({ content, children }: RecipeTextProps) {
   const theme = useTheme();
   const words = [styles.words, { color: theme.text }];
   const facts = [
@@ -16,35 +23,44 @@ export function RecipeText({ content }: { content: RecipeContent }) {
 
   return (
     <>
-      {content.description && <Paragraph>{content.description}</Paragraph>}
-      {facts.length > 0 && <Quiet>{facts.join(' · ')}</Quiet>}
-      <Heading>Ingredients</Heading>
-      <View role="list" style={styles.list}>
-        {content.ingredients.map(({ quantity_text, name, note }, index) => (
-          <View key={index} role="listitem" style={styles.item}>
-            <Text style={words}>•</Text>
-            <Text style={[words, styles.rest]}>
-              {quantity_text && <Text style={styles.strong}>{`${quantity_text} `}</Text>}
-              {note ? `${name} (${note})` : name}
-            </Text>
+      <Prose>
+        {content.description && <Paragraph>{content.description}</Paragraph>}
+        {facts.length > 0 && <Quiet>{facts.join(' · ')}</Quiet>}
+      </Prose>
+      <Beside>
+        <Part width="side" is_kept_in_view>
+          <Heading>Ingredients</Heading>
+          <View role="list" style={styles.list}>
+            {content.ingredients.map(({ quantity_text, name, note }, index) => (
+              <View key={index} role="listitem" style={styles.item}>
+                <Text style={words}>•</Text>
+                <Text style={[words, styles.rest]}>
+                  {quantity_text && <Text style={styles.strong}>{`${quantity_text} `}</Text>}
+                  {note ? `${name} (${note})` : name}
+                </Text>
+              </View>
+            ))}
           </View>
-        ))}
-      </View>
-      <Heading>Steps</Heading>
-      <View role="list" style={styles.list}>
-        {content.steps.map((step, index) => (
-          <View key={index} role="listitem" style={styles.item}>
-            <Text style={[words, styles.strong]}>{`${index + 1}.`}</Text>
-            <Text style={[words, styles.rest]}>{step}</Text>
+        </Part>
+        <Part>
+          <Heading>Steps</Heading>
+          <View role="list" style={styles.list}>
+            {content.steps.map((step, index) => (
+              <View key={index} role="listitem" style={styles.item}>
+                <Text style={[words, styles.strong]}>{`${index + 1}.`}</Text>
+                <Text style={[words, styles.rest]}>{step}</Text>
+              </View>
+            ))}
           </View>
-        ))}
-      </View>
-      {content.notes && (
-        <>
-          <Heading>Notes</Heading>
-          <Paragraph>{content.notes}</Paragraph>
-        </>
-      )}
+          {content.notes && (
+            <>
+              <Heading>Notes</Heading>
+              <Paragraph>{content.notes}</Paragraph>
+            </>
+          )}
+        </Part>
+        {children && <Part width="side">{children}</Part>}
+      </Beside>
     </>
   );
 }
