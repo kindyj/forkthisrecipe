@@ -17,6 +17,8 @@ const GEMINI_API_KEY_RULE =
   'GEMINI_API_KEY must be a Gemini API key: 20 or more letters, digits, -, _ and .';
 const GEMINI_MODEL_RULE = 'GEMINI_MODEL must be the id of a Gemini model';
 const ADMIN_EMAILS_RULE = 'ADMIN_EMAILS must be email addresses with commas between them';
+const BACKUP_CONTAINER_URL_RULE =
+  'BACKUP_CONTAINER_URL must be the address of an Azure Storage container, such as https://account.blob.core.windows.net/backups';
 const GOOGLE_PAIR_RULE = 'GOOGLE_CLIENT_SECRET must be set before GOOGLE_CLIENT_ID is';
 
 /** A limit on uses of the AI, as a whole number. 0 allows none. */
@@ -94,6 +96,17 @@ const settingsSchema = z.object({
   FREE_USES_PER_MONTH: usesSetting('FREE_USES_PER_MONTH', 5),
   /** For everybody but admins together. */
   SITE_USES_PER_DAY: usesSetting('SITE_USES_PER_DAY', 300),
+  /** Where a copy of the database goes once a day. Without it there are no backups. */
+  BACKUP_CONTAINER_URL: z
+    .string()
+    .regex(
+      /^https:\/\/[a-z0-9]{3,24}\.blob\.core\.windows\.net\/[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/,
+      BACKUP_CONTAINER_URL_RULE,
+    )
+    .optional(),
+  /** Azure sets these two itself for a web app with a managed identity. The header is secret. */
+  IDENTITY_ENDPOINT: z.string().optional(),
+  IDENTITY_HEADER: z.string().optional(),
 });
 
 /** Reads the settings `.env.example` lists, and throws naming any that is not usable. */
@@ -124,6 +137,9 @@ export function parseSettings(environment: Record<string, string | undefined>) {
     BETA_USES_PER_DAY,
     FREE_USES_PER_MONTH,
     SITE_USES_PER_DAY,
+    BACKUP_CONTAINER_URL,
+    IDENTITY_ENDPOINT,
+    IDENTITY_HEADER,
   } = parsed.data;
   return {
     host: HOST,
@@ -146,5 +162,8 @@ export function parseSettings(environment: Record<string, string | undefined>) {
       free_uses_per_month: FREE_USES_PER_MONTH,
       site_uses_per_day: SITE_USES_PER_DAY,
     },
+    backup_container_url: BACKUP_CONTAINER_URL,
+    identity_endpoint: IDENTITY_ENDPOINT,
+    identity_header: IDENTITY_HEADER,
   };
 }

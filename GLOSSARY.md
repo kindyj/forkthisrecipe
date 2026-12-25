@@ -13,6 +13,8 @@ One word for each concept, the same in the schema, the API, the code and the scr
 | **session**         | One signed-in device. Its bearer token is shown once, at sign-in.                                        | login, device                |
 | **invitation**      | A mailed link that moves the member with that address into the household.                                | invite, request              |
 | **build**           | One finished export of the website, known by when it was made. The screens say "version" of the website. | release, bundle              |
+| **backup**          | A copy of the whole database kept away from the host, made once a day.                                   | dump, archive, export        |
+| **snapshot**        | The database written to a file as it was at one moment, to be sent as a backup and then deleted.         | copy, image                  |
 | **app shell**       | The website's own page, scripts, fonts and icons, which the browser keeps so that the app opens.         | offline copy                 |
 | **recipe**          | A dish in a household's box: a line of versions, and the cookings of them.                               | dish, card, entry            |
 | **source**          | A video or web page a recipe came from, read once for the whole site, with its credit.                   | original, import, link       |

@@ -75,7 +75,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'IP addresses used to limit requests: in memory only, for limits of 15 minutes or an hour, until cleared as later requests are counted. Microsoft Azure and Cloudflare may keep their own logs.',
         'Text you paste: not stored by us.',
         'Copies of our email at Resend: 30 days when this was written.',
-        'Our host’s backups of everything we store: 30 days.',
+        'Backups of everything we store, including what has since been deleted: about 120 days.',
       ],
     },
     {
