@@ -54,7 +54,7 @@ Planned, and neither set on the host nor read by the server yet:
 | ---------------- | --------------------------------------- |
 | `SQLITE_JOURNAL` | The journal mode the database must use. |
 
-Sending mail needs the first of these. It is set (setting names read 2026-12-25), and `scripts/deploy.sh` does not check it.
+Sending mail needs `RESEND_API_KEY`. It is set (setting names read 2026-12-25), and `scripts/deploy.sh` does not check it.
 
 | Setting          | What it is                                                                    |
 | ---------------- | ----------------------------------------------------------------------------- |
@@ -121,7 +121,8 @@ A package the running server imports belongs in `dependencies` in `server/packag
 ## Not in place yet
 
 - A sign-up mail has not been seen to arrive (#1).
-- The app at Google is in Testing status, where only its listed test users can sign in with Google (#23).
+- A sign-in with Google has not been tried on the live site (#23).
+- The app at Google is in Testing status (#23). That does not limit who can sign in: the app asks only for `openid email`, and Google exempts such requests from the test-user list ([Google](https://support.google.com/cloud/answer/15549945), read 2026-12-25).
 - `SQLITE_JOURNAL`: the setting on the host, and the server reading it.
 - A copy of the database that leaves the host (#6). Azure keeps its own snapshots of `/home` on this plan for 30 days in the same datacentre ([Microsoft](https://learn.microsoft.com/en-us/azure/app-service/manage-backup), read 2026-12-24). A restore from one has not been tried.
 - An iPhone build (#20).
