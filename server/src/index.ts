@@ -11,6 +11,7 @@ import { fileSnapshots } from './ports/file-snapshots.ts';
 import { googleHttp } from './ports/google-http.ts';
 import { httpsPageReader } from './ports/https-page-reader.ts';
 import { httpsVideoFiles } from './ports/https-video-files.ts';
+import { krogerHttp } from './ports/kroger-http.ts';
 import { managedIdentity } from './ports/managed-identity.ts';
 import { openSqliteDatabase } from './ports/sqlite-database.ts';
 import { systemClock } from './ports/system-clock.ts';
@@ -19,8 +20,8 @@ import { parseSettings } from './settings.ts';
 
 const repository_root = join(import.meta.dirname, '..', '..');
 const settings = parseSettings(process.env);
-const { host, port, data_dir, database_path, public_url, visitor_header, google } = settings;
-const { allowance_limits, backup_container_url } = settings;
+const { host, port, data_dir, database_path, public_url, visitor_header } = settings;
+const { google, kroger, allowance_limits, backup_container_url } = settings;
 
 const database = openSqliteDatabase(resolve(repository_root, database_path));
 migrate(database);
@@ -39,6 +40,7 @@ const app = createApp({
     clock: systemClock,
     mail,
     google: google && googleHttp(google),
+    kroger: kroger && krogerHttp({ ...kroger, clock: systemClock }),
     recipe_ai,
     page_reader: httpsPageReader(),
     video_facts: youtubeVideoFacts(),

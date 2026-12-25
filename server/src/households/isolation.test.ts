@@ -5,6 +5,7 @@ import { test, type TestContext } from 'node:test';
 import type { Recipe } from '@forkthisrecipe/shared';
 
 import { apiRoutes } from '../testing/app-routes.ts';
+import { ADAS_ITEM, standInKroger } from '../testing/kroger.ts';
 import { addMember, mailedToken, type TestMember } from '../testing/members.ts';
 import { FINDINGS, PANCAKES } from '../testing/recipe-ports.ts';
 import { cook, PAGE_URL, typeRecipe } from '../testing/recipes.ts';
@@ -32,6 +33,7 @@ const SEEDED_TEXTS = [
   'Ada used less salt',
   'Ada wants more milk',
   FINDINGS.summary,
+  ADAS_ITEM.upc,
 ];
 
 /** Puts at least one row of the neighbours' into a table. */
@@ -51,7 +53,14 @@ const SEEDS: Record<string, (neighbours: Neighbours) => Promise<unknown>> = {
   cookings: async ({ cooking_id }) => cooking_id,
   version_checks: ({ ada, recipe }) =>
     ada.api('POST', `/recipes/${recipe.id}/versions/${recipe.current_version.id}/check`),
+  kroger_trips: ({ ada, recipe }) => ada.api('POST', '/kroger/trips', krogerTripTo(recipe)),
 };
+
+const krogerTripTo = ({ id }: Recipe) => ({
+  recipe_id: id,
+  items: [ADAS_ITEM],
+  returns_to: 'website',
+});
 
 /** What somebody who knows every id of the neighbours' sends, to see whether it reaches theirs. */
 const EVES_CONTENT = { ...PANCAKES, title: 'Eve was here' };
@@ -148,6 +157,18 @@ const ROUTES: RouteCase[] = [
     body: () => ({ state: 'done' }),
     status: 404,
   },
+  { method: 'GET', path: '/kroger/setup', status: 200 },
+  {
+    method: 'POST',
+    path: '/recipes/:recipe_id/versions/:version_id/kroger-products',
+    status: 404,
+  },
+  {
+    method: 'POST',
+    path: '/kroger/trips',
+    body: ({ recipe }) => krogerTripTo(recipe),
+    status: 404,
+  },
   { method: 'GET', path: '/ai-allowance', status: 200 },
   { method: 'GET', path: '/admin/beta-testers', status: 403 },
   {
@@ -165,7 +186,7 @@ const ROUTES: RouteCase[] = [
 ];
 
 async function startNeighbours(t: TestContext): Promise<Neighbours> {
-  const server = await startTestServer();
+  const server = await startTestServer({ kroger: standInKroger() });
   t.after(server.stop);
   const ada = addMember(server, 'ada@example.test');
   const bob = addMember(server, 'bob@example.test', ada.household_id);

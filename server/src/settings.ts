@@ -13,6 +13,10 @@ const GOOGLE_CLIENT_ID_RULE =
   'GOOGLE_CLIENT_ID must be a Google client id, which ends with .apps.googleusercontent.com';
 const GOOGLE_CLIENT_SECRET_RULE =
   'GOOGLE_CLIENT_SECRET must be a Google client secret: 20 or more letters, digits, - and _';
+const KROGER_CLIENT_ID_RULE =
+  'KROGER_CLIENT_ID must be a Kroger client id: letters, digits, -, _ and .';
+const KROGER_CLIENT_SECRET_RULE =
+  'KROGER_CLIENT_SECRET must be a Kroger client secret: 20 or more letters, digits, -, _ and .';
 const GEMINI_API_KEY_RULE =
   'GEMINI_API_KEY must be a Gemini API key: 20 or more letters, digits, -, _ and .';
 const GEMINI_MODEL_RULE = 'GEMINI_MODEL must be the id of a Gemini model';
@@ -76,6 +80,16 @@ const settingsSchema = z.object({
     .string()
     .regex(/^[\w-]{20,}$/, GOOGLE_CLIENT_SECRET_RULE)
     .optional(),
+  /** The site's client id at Kroger. With it and its secret, ingredients can go in a Kroger cart. */
+  KROGER_CLIENT_ID: z
+    .string()
+    .regex(/^[\w.-]+$/, KROGER_CLIENT_ID_RULE)
+    .optional(),
+  /** Secret. Belongs to that client id. */
+  KROGER_CLIENT_SECRET: z
+    .string()
+    .regex(/^[\w.-]{20,}$/, KROGER_CLIENT_SECRET_RULE)
+    .optional(),
   /** Secret. With it recipes are read by AI, which is paid for by use. */
   GEMINI_API_KEY: z
     .string()
@@ -131,6 +145,8 @@ export function parseSettings(environment: Record<string, string | undefined>) {
     MAIL_FROM,
     GOOGLE_CLIENT_ID,
     GOOGLE_CLIENT_SECRET,
+    KROGER_CLIENT_ID,
+    KROGER_CLIENT_SECRET,
     GEMINI_API_KEY,
     GEMINI_MODEL,
     ADMIN_EMAILS,
@@ -153,6 +169,10 @@ export function parseSettings(environment: Record<string, string | undefined>) {
     google:
       GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET
         ? { client_id: GOOGLE_CLIENT_ID, client_secret: GOOGLE_CLIENT_SECRET }
+        : undefined,
+    kroger:
+      KROGER_CLIENT_ID && KROGER_CLIENT_SECRET
+        ? { client_id: KROGER_CLIENT_ID, client_secret: KROGER_CLIENT_SECRET }
         : undefined,
     gemini_api_key: GEMINI_API_KEY,
     gemini_model: GEMINI_MODEL,

@@ -14,6 +14,7 @@ test('every setting has a default', () => {
     resend_api_key: undefined,
     mail_from: 'Fork This Recipe <no-reply@mail.forkthisrecipe.com>',
     google: undefined,
+    kroger: undefined,
     gemini_api_key: undefined,
     gemini_model: 'gemini-3.1-flash-lite',
     backup_container_url: undefined,
@@ -206,6 +207,38 @@ for (const address of [
     assert.throws(
       () => parseSettings({ BACKUP_CONTAINER_URL: address }),
       /BACKUP_CONTAINER_URL must be/,
+    );
+  });
+}
+
+const KROGER = {
+  KROGER_CLIENT_ID: 'fork-this-recipe-0123456789abcdef',
+  KROGER_CLIENT_SECRET: 'not-a-kroger-client-secret',
+};
+
+test('Kroger is used once both its settings are there, whichever is saved first', () => {
+  const { KROGER_CLIENT_ID, KROGER_CLIENT_SECRET } = KROGER;
+  assert.deepEqual(parseSettings(KROGER).kroger, {
+    client_id: KROGER_CLIENT_ID,
+    client_secret: KROGER_CLIENT_SECRET,
+  });
+  assert.equal(parseSettings({ KROGER_CLIENT_ID }).kroger, undefined);
+  assert.equal(parseSettings({ KROGER_CLIENT_SECRET }).kroger, undefined);
+});
+
+for (const [setting, wrong] of [
+  ['KROGER_CLIENT_ID', ''],
+  // It would end the name in the header that carries both.
+  ['KROGER_CLIENT_ID', 'an-id:with-a-colon'],
+  ['KROGER_CLIENT_SECRET', ''],
+  ['KROGER_CLIENT_SECRET', 'too-short'],
+  ['KROGER_CLIENT_SECRET', 'two words that are long enough'],
+] as const) {
+  test(`refuses ${JSON.stringify(wrong)} as ${setting}, without repeating it`, () => {
+    assert.throws(
+      () => parseSettings({ ...KROGER, [setting]: wrong }),
+      ({ message }: Error) =>
+        message.includes(`${setting} must be`) && (!wrong || !message.includes(wrong)),
     );
   });
 }

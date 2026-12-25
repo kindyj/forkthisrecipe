@@ -62,6 +62,10 @@ export default function RootLayout() {
             name="recipes/[recipe_id]/versions/[version_id]"
             options={{ title: 'Version' }}
           />
+          <Stack.Screen
+            name="recipes/[recipe_id]/versions/[version_id]/kroger"
+            options={{ title: 'Add to a Kroger cart' }}
+          />
           <Stack.Screen name="settings" />
         </Stack.Protected>
         <Stack.Protected guard={!is_signed_in} redirectTo="index">

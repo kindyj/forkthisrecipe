@@ -35,7 +35,9 @@ test('a signed-in member opens the app at home, not at the screens for signing i
   assert.deepEqual(text().split(' blocked, go to  index '), [
     [
       'index add-recipe',
-      ...[...recipe_screens, 'versions/[version_id]'].map((name) => `${recipe}/${name}`),
+      ...[...recipe_screens, 'versions/[version_id]', 'versions/[version_id]/kroger'].map(
+        (name) => `${recipe}/${name}`,
+      ),
       'settings',
     ].join(' '),
     'r/[source_id]',

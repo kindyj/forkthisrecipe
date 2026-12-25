@@ -3,6 +3,9 @@ import {
   betaTesterListSchema,
   cookingListSchema,
   cookingSchema,
+  krogerProductsSchema,
+  krogerSetupSchema,
+  krogerTripSchema,
   logCookingReplySchema,
   recipeListSchema,
   recipeSchema,
@@ -17,6 +20,9 @@ import {
   type CookingList,
   type EditCookingRequest,
   type ImportRecipeRequest,
+  type KrogerProducts,
+  type KrogerSetup,
+  type KrogerTrip,
   type LogCookingReply,
   type LogCookingRequest,
   type NextTimeStateRequest,
@@ -25,6 +31,7 @@ import {
   type RecipeList,
   type RemovalRequest,
   type Source,
+  type StartKrogerTripRequest,
   type Version,
   type VersionList,
 } from '@forkthisrecipe/shared';
@@ -57,6 +64,13 @@ export interface RecipeApi {
   getSource(source_id: string): Promise<Source>;
   /** Open to everybody. */
   requestRemoval(asking: RemovalRequest): Promise<void>;
+
+  /** Whether the server can add to a Kroger cart. */
+  getKrogerSetup(): Promise<KrogerSetup>;
+  /** Has the server look for each ingredient of a version at Kroger. It can take most of a minute. */
+  findKrogerProducts(recipe_id: string, version_id: string): Promise<KrogerProducts>;
+  /** Answers with Kroger's page, where the member signs in and agrees. */
+  startKrogerTrip(starting: StartKrogerTripRequest): Promise<KrogerTrip>;
 
   getAiAllowance(): Promise<AiAllowance>;
   listBetaTesters(cursor?: string): Promise<BetaTesterList>;
@@ -135,6 +149,15 @@ export function recipeCalls({ call, callSignedIn }: Callers): RecipeApi {
     async requestRemoval(asking) {
       await call('POST', '/removal-requests', asking);
     },
+
+    getKrogerSetup: () => read(krogerSetupSchema, callSignedIn('GET', '/kroger/setup')),
+    findKrogerProducts: (recipe_id, version_id) =>
+      read(
+        krogerProductsSchema,
+        callSignedIn('POST', `${versionPath(recipe_id, version_id)}/kroger-products`),
+      ),
+    startKrogerTrip: (starting) =>
+      read(krogerTripSchema, callSignedIn('POST', '/kroger/trips', starting)),
 
     getAiAllowance: () => read(aiAllowanceSchema, callSignedIn('GET', '/ai-allowance')),
     listBetaTesters: (cursor) =>

@@ -8,6 +8,7 @@ import { authRoutes } from './auth/routes.ts';
 import { cookingRoutes } from './cookings/routes.ts';
 import { healthRoutes } from './health/routes.ts';
 import { householdRoutes } from './households/routes.ts';
+import { krogerRoutes } from './kroger/routes.ts';
 import type { Ports } from './ports/index.ts';
 import { recipeRoutes } from './recipes/routes.ts';
 import { ReplyError } from './reply-error.ts';
@@ -53,6 +54,7 @@ export function createApp({
   app.use('/api', sourceRoutes(recipe_options));
   app.use('/api', recipeRoutes(recipe_options));
   app.use('/api', cookingRoutes(recipe_options));
+  app.use('/api', krogerRoutes(recipe_options));
   app.use('/api', (_request, response) => {
     response.status(404).json({ error: 'Not found.' });
   });

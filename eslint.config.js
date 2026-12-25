@@ -132,6 +132,7 @@ export default defineConfig(
       'server/src/ports/azure-backup-store.ts',
       'server/src/ports/gemini-recipe-ai.ts',
       'server/src/ports/google-http.ts',
+      'server/src/ports/kroger-http.ts',
       'server/src/ports/managed-identity.ts',
       // It asks node:net only what an address means.
       'server/src/ports/public-address.ts',
