@@ -121,6 +121,11 @@ export async function openScreen(
         .map(({ textContent }) => textContent),
     /** The addresses of the pages shown in frames now. */
     frames: () => container.frames,
+    /** The pictures on the page now, by the words said in place of each. */
+    pictures: () =>
+      container.all
+        .filter(({ nodeName }) => nodeName === 'IMG')
+        .map(({ attributes }) => ({ words: attributes.get('alt'), src: attributes.get('src') })),
     /** The frames themselves. One that is made anew starts its page again. */
     frameElements: () => container.all.filter(({ nodeName }) => nodeName === 'IFRAME'),
     requests,

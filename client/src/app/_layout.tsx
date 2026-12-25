@@ -1,10 +1,11 @@
-import { Stack } from 'expo-router';
+import { Stack, usePathname } from 'expo-router';
 import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router/react-navigation';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { AppState } from 'react-native';
 
 import { NewBuildNotice } from '@/install';
+import { namePage } from '@/landing';
 import { TopBar } from '@/navigation';
 import { loadKept, useChoice, useServices, useSessionStatus } from '@/services';
 import { paintPageBackground, useTheme } from '@/theme';
@@ -15,6 +16,7 @@ export default function RootLayout() {
   const status = useSessionStatus();
   const theme_name = useChoice(services.theme_name);
   const theme = useTheme();
+  const is_landing = usePathname() === '/' && status === 'signed_out';
 
   useEffect(() => {
     void loadKept(services);
@@ -23,6 +25,10 @@ export default function RootLayout() {
   useEffect(() => {
     paintPageBackground(theme_name);
   }, [theme_name]);
+
+  useEffect(() => {
+    if (status !== 'loading') namePage(is_landing);
+  }, [status, is_landing]);
 
   useEffect(() => {
     void sign_outs.sendAll();
@@ -38,8 +44,9 @@ export default function RootLayout() {
   // The router paints its own background behind the screens, pale unless told otherwise.
   const router_theme = theme_name === 'dark' ? DarkTheme : DefaultTheme;
 
-  // A screen outside both guards is open to everybody: a source's public page, and those not named
-  // here, such as a mailed link's, the one Google sends the browser back to or the privacy policy.
+  // A screen outside both guards is open to everybody: home, which is the landing page to a visitor,
+  // a source's public page, and those not named here, such as a mailed link's, the one Google sends
+  // the browser back to or the privacy policy.
   return (
     <ThemeProvider
       value={{ ...router_theme, colors: { ...router_theme.colors, background: theme.ground } }}
@@ -50,8 +57,8 @@ export default function RootLayout() {
       <Stack
         screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.ground } }}
       >
+        <Stack.Screen name="index" options={{ title: 'Fork This Recipe' }} />
         <Stack.Protected guard={is_signed_in} redirectTo="sign-in">
-          <Stack.Screen name="index" options={{ title: 'Fork This Recipe' }} />
           <Stack.Screen name="add-recipe" options={{ title: 'Add a recipe' }} />
           <Stack.Screen name="recipes/[recipe_id]/index" options={{ title: 'Recipe' }} />
           <Stack.Screen name="recipes/[recipe_id]/cook" options={{ title: 'I cooked this' }} />

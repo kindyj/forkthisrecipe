@@ -8,6 +8,7 @@ import { authRoutes } from './auth/routes.ts';
 import { cookingRoutes } from './cookings/routes.ts';
 import { healthRoutes } from './health/routes.ts';
 import { householdRoutes } from './households/routes.ts';
+import { landingRoutes } from './landing/routes.ts';
 import type { Ports } from './ports/index.ts';
 import { recipeRoutes } from './recipes/routes.ts';
 import { ReplyError } from './reply-error.ts';
@@ -16,7 +17,7 @@ import { webExportRoutes } from './web-export.ts';
 
 interface AppOptions {
   ports: Ports;
-  /** The folder holding the client's web export. Its page is read once, here. */
+  /** The folder holding the client's web export. Its page is read as the app is made. */
   web_dir: string;
   /** Where people open the site, with no slash at the end. Links in mail start with it. */
   public_url: string;
@@ -62,6 +63,7 @@ export function createApp({
     response.set('Referrer-Policy', 'no-referrer');
     next();
   });
+  app.use(landingRoutes({ web_dir, public_url }));
   app.use(webExportRoutes(web_dir));
 
   app.use(replyToError(log_error));

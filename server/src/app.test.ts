@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { GOOGLE_RETURN_PATH } from '@forkthisrecipe/shared';
@@ -6,17 +7,19 @@ import { GOOGLE_RETURN_PATH } from '@forkthisrecipe/shared';
 import { openSqliteDatabase } from './ports/sqlite-database.ts';
 import { startTestServer } from './testing/test-server.ts';
 
-test('serves the web export, with its page for every path that is not a file', async (t) => {
+const PAGE = readFileSync(new URL('./testing/web-export/index.html', import.meta.url), 'utf8');
+
+test('serves the web export, with its page for every screen but the landing page', async (t) => {
   const server = await startTestServer();
   t.after(server.stop);
 
   assert.equal(await (await server.request('/file.txt')).text(), 'a file\n');
   const public_page = '/r/00000000-0000-4000-8000-000000000001';
-  for (const path of ['/', '/some/screen', public_page]) {
+  for (const path of ['/some/screen', public_page]) {
     const response = await server.request(path);
     assert.equal(response.status, 200);
     assert.match(response.headers.get('content-type') ?? '', /^text\/html/);
-    assert.equal(await response.text(), '<title>page</title>\n');
+    assert.equal(await response.text(), PAGE);
   }
 });
 
@@ -28,7 +31,7 @@ test('no request made by the page Google sends the browser back to names its add
     const response = await server.request(`${GOOGLE_RETURN_PATH}${query}`);
     assert.equal(response.status, 200);
     assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
-    assert.equal(await response.text(), '<title>page</title>\n');
+    assert.equal(await response.text(), PAGE);
   }
 });
 
@@ -97,6 +100,8 @@ test('says of each part of the website how long it may be kept', async (t) => {
   for (const [path, rule] of [
     ['/', 'no-cache'],
     ['/some/screen', 'no-cache'],
+    ['/robots.txt', 'no-cache'],
+    ['/sitemap.xml', 'no-cache'],
     ['/manifest.webmanifest', 'no-cache'],
     ['/app-shell-worker.js', 'no-store'],
     ['/file.txt', 'public, max-age=0'],
@@ -118,6 +123,8 @@ for (const [public_url, strict_transport] of [
     for (const [path, status, referrer_policy = 'strict-origin-when-cross-origin'] of [
       ['/', 200],
       ['/file.txt', 200],
+      ['/robots.txt', 200],
+      ['/sitemap.xml', 200],
       ['/missing.js', 404],
       ['/%E0%A4%A', 400],
       [GOOGLE_RETURN_PATH, 200, 'no-referrer'],

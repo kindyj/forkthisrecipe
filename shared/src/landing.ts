@@ -1,0 +1,33 @@
+/**
+ * The words of the landing page. The screen shows them, and the server writes the same ones into
+ * the page it sends for `/`, so that they can be read without running a script.
+ */
+export const LANDING_WORDS = {
+  site_name: 'Fork This Recipe',
+  title: 'Fork This Recipe: never lose what you changed in a recipe',
+  description:
+    'Never lose what you changed in a recipe or whether you liked it. Bring in a recipe, cook it, say what you changed, and keep every version.',
+  pitch: 'Never lose what you changed in a recipe or whether you liked it.',
+  steps: [
+    {
+      words: 'Bring in a recipe from a YouTube video, a web page or your own text.',
+      picture_path: '/landing/add-a-recipe.webp',
+      picture_words: 'Adding a recipe: paste a link, paste text or type it in.',
+    },
+    {
+      words: 'Cook it and say what you changed and what to try next time.',
+      picture_path: '/landing/log-a-cooking.webp',
+      picture_words: 'Logging a cooking: how it was, when, and what you changed.',
+    },
+    {
+      words: 'Keep every version, with one marked as yours.',
+      picture_path: '/landing/keep-every-version.webp',
+      picture_words: 'The versions of a recipe, with version 3 marked as our version.',
+    },
+  ],
+  cost_heading: 'What it costs',
+  cost: 'Free to keep and cook from; a small free allowance of AI use.',
+} as const;
+
+/** The size of every picture on the landing page, in the pixels of the screen it was taken from. */
+export const LANDING_PICTURE_SIZE = { width_px: 390, height_px: 420 };

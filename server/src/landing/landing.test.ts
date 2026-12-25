@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { test } from 'node:test';
+
+import { LANDING_WORDS } from '@forkthisrecipe/shared';
+
+import { startTestServer, TEST_PUBLIC_URL } from '../testing/test-server.ts';
+import { writeLandingPage } from './page.ts';
+
+/** The website's own page, before Expo adds its scripts. */
+const CLIENT_PAGE = readFileSync(
+  new URL('../../../client/public/index.html', import.meta.url),
+  'utf8',
+);
+
+/** The words between the tags of a page's body, as somebody without scripts reads them. */
+const readBody = (page: string) =>
+  page
+    .slice(page.indexOf('<body>'))
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/\s+/g, ' ');
+
+/** What a page's tags say, by the name or property of each. */
+const readTags = (page: string) =>
+  Object.fromEntries(
+    [...page.matchAll(/<meta (?:name|property)="([^"]*)" content="([^"]*)" \/>/g)].map(
+      ([, name = '', content = '']) => [name, content],
+    ),
+  );
+
+async function openSite(t: { after: (stop: () => Promise<void>) => void }, public_url?: string) {
+  const server = await startTestServer({}, public_url === undefined ? {} : { public_url });
+  t.after(server.stop);
+  return server;
+}
+
+test('the page sent for / says what the site is, before any script runs', async (t) => {
+  const server = await openSite(t);
+  const response = await server.request('/');
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get('content-type') ?? '', /^text\/html/);
+  const page = await response.text();
+  const { title, description, pitch, steps, cost_heading, cost } = LANDING_WORDS;
+
+  assert.deepEqual(page.match(/<title>.*?<\/title>/g), [`<title>${title}</title>`]);
+  assert.deepEqual(readTags(page), {
+    description,
+    'og:type': 'website',
+    'og:site_name': 'Fork This Recipe',
+    'og:title': title,
+    'og:description': description,
+    'og:url': `${TEST_PUBLIC_URL}/`,
+    'og:image': `${TEST_PUBLIC_URL}/icon-512.png`,
+    'og:image:width': '512',
+    'og:image:height': '512',
+    'og:image:alt': 'Fork This Recipe',
+    'twitter:card': 'summary',
+  });
+  for (const words of [pitch, ...steps.map((step) => step.words), cost_heading, cost]) {
+    assert.ok(readBody(page).includes(words), words);
+  }
+  for (const path of ['/sign-up', '/sign-in', '/privacy', '/terms']) {
+    assert.ok(page.includes(`<a href="${path}">`), path);
+  }
+});
+
+test('a question mark after / changes nothing in the page', async (t) => {
+  const server = await openSite(t);
+  const plain = await (await server.request('/')).text();
+  assert.equal(await (await server.request('/?from=<b>mail</b>')).text(), plain);
+});
+
+test('every other screen is sent the page as it was built', async (t) => {
+  const server = await openSite(t);
+  const built = await (await server.request('/index.html')).text();
+  for (const path of ['/sign-in', '/recipes/1', '/r/00000000-0000-4000-8000-000000000001']) {
+    assert.equal(await (await server.request(path)).text(), built, path);
+  }
+});
+
+test('robots.txt and the sitemap name the public screens by the address of the site', async (t) => {
+  const server = await openSite(t, 'https://other.example.test');
+  const robots = await server.request('/robots.txt');
+  assert.equal(robots.status, 200);
+  assert.match(robots.headers.get('content-type') ?? '', /^text\/plain/);
+  assert.equal(
+    await robots.text(),
+    'User-agent: *\nAllow: /\n\nSitemap: https://other.example.test/sitemap.xml\n',
+  );
+
+  const sitemap = await server.request('/sitemap.xml');
+  assert.equal(sitemap.status, 200);
+  assert.match(sitemap.headers.get('content-type') ?? '', /^application\/xml/);
+  const addresses = [...(await sitemap.text()).matchAll(/<loc>(.*?)<\/loc>/g)];
+  assert.deepEqual(
+    addresses.map(([, address]) => address),
+    ['/', '/privacy', '/terms'].map((path) => `https://other.example.test${path}`),
+  );
+});
+
+test("the words go into the client's own page, which keeps everything else it had", () => {
+  const page = writeLandingPage(CLIENT_PAGE, TEST_PUBLIC_URL);
+  const body = readBody(page);
+  assert.ok(body.includes(LANDING_WORDS.pitch));
+  assert.ok(page.indexOf('<div id="root"><main') > page.indexOf('<body>'));
+  for (const line of CLIENT_PAGE.split('\n')) {
+    if (/<title>|<\/head>|id="root"/.test(line)) continue;
+    assert.ok(page.includes(line), line);
+  }
+});
+
+test('the pictures and the icon the page names are files of the website', () => {
+  const page = writeLandingPage(CLIENT_PAGE, TEST_PUBLIC_URL);
+  const pictures = [...page.matchAll(/<img src="([^"]*)"/g)].map(([, path]) => path);
+  assert.equal(pictures.length, 3);
+  for (const path of [...pictures, '/icon-512.png']) {
+    assert.ok(existsSync(new URL(`../../../client/public${path}`, import.meta.url)), path);
+  }
+});
+
+test('a page with nowhere to put the words is refused', () => {
+  for (const missing of ['<title>', '</head>', '<div id="root">']) {
+    assert.throws(
+      () => writeLandingPage(CLIENT_PAGE.replace(missing, ''), TEST_PUBLIC_URL),
+      /The page of the web export has no/,
+      missing,
+    );
+  }
+});
