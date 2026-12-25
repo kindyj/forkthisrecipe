@@ -136,7 +136,8 @@ export default defineConfig(
       // It asks node:net only what an address means.
       'server/src/ports/public-address.ts',
       'server/src/ports/public-request.ts',
-      // It connects to a server of its own on this machine.
+      // These two connect to a server of their own on this machine.
+      'server/src/ports/backup-upload.test.ts',
       'server/src/ports/public-request.test.ts',
       'server/src/ports/resend-mail.ts',
       'server/src/ports/youtube-video-facts.ts',

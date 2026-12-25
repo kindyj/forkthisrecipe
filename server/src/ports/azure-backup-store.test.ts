@@ -42,11 +42,16 @@ function storeAnswering({
   return { store, clock, requests, resources };
 }
 
+const snapshotOf = (text: string) => ({
+  size_bytes: text.length,
+  read: () => new Blob([text]).stream(),
+});
+
 const accept: SendRequest = async () => new Response(null, { status: 201 });
 
 test('checks that the server may use the container, then sends the snapshot as Azure expects', async () => {
   const { store, clock, requests, resources } = storeAnswering({ upload: accept });
-  const snapshot = new Blob(['a database']);
+  const snapshot = snapshotOf('a database');
 
   const backup = await store.open(NAME);
   assert.deepEqual(
@@ -69,9 +74,11 @@ test('checks that the server may use the container, then sends the snapshot as A
     'x-ms-version': '2026-04-06',
   });
   assert.equal(upload.init.method, 'PUT');
-  assert.equal(upload.init.body, snapshot);
+  assert.equal(await new Response(upload.init.body).text(), 'a database');
+  assert.equal(upload.init.duplex, 'half');
   assert.deepEqual(upload.init.headers, {
     authorization: `Bearer ${TOKEN}`,
+    'content-length': '10',
     'content-type': 'application/vnd.sqlite3',
     'if-none-match': '*',
     'x-ms-blob-type': 'BlockBlob',
@@ -131,6 +138,6 @@ for (const { name, answer, reason } of FAILURES) {
 
   test(`${name} at the upload is thrown`, async () => {
     const backup = await storeAnswering({ upload: answer }).store.open(NAME);
-    await assert.rejects(backup.save(new Blob(['x'])), saysOnly(message));
+    await assert.rejects(backup.save(snapshotOf('x')), saysOnly(message));
   });
 }

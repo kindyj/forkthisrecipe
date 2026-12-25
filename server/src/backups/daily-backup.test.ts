@@ -31,7 +31,7 @@ async function setUp(t: TestContext) {
     backup_store: {
       open: async (name) => ({
         async save(snapshot) {
-          assert.equal(await snapshot.slice(0, 15).text(), 'SQLite format 3');
+          assert.ok((await new Response(snapshot.read()).text()).startsWith('SQLite format 3'));
           saved.push(name);
         },
       }),
