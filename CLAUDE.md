@@ -1,8 +1,8 @@
 # Fork This Recipe
 
-A recipe box where a household saves recipes, logs each time it cooks one, and keeps versions, for the website forkthisrecipe.com and an iPhone app. The server has accounts, households, recipes with versions, cookings, sources and the AI allowance. The screens are built for accounts and households only. A public product with open sign-up. The repository is public: nothing secret or personal goes in a file, a commit message, a branch name or an issue.
+A recipe box where a household saves recipes, logs each time it cooks one, and keeps versions, for the website forkthisrecipe.com and an iPhone app. It has accounts, households, recipes with versions, cookings, sources and the AI allowance, on the server and on the screens. A public product with open sign-up. The repository is public: nothing secret or personal goes in a file, a commit message, a branch name or an issue.
 
-The architecture and the owner's decisions are in `docs/decisions/0001-architecture.md`. The recipe model and every recipe route are in `docs/decisions/0006-recipe-box.md`. Read them before designing anything. A new decision gets its own numbered file beside it. Read `GOTCHAS.md` before acting: it lists traps already hit here. The places a new feature touches are in `docs/examples/README.md`.
+The architecture and the owner's decisions are in `docs/decisions/0001-architecture.md`. The recipe model and every recipe route are in `docs/decisions/0006-recipe-box.md`, and the recipe screens in `docs/decisions/0007-recipe-screens.md`. Read them before designing anything. A new decision gets its own numbered file beside it. Read `GOTCHAS.md` before acting: it lists traps already hit here. The places a new feature touches are in `docs/examples/README.md`.
 
 ## Stack
 
@@ -13,7 +13,7 @@ The architecture and the owner's decisions are in `docs/decisions/0001-architect
 
 ## Conventions
 
-- **Organised by feature.** `households/` and `auth/` on both sides; `recipes/`, `cookings/`, `sources/` and `allowance/` on the server so far; and one for each new feature. A feature folder owns its routes, queries, tests and screens. No `controllers/`, `services/`, `models/` or `utils/` folders.
+- **Organised by feature.** `households/`, `auth/`, `recipes/`, `cookings/`, `sources/` and `allowance/` on both sides, and one for each new feature. A feature folder owns its routes, queries, tests and screens. No `controllers/`, `services/`, `models/` or `utils/` folders.
 - **Files stay short:** aim for 200 lines, never past 400.
 - **All I/O sits behind an interface:** the database, the clock, mail, and the client's one `api` module. The server's AI, page reader and video facts are ports too. Business logic takes these as arguments and never calls `fetch`, `Date.now()` or SQLite directly.
 - **One word per concept,** the same in the schema, the API and the screens. The words are in `GLOSSARY.md`.

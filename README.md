@@ -2,7 +2,15 @@
 
 A recipe box for a household: save a recipe from a video, a blog or your own head, log each time you cook it, and never lose what you changed or whether you liked it. One codebase for the website at forkthisrecipe.com and an iPhone app.
 
-**The recipe screens are not built yet.** The server can already add a recipe from a YouTube link, a web page, pasted text or by hand, keep its versions, log cookings, turn a change note into a new version, and count each member's use of the AI: see [`docs/decisions/0006-recipe-box.md`](docs/decisions/0006-recipe-box.md). The screens so far are for accounts, sign-in, households and invitations. The website is not live yet either.
+**The website is not live yet.** What the app does so far:
+
+- Adds a recipe from a YouTube link, a web page, pasted text or by hand.
+- Keeps every version of it. The household cooks from one, "our version", and can go back to any other.
+- Logs each cooking with a verdict, what was changed and what to try next time. With the AI set up, a change becomes a new version. A note for next time stands on top of the recipe until it is done or dismissed.
+- Gives each recipe from a link a public page with credit to its creator, which anybody can save from or ask to have removed.
+- Counts each member's use of the AI against an allowance. An admin chooses the beta testers, who have a larger one.
+
+Links from TikTok and Instagram do not work yet.
 
 ## Stack
 
@@ -57,6 +65,7 @@ It asks for the key at a hidden prompt. Never set a key with a bare `az webapp c
 
 - How it is built and why: [`docs/decisions/0001-architecture.md`](docs/decisions/0001-architecture.md)
 - The recipe model and the API: [`docs/decisions/0006-recipe-box.md`](docs/decisions/0006-recipe-box.md)
+- The recipe screens: [`docs/decisions/0007-recipe-screens.md`](docs/decisions/0007-recipe-screens.md)
 - Rules for working in this repository: [`CLAUDE.md`](CLAUDE.md)
 - The words it uses: [`GLOSSARY.md`](GLOSSARY.md)
 - Traps already hit: [`GOTCHAS.md`](GOTCHAS.md)

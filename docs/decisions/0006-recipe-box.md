@@ -1,6 +1,6 @@
 # The recipe box
 
-How recipes, versions, cookings, sources and the AI allowance work on the server, as built on 2026-12-24. The screens are not built. The words are in `GLOSSARY.md`, and every request and reply below is a zod schema in `shared/src/`, imported from `@forkthisrecipe/shared`.
+How recipes, versions, cookings, sources and the AI allowance work on the server, as built on 2026-12-24. The screens are in `0007-recipe-screens.md`. The words are in `GLOSSARY.md`, and every request and reply below is a zod schema in `shared/src/`, imported from `@forkthisrecipe/shared`.
 
 ## The model
 
@@ -162,7 +162,6 @@ A **use** is one paid question to the AI: a link the site had not read, pasted t
 
 ## Not built
 
-- The screens, the public page among them.
 - Links from TikTok and Instagram.
 - Trying the AI again on a cooking that is saved without a version.
 - Deleting a single version, or searching and sorting the box.
