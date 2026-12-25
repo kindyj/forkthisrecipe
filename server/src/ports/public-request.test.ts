@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { createServer, request as httpRequest, type RequestListener } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { test, type TestContext } from 'node:test';
+import { brotliCompressSync, deflateSync, gzipSync } from 'node:zlib';
 
+import { readBoundedBody } from './bounded-body.ts';
 import { httpsPageReader } from './https-page-reader.ts';
 import { PageError } from './page-reader.ts';
 import { publicRequest, type ResolveHost } from './public-request.ts';
@@ -102,7 +104,7 @@ test('sends the headers it is given and gives the answer back', async (t) => {
     method: 'GET',
     url: '/a?b=c',
     accept: 'text/html',
-    encoding: 'identity',
+    encoding: 'gzip, deflate, br',
   });
 });
 
@@ -118,9 +120,52 @@ test('reads an answer that has no body', async (t) => {
   assert.deepEqual([response.status, response.body], [204, null]);
 });
 
+const ENCODINGS = { gzip: gzipSync, deflate: deflateSync, br: brotliCompressSync };
+
+for (const [encoding, compress] of Object.entries(ENCODINGS)) {
+  const headers = { 'content-type': 'text/plain', 'content-encoding': encoding };
+
+  test(`reads a page in ${encoding}`, async (t) => {
+    const response = await answerOf(t, (_request, answer) =>
+      answer.writeHead(200, headers).end(compress('200 g flour')),
+    );
+    assert.equal(await response.text(), '200 g flour');
+  });
+
+  test(`a small ${encoding} body is undone no further than the limit`, async (t) => {
+    const whole = compress(Buffer.alloc(40 * 1024 * 1024, 'a'));
+    assert.ok(whole.length < 100_000, `${whole.length} bytes`);
+    // It breaks off half-way, so undoing all of it would fail.
+    const body = whole.subarray(0, whole.length / 2);
+    const { port } = await startServer(t, (_request, answer) =>
+      answer.writeHead(200, headers).end(body),
+    );
+    const send = publicRequest(async () => [], plain);
+
+    const response = await send(`http://127.0.0.1:${port}/`, sending());
+    const { bytes, is_cut } = await readBoundedBody(response, 1024 * 1024);
+    assert.deepEqual([bytes.length, is_cut], [1024 * 1024, true]);
+
+    const reader = httpsPageReader({
+      resolveHost: async () => ['1.1.1.1'],
+      sendRequest: (_url, init) => send(`http://127.0.0.1:${port}/`, init),
+    });
+    assert.equal((await reader.readPage('https://blog.example.com/')).text.length, 30_000);
+  });
+
+  test(`a broken ${encoding} body is a failure`, async (t) => {
+    const response = await answerOf(t, (_request, answer) =>
+      answer.writeHead(200, headers).end('not compressed'),
+    );
+    await assert.rejects(response.text());
+  });
+}
+
 for (const [name, answer] of Object.entries<RequestListener>({
-  'is compressed': (_request, answer) =>
-    answer.writeHead(200, { 'content-encoding': 'gzip' }).end('x'),
+  'is in another encoding': (_request, answer) =>
+    answer.writeHead(200, { 'content-encoding': 'zstd' }).end('x'),
+  'is in two encodings': (_request, answer) =>
+    answer.writeHead(200, { 'content-encoding': 'gzip, br' }).end('x'),
   'has a status no answer may have': (_request, answer) => answer.writeHead(999).end('x'),
   'never comes': ({ socket }) => socket.destroy(),
 })) {

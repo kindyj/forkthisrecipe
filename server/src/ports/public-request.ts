@@ -1,6 +1,8 @@
+import type { IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import type { LookupFunction } from 'node:net';
-import { Readable } from 'node:stream';
+import { pipeline, Readable, type Transform } from 'node:stream';
+import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
 
 import { PageError } from './page-reader.ts';
 import { isPublicAddress } from './public-address.ts';
@@ -14,6 +16,12 @@ export type SendPageRequest = (
   init: { headers: Record<string, string>; signal: AbortSignal },
 ) => Promise<Response>;
 
+/** What undoes each encoding a page may come in. */
+const DECODERS = new Map<string, () => Transform>([
+  ['gzip', createGunzip],
+  ['deflate', createInflate],
+  ['br', createBrotliDecompress],
+]);
 const STATUSES_WITHOUT_BODY = [204, 205, 304];
 
 /** The addresses of a host, or a `PageError` if any of them is not public. */
@@ -54,18 +62,20 @@ export function publicRequest(
       const sending = startRequest(
         url,
         // A connection of its own, so that none made for something else is used again.
-        { agent: false, lookup, signal, headers: { ...headers, 'accept-encoding': 'identity' } },
+        {
+          agent: false,
+          lookup,
+          signal,
+          headers: { ...headers, 'accept-encoding': [...DECODERS.keys()].join(', ') },
+        },
         (message) => {
           try {
             const status = message.statusCode ?? 0;
             const has_body = !STATUSES_WITHOUT_BODY.includes(status);
             const { location, 'content-type': content_type } = message.headers;
             const kept = Object.entries({ location, 'content-type': content_type });
-            if ((message.headers['content-encoding'] ?? 'identity') !== 'identity') {
-              throw new PageError('it is compressed, which was not asked for');
-            }
             resolve(
-              new Response(has_body ? (Readable.toWeb(message) as ReadableStream) : null, {
+              new Response(has_body ? (Readable.toWeb(decoded(message)) as ReadableStream) : null, {
                 status,
                 headers: kept.flatMap(([name, value]) =>
                   value === undefined ? [] : [[name, value] as [string, string]],
@@ -82,4 +92,14 @@ export function publicRequest(
       sending.on('error', (error) => reject(signal.aborted ? signal.reason : error));
       sending.end();
     });
+}
+
+/** The body as it was before it was compressed. It is undone only as fast as it is read. */
+function decoded(message: IncomingMessage): Readable {
+  const encoding = message.headers['content-encoding']?.trim().toLowerCase() ?? 'identity';
+  if (encoding === 'identity') return message;
+  const decoder = DECODERS.get(encoding)?.();
+  if (!decoder) throw new PageError('it is in an encoding that was not asked for');
+  // Whoever reads the decoder is told of a failure, and one that stops early ends the connection.
+  return pipeline(message, decoder, () => {});
 }
