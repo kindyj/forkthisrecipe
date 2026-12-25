@@ -1,6 +1,6 @@
 # The recipe screens
 
-How the client shows the recipe box, as built on 2026-12-24. The routes they call are in `0006-recipe-box.md`, and how every screen looks and saves is in `0003-client-screens.md`.
+How the client shows the recipe box, as built on 2026-12-24. The routes they call are in `0006-recipe-box.md`, and how every screen looks and saves is in `0003-client-screens.md`, and how they are arranged on a wide window in `0008-desktop-layout.md`.
 
 | Address                                      | Screen                                                 | Folder      |
 | -------------------------------------------- | ------------------------------------------------------ | ----------- |
