@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
@@ -29,7 +29,7 @@ test('a database restored from a snapshot holds everything that was there, and n
   const snapshot = await snapshots.take();
   addHousehold('after');
   const restored_path = join(folder, 'restored.db');
-  await writeFile(restored_path, Buffer.from(await snapshot.arrayBuffer()));
+  await writeFile(restored_path, snapshot.read());
   await snapshots.remove();
 
   const restored = openSqliteDatabase(restored_path);
@@ -58,5 +58,17 @@ test('a snapshot replaces the file a stopped server left behind', async (t) => {
   const { folder, snapshots } = await setUp(t);
   await writeFile(join(folder, 'snapshot.db'), 'half a file');
   const snapshot = await snapshots.take();
-  assert.equal(await snapshot.slice(0, 15).text(), 'SQLite format 3');
+  const text = await new Response(snapshot.read()).text();
+  assert.ok(text.startsWith('SQLite format 3'));
+  assert.equal(snapshot.size_bytes, (await stat(join(folder, 'snapshot.db'))).size);
+});
+
+test('removing a snapshot closes the file, even one that was only partly read', async (t) => {
+  const { snapshots } = await setUp(t);
+  const reader = (await snapshots.take()).read().getReader();
+  assert.equal((await reader.read()).done, false);
+  await snapshots.remove();
+  await assert.rejects(async () => {
+    while (!(await reader.read()).done);
+  });
 });

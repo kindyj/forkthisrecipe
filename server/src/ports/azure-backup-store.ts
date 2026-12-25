@@ -64,16 +64,18 @@ export function azureBackupStore({
 
       return {
         async save(snapshot) {
-          // `fetch` sends the length, which Azure requires, because a Blob knows its size.
           const upload: RequestInit = {
             method: 'PUT',
             headers: {
+              // Azure requires it. `fetch` fails if the snapshot turns out shorter or longer.
+              'content-length': String(snapshot.size_bytes),
               'content-type': 'application/vnd.sqlite3',
               // Never writes over a backup.
               'if-none-match': '*',
               'x-ms-blob-type': 'BlockBlob',
             },
-            body: snapshot,
+            body: snapshot.read(),
+            duplex: 'half',
           };
           const { status, code } = await send(url, token, upload, UPLOAD_TIMEOUT_MS);
           if (status !== 201) throw notSaved(`answered ${status} (${code})`);

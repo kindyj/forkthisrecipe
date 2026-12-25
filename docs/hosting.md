@@ -119,9 +119,9 @@ Azure sets `PORT` itself, and `IDENTITY_ENDPOINT` and `IDENTITY_HEADER` because 
 
 ### Unattended deploys
 
-The daily manager agent may deploy `main` with nobody asked: once in a day's run, as the last act of a run in which it merged something. Everything else on this page still applies to it.
+The daily manager agent may deploy `main` with nobody asked: once in a day's run, as the last act of the run, whenever a merge is waiting, whether or not that run merged anything, including a merge an earlier run left, and only when none of the conditions below leaves the build for the owner. Everything else on this page still applies to it.
 
-**What it compares.** It reads the live commit from `<meta name="build">` on https://forkthisrecipe.com (the 40 characters before the first `-`), fetches `origin/main`, and looks at every commit in `git log <live>..origin/main` and every path in `git diff --no-renames --name-only <live> origin/main`, whoever merged them.
+**What it compares.** It reads the live commit from `<meta name="build">` on https://forkthisrecipe.com (the 40 characters before the first `-`), fetches `origin/main`, and looks at every commit in `git log <live>..origin/main` and every path in `git diff --no-renames --name-only <live> origin/main`, whoever merged them. What is live is read from the deployed commit and its ancestry, never from timestamps.
 
 **It leaves the build for the owner when any of these is true, or when it cannot tell:**
 
@@ -204,5 +204,5 @@ The individual-file deploy: [Microsoft](https://learn.microsoft.com/en-us/azure/
 - A sign-in with Google has not been tried on the live site (#23).
 - The app at Google is in Testing status (#23). That does not limit who can sign in: the app asks only for `openid email`, and Google exempts such requests from the test-user list ([Google](https://support.google.com/cloud/answer/15549945), read 2026-12-25).
 - `SQLITE_JOURNAL`: the setting on the host, and the server reading it.
-- The daily backup (#6) is built, but `BACKUP_CONTAINER_URL` is not set on the host, no backup has been made there, and [restoring one](#restoring-a-backup) has not been tried there. Azure also keeps its own snapshots of `/home` on this plan for 30 days in the same datacentre ([Microsoft](https://learn.microsoft.com/en-us/azure/app-service/manage-backup), read 2026-12-24). A restore from one has not been tried.
+- The daily backup (#6) is turned on, but no backup had arrived in the container by 2026-12-25, and [restoring one](#restoring-a-backup) has not been tried there. Azure also keeps its own snapshots of `/home` on this plan for 30 days in the same datacentre ([Microsoft](https://learn.microsoft.com/en-us/azure/app-service/manage-backup), read 2026-12-24). A restore from one has not been tried.
 - An iPhone build (#20).

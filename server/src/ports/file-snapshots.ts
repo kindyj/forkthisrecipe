@@ -1,6 +1,7 @@
-import { openAsBlob } from 'node:fs';
-import { mkdir, rm } from 'node:fs/promises';
+import { createReadStream, type ReadStream } from 'node:fs';
+import { mkdir, rm, stat } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { Readable } from 'node:stream';
 
 import type { Database } from './database.ts';
 import type { Snapshots } from './snapshots.ts';
@@ -19,15 +20,34 @@ interface FileSnapshotOptions {
  * came in Node 22.16, and package.json allows older ones.
  */
 export function fileSnapshots({ database, path }: FileSnapshotOptions): Snapshots {
-  const remove = () => rm(path, { force: true });
+  const open_files = new Set<ReadStream>();
+
+  async function remove() {
+    // `fetch` leaves the file open when it cannot connect.
+    for (const file of open_files) file.destroy();
+    await rm(path, { force: true });
+  }
+
+  function read() {
+    const file = createReadStream(path);
+    open_files.add(file);
+    file.once('close', () => open_files.delete(file));
+    return Readable.toWeb(file);
+  }
+
   return {
     async take() {
       // SQLite refuses to write over a file, such as one left by a server stopped halfway.
       await remove();
       await mkdir(dirname(path), { recursive: true });
       database.run('VACUUM INTO ?', path);
-      // Backed by the file, so a large database is not held in memory.
-      return openAsBlob(path);
+      const { size } = await stat(path);
+      return {
+        size_bytes: size,
+        // Not a Blob from `openAsBlob`: that cannot be read once the file's modified time changes, and
+        // a network disk can change it after the file is written.
+        read,
+      };
     },
     remove,
   };
