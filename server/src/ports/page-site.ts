@@ -6,8 +6,8 @@ import type { PageContent } from './page-reader.ts';
 export interface PageSite {
   /** Its names. Whatever is under one of them is the site too. */
   hosts: string[];
-  /** What a page of it says. With no text and no video there is nothing for a visitor. */
-  pageFromHtml(html: string): PageContent;
+  /** What the page at an address of it says. With no text and no video there is nothing for a visitor. */
+  pageFromHtml(html: string, url: string): PageContent;
 }
 
 const SITES: PageSite[] = [

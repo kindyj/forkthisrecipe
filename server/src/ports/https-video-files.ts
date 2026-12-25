@@ -13,8 +13,6 @@ import {
  * and its pages let a browser play from the second too.
  */
 const VIDEO_HOSTS = ['cdninstagram.com', 'fbcdn.net'];
-/** For the whole of the video, not only its first byte. */
-const TIMEOUT_MS = 45_000;
 
 const QUESTION = {
   headers: { accept: 'video/mp4', 'user-agent': 'forkthisrecipe' },
@@ -24,26 +22,40 @@ const QUESTION = {
 };
 
 /** Fetches videos at addresses that strangers' pages give, from Instagram's own hosts only. */
-export function httpsVideoFiles({
-  timeout_ms = TIMEOUT_MS,
-  ...options
-}: PublicFetchOptions = {}): VideoFiles {
+export function httpsVideoFiles(options: PublicFetchOptions = {}): VideoFiles {
   const follow = publicFetch(options);
   return {
-    async open(url) {
-      const signal = AbortSignal.timeout(timeout_ms);
-      const { response } = await untilAborted(signal, follow(url, QUESTION, signal));
+    async open(url, signal) {
+      const ending = new AbortController();
+      const end = () => ending.abort(signal.reason);
+      if (signal.aborted) end();
+      signal.addEventListener('abort', end, { once: true });
+      const close = () => {
+        signal.removeEventListener('abort', end);
+        ending.abort();
+      };
       try {
-        return readHeaders(response);
+        const fetching = follow(url, QUESTION, ending.signal);
+        const { response } = await untilAborted(ending.signal, fetching);
+        return { ...(await readHeaders(response)), close };
       } catch (error) {
-        await response.body?.cancel();
+        close();
         throw error;
       }
     },
   };
 }
 
-function readHeaders({ status, headers, body }: Response): VideoFile {
+async function readHeaders(response: Response): Promise<Omit<VideoFile, 'close'>> {
+  try {
+    return checkHeaders(response);
+  } catch (error) {
+    await response.body?.cancel();
+    throw error;
+  }
+}
+
+function checkHeaders({ status, headers, body }: Response): Omit<VideoFile, 'close'> {
   if (status !== 200) throw new PageError(`it answered ${status}`);
   const media_type = headers.get('content-type')?.split(';')[0]?.trim().toLowerCase();
   if (media_type !== 'video/mp4') throw new PageError('it is not an MP4');

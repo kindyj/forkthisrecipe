@@ -1,6 +1,6 @@
 import { readBoundedBody } from './bounded-body.ts';
 import { PageError, type Page, type PageContent, type PageReader } from './page-reader.ts';
-import { findPageSite, type PageSite } from './page-site.ts';
+import { findPageSite } from './page-site.ts';
 import { pageFromHtml, pageFromPlainText } from './page-text.ts';
 import {
   publicFetch,
@@ -27,12 +27,12 @@ const QUESTION: PublicQuestion = {
 export function httpsPageReader({
   timeout_ms = TIMEOUT_MS,
   ...options
-}: PublicFetchOptions = {}): PageReader {
+}: PublicFetchOptions & { timeout_ms?: number } = {}): PageReader {
   const follow = publicFetch(options);
 
   async function read(first_url: string, signal: AbortSignal): Promise<Page> {
     const { url, response } = await follow(first_url, QUESTION, signal);
-    return { url: url.href, ...(await readAnswer(response, findPageSite(url.hostname))) };
+    return { url: url.href, ...(await readAnswer(response, url)) };
   }
 
   return {
@@ -43,7 +43,8 @@ export function httpsPageReader({
   };
 }
 
-async function readAnswer(response: Response, site?: PageSite): Promise<PageContent> {
+async function readAnswer(response: Response, { hostname, href: url }: URL): Promise<PageContent> {
+  const site = findPageSite(hostname);
   const content_type = response.headers.get('content-type') ?? '';
   const media_type = content_type.split(';')[0]?.trim().toLowerCase();
   const is_html = media_type === 'text/html';
@@ -55,7 +56,9 @@ async function readAnswer(response: Response, site?: PageSite): Promise<PageCont
   }
   const { bytes } = await readBoundedBody(response, MAX_BYTES);
   const text = decoderFor(content_type).decode(bytes);
-  const page = is_html ? (site ?? { pageFromHtml }).pageFromHtml(text) : pageFromPlainText(text);
+  const page = is_html
+    ? (site ?? { pageFromHtml }).pageFromHtml(text, url)
+    : pageFromPlainText(text);
   if (!page.text && !page.video) throw new PageError('it has no text');
   return page;
 }

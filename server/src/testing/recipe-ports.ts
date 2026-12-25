@@ -140,13 +140,12 @@ export function standInVideoFiles() {
     closed_count: 0,
     async open(url: string): Promise<VideoFile> {
       stand_in.opened.push(url);
-      const content = new Blob([url]).stream();
-      const cancel = content.cancel.bind(content);
-      content.cancel = (reason) => {
-        stand_in.closed_count += 1;
-        return cancel(reason);
+      return {
+        mime_type: 'video/mp4',
+        size_bytes: url.length,
+        content: new Blob([url]).stream(),
+        close: () => (stand_in.closed_count += 1),
       };
-      return { mime_type: 'video/mp4', size_bytes: url.length, content };
     },
   };
   return stand_in satisfies VideoFiles;

@@ -12,6 +12,12 @@ const REEL_START = 'https://www.facebook.com/reel/';
 const POST_CODE = /^[\w-]{5,40}$/;
 const POST_KINDS = ['p', 'reel', 'reels', 'tv'];
 const INSTAGRAM_NAME = /^[\w.]{1,30}$/;
+/** Instagram's own words in a path, which are no creator and no code. */
+const INSTAGRAM_WORDS = [
+  ...['about', 'accounts', 'api', 'audio', 'challenge', 'developer', 'direct', 'emails', 'explore'],
+  ...['graphql', 'highlights', 'legal', 'locations', 'oauth', 'popular', 'press', 'session'],
+  ...['share', 'stories', 'tags', 'topics', 'web', ...POST_KINDS],
+];
 const INSTAGRAM_START = 'https://www.instagram.com/';
 const POST_START = `${INSTAGRAM_START}p/`;
 const NOT_YET_HOSTS = ['tiktok.com'];
@@ -93,8 +99,13 @@ function findPostUrl(url: URL): string | undefined {
     return `${INSTAGRAM_START}${parts.join('/')}`;
   }
   // `/<creator>/reel/<code>` or without the creator.
-  if (parts.length === 3 && !INSTAGRAM_NAME.test(parts.shift() ?? '')) return undefined;
+  const is_word = (part: string) => INSTAGRAM_WORDS.includes(part.toLowerCase());
+  const [creator] = parts.length === 3 ? parts.splice(0, 1) : [];
+  if (creator !== undefined && (is_word(creator) || !INSTAGRAM_NAME.test(creator))) {
+    return undefined;
+  }
   const [kind = '', code = ''] = parts;
+  if (is_word(code)) return undefined;
   const is_post = parts.length === 2 && POST_KINDS.includes(kind) && POST_CODE.test(code);
   return is_post ? `${POST_START}${code}` : undefined;
 }

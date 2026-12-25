@@ -12,14 +12,16 @@ export interface VideoFile {
   /** What the host says. Whoever passes the content on fails if there is more or less. */
   size_bytes: number;
   content: ReadableStream<Uint8Array>;
+  /** Ends the connection to the host at once, also while the content is being read. */
+  close(): void;
 }
 
 export interface VideoFiles {
   /**
-   * Starts fetching a post's video. Cancel its `content` when done with it. Throws a `PageError` for
-   * one that cannot be had.
+   * Starts fetching a post's video, which `signal` ends at any point. Close it when done with it.
+   * Throws a `PageError` for one that cannot be had.
    */
-  open(url: string): Promise<VideoFile>;
+  open(url: string, signal: AbortSignal): Promise<VideoFile>;
 }
 
 export class VideoTooLargeError extends PageError {}

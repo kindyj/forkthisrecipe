@@ -20,6 +20,7 @@ import {
 } from './links.ts';
 import { askAboutPage } from './post-reading.ts';
 import { findSourceByUrl, insertSource, isPageHidden } from './sources.ts';
+import { videoSlots, type VideoSlots } from './video-slots.ts';
 
 export type SourceReaderOptions = Ports & AllowanceOptions;
 
@@ -70,6 +71,7 @@ function findKept(database: Database, { kind, canonical_url }: ReadableLink): So
 export function sourceReader(options: SourceReaderOptions): ReadSource {
   const { database, clock, page_reader } = options;
   const readings = new Map<string, Promise<Source>>();
+  const page_options = { ...options, video_slots: videoSlots() };
 
   async function read(link: ReadableLink, member: SignedInMember, askAi: AskAi): Promise<Source> {
     const { outcome, ...credit } = await askAi(member);
@@ -116,7 +118,9 @@ export function sourceReader(options: SourceReaderOptions): ReadSource {
     if (final_link.kind === 'youtube') return readSource(final_link, member);
     // A reel or post is kept under its own address only, so that every link to it shares one source.
     if (isShareLink(final_link)) throw unreadable(final_link);
-    return findKept(database, final_link) ?? readOnce(final_link, member, pageAsker(options, page));
+    return (
+      findKept(database, final_link) ?? readOnce(final_link, member, pageAsker(page_options, page))
+    );
   };
 }
 
@@ -133,7 +137,7 @@ function videoAsker(options: SourceReaderOptions, { canonical_url }: ReadableLin
   };
 }
 
-function pageAsker(options: SourceReaderOptions, page: Page): AskAi {
+function pageAsker(options: SourceReaderOptions & { video_slots: VideoSlots }, page: Page): AskAi {
   const { title, author_name, author_url } = page;
   return async (member) => {
     const use = { member, kind: 'link' as const };

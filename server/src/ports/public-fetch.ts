@@ -18,7 +18,6 @@ const resolveWithSystem: ResolveHost = async (host) =>
 export interface PublicFetchOptions {
   sendRequest?: SendPageRequest;
   resolveHost?: ResolveHost;
-  timeout_ms?: number;
 }
 
 export interface PublicQuestion {

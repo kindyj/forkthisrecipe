@@ -16,6 +16,8 @@ const mp4 = (headers: Record<string, string> = {}, body = 'video') =>
   });
 const redirect = (location: string) => new Response(null, { status: 302, headers: { location } });
 
+const LIMIT = () => AbortSignal.timeout(5000);
+
 /** Opens an address with `answers` in place of the network, one for each request in turn. */
 function opening(url: string, ...answers: Response[]) {
   const requests: { url: string; init: Parameters<SendPageRequest>[1] }[] = [];
@@ -23,7 +25,7 @@ function opening(url: string, ...answers: Response[]) {
     requests.push({ url: sent_url, init });
     return answers.shift() ?? assert.fail(`nothing answers ${sent_url}`);
   };
-  return { file: httpsVideoFiles({ sendRequest, resolveHost }).open(url), requests };
+  return { file: httpsVideoFiles({ sendRequest, resolveHost }).open(url, LIMIT()), requests };
 }
 
 for (const url of [VIDEO_URL, 'https://instagram.fabc1-1.fna.fbcdn.net/o1/v/reel.mp4']) {
@@ -34,7 +36,7 @@ for (const url of [VIDEO_URL, 'https://instagram.fabc1-1.fna.fbcdn.net/o1/v/reel
       sent.push([sent_url, headers]);
       return mp4();
     };
-    const file = await httpsVideoFiles({ sendRequest, resolveHost: answers }).open(url);
+    const file = await httpsVideoFiles({ sendRequest, resolveHost: answers }).open(url, LIMIT());
     assert.deepEqual([file.size_bytes, file.mime_type], [5, 'video/mp4']);
     assert.equal(await new Response(file.content).text(), 'video');
     assert.deepEqual(sent, [[url, { accept: 'video/mp4', 'user-agent': 'forkthisrecipe' }]]);

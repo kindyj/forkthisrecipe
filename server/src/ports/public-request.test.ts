@@ -201,8 +201,7 @@ async function openVideo(t: TestContext, answer: RequestListener, timeout_ms: nu
   return httpsVideoFiles({
     resolveHost,
     sendRequest: (_url, init) => send(`http://127.0.0.1:${port}/`, init),
-    timeout_ms,
-  }).open('https://scontent.cdninstagram.com/reel.mp4');
+  }).open('https://scontent.cdninstagram.com/reel.mp4', AbortSignal.timeout(timeout_ms));
 }
 
 const VIDEO_HEADERS = { 'content-type': 'video/mp4', 'content-length': '10' };
@@ -216,19 +215,23 @@ test('a video that stops coming is given up while it is read', async (t) => {
   await assert.rejects(new Response(content).text());
 });
 
-test('a video nobody reads any more ends its connection', async (t) => {
-  let closed: Promise<void> | undefined;
-  const { content } = await openVideo(
-    t,
-    (_request, answer) => {
-      closed = new Promise((resolve) => answer.once('close', resolve));
-      answer.writeHead(200, VIDEO_HEADERS).write('half');
-    },
-    5000,
-  );
-  await content.cancel();
-  await closed;
-});
+for (const is_read of [true, false]) {
+  test(`a video let go of while it is ${is_read ? '' : 'not '}read ends its connection at once`, async (t) => {
+    let closed: Promise<void> | undefined;
+    const { close, content } = await openVideo(
+      t,
+      (_request, answer) => {
+        closed = new Promise((resolve) => answer.once('close', resolve));
+        answer.writeHead(200, VIDEO_HEADERS).write('half');
+      },
+      5000,
+    );
+    const reading = is_read && assert.rejects(new Response(content).text());
+    close();
+    await closed;
+    await reading;
+  });
+}
 
 test('a video whose host never answers is given up', (t) =>
   assert.rejects(

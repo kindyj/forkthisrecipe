@@ -242,6 +242,7 @@ test('an Instagram post with a video and no caption can be read', async () => {
 
 for (const [name, response] of [
   ['with neither', html(instagramHtml({ caption: '' }))],
+  ['about another post', html(instagramHtml({ code: 'Another_One' }))],
   ['that asks for a sign-in', html('<title>Instagram</title><p>Log in to continue.</p>')],
   ['that says to wait', new Response('Wait', { status: 429 })],
   ['that leads elsewhere', redirect('https://blog.example.com/')],

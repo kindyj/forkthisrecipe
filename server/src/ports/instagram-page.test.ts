@@ -57,6 +57,31 @@ test('without a description the caption starts at the first place it can', () =>
   assert.deepEqual([text, author_name], [caption, 'Cook Example']);
 });
 
+test('without a description the name the page gives elsewhere ends where the caption starts', () => {
+  const full_name = 'Cook on Instagram: "me"';
+  const html = instagramHtml({ full_name, tags: { description: undefined } });
+  const { text, author_name } = pageFromInstagram(html);
+  assert.deepEqual([text, author_name], ['Toast.', full_name]);
+});
+
+for (const url of [
+  'https://www.instagram.com/p/Another_One',
+  'https://www.instagram.com/cook.example/reel/Another_One/?igsh=abc',
+]) {
+  test(`a page of one post is not read as ${url}`, () => {
+    const html = instagramHtml({ video_url: POST_VIDEO_URL });
+    const { text, video } = pageFromInstagram(html, url);
+    assert.deepEqual([text, video], ['', null]);
+  });
+}
+
+test('a page is read as its own post, by any form of its address', () => {
+  for (const path of ['p/AbC-12_xYz9', 'cook.example/reel/AbC-12_xYz9/?igsh=abc']) {
+    const page = pageFromInstagram(instagramHtml(), `https://www.instagram.com/${path}`);
+    assert.equal(page.text, 'Toast.');
+  }
+});
+
 test('a reel without a caption still has its video and creator', () => {
   const page = pageFromInstagram(instagramHtml({ caption: '', video_url: POST_VIDEO_URL }));
   assert.deepEqual([page.text, page.author_name], ['', 'Cook Example']);

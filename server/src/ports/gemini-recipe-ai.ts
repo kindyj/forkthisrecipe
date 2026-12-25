@@ -29,11 +29,6 @@ import { failureName, type SendRequest } from './send-request.ts';
 
 const MODELS_URL = `${GEMINI_ORIGIN}/v1beta/models`;
 const VIDEO_TIMEOUT_MS = 60_000;
-/**
- * For a video file from its first byte to the answer. Cloudflare waits 125 seconds for an answer of
- * the server's, and the page and the question about its words come out of that too.
- */
-const VIDEO_FILE_TIMEOUT_MS = 60_000;
 const VIDEO_WAIT_MS = 1_000;
 const TEXT_TIMEOUT_MS = 30_000;
 
@@ -54,7 +49,6 @@ interface GeminiOptions {
   /** Hears of a copy of a video that was left at Google. */
   log_error?: (error: unknown) => void;
   video_wait_ms?: number;
-  video_timeout_ms?: number;
 }
 
 /**
@@ -69,7 +63,6 @@ export function geminiRecipeAi({
   sendRequest = fetch,
   log_error = console.error,
   video_wait_ms = VIDEO_WAIT_MS,
-  video_timeout_ms = VIDEO_FILE_TIMEOUT_MS,
 }: GeminiOptions): RecipeAi {
   const files = geminiFiles({ api_key, sendRequest, log_error, video_wait_ms });
 
@@ -144,15 +137,13 @@ export function geminiRecipeAi({
         [{ file_data: { file_uri: watch_url } }, { text: VIDEO_PROMPT }],
         AbortSignal.timeout(VIDEO_TIMEOUT_MS),
       ),
-    readVideoFile(video) {
-      const signal = AbortSignal.timeout(video_timeout_ms);
-      return files.lend(video, signal, (file_uri) =>
+    readVideoFile: (video, signal) =>
+      files.lend(video, signal, (file_uri) =>
         read(
           [{ file_data: { mime_type: video.mime_type, file_uri } }, { text: VIDEO_PROMPT }],
           signal,
         ),
-      );
-    },
+      ),
     readText: (text) =>
       read([{ text: TEXT_PROMPT }, { text }], AbortSignal.timeout(TEXT_TIMEOUT_MS)),
     async rewrite(content, change_note) {
