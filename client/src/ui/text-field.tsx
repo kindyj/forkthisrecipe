@@ -2,6 +2,7 @@ import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-na
 
 import { useChoice, useServices } from '@/services';
 import { useTheme } from '@/theme';
+import { useIsWide } from './wide';
 
 interface TextFieldProps extends TextInputProps {
   label: string;
@@ -9,10 +10,19 @@ interface TextFieldProps extends TextInputProps {
   hint?: string;
   /** The name to a screen reader, where the label alone does not tell one field from the next. */
   spoken_label?: string;
+  /** For a `multiline` field that takes many lines. It is taller where the window has room. */
+  is_long?: boolean;
 }
 
 /** A field below its label, which is also its name to a screen reader. */
-export function TextField({ label, hint, spoken_label = label, ...input }: TextFieldProps) {
+export function TextField({
+  label,
+  hint,
+  spoken_label = label,
+  is_long = false,
+  ...input
+}: TextFieldProps) {
+  const is_wide = useIsWide();
   const theme = useTheme();
   const theme_name = useChoice(useServices().theme_name);
   return (
@@ -30,6 +40,7 @@ export function TextField({ label, hint, spoken_label = label, ...input }: TextF
         style={[
           styles.input,
           input.multiline && styles.tall,
+          is_long && is_wide && styles.taller,
           { color: theme.text, backgroundColor: theme.raised, borderColor: theme.line },
         ]}
       />
@@ -42,5 +53,6 @@ const styles = StyleSheet.create({
   label: { fontSize: 17 },
   hint: { fontSize: 16, lineHeight: 23 },
   tall: { minHeight: 132, paddingVertical: 12, lineHeight: 28, textAlignVertical: 'top' },
+  taller: { minHeight: 320 },
   input: { minHeight: 52, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, fontSize: 20 },
 });

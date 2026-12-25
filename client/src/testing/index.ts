@@ -1,6 +1,6 @@
 export { consoleCallsDuring } from './console-calls';
 export { memoryStorage } from './memory-storage';
-export { openScreen } from './open-screen';
+export { DESKTOP_WIDTH, openScreen, PHONE_WIDTH } from './open-screen';
 export { keychain_stub } from './secure-store';
 export { router_background } from './screen-stubs';
 export { smallBrowser } from './small-browser';

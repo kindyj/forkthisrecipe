@@ -2,7 +2,7 @@
  * Stands in for `react-native` under tsconfig.test.json. It is react-native-web, which renders in
  * Node, except that `open-screen.tsx` can reach the controls on the page and the app's state.
  */
-import { useEffect } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import type { AppStateStatus, PressableProps, TextInputProps } from 'react-native';
 import { Pressable as WebPressable, TextInput as WebTextInput } from 'react-native-web';
 
@@ -30,6 +30,28 @@ export function Pressable(props: PressableProps) {
 export function TextInput(props: TextInputProps) {
   useShown(shown_inputs, props);
   return <WebTextInput {...props} />;
+}
+
+/** The window a screen is shown in, a phone's unless a test says otherwise. */
+export const shown_window = {
+  size: { width: 390, height: 844, scale: 1, fontScale: 1 },
+  listeners: new Set<() => void>(),
+  setWidth(width: number) {
+    shown_window.size = { ...shown_window.size, width };
+    for (const listener of shown_window.listeners) listener();
+  },
+};
+
+function subscribeToWindow(listener: () => void) {
+  shown_window.listeners.add(listener);
+  return () => {
+    shown_window.listeners.delete(listener);
+  };
+}
+
+export function useWindowDimensions() {
+  const getSize = () => shown_window.size;
+  return useSyncExternalStore(subscribeToWindow, getSize, getSize);
 }
 
 /** Draws nothing: react-native-web fetches a picture through the browser's `Image`. */

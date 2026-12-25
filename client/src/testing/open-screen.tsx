@@ -11,8 +11,9 @@ import { createServices, loadKept, ServicesContext } from '@/services';
 import type { Browser } from '@/browser';
 import type { NewBuild } from '@/install';
 import type { TextStorage } from '@/storage';
+import { findRow, keptInView } from './arrangement';
 import { memoryStorage } from './memory-storage';
-import { app_state_listeners, shown_buttons, shown_inputs } from './react-native';
+import { app_state_listeners, shown_buttons, shown_inputs, shown_window } from './react-native';
 import { recordedServer } from './recorded-server';
 import { stillDevice } from './still-device';
 import { router_stub } from './screen-stubs';
@@ -21,6 +22,10 @@ import { smallContainer } from './small-document';
 interface Opening {
   /** What follows the `#` in the address. */
   fragment?: string;
+  /** The address of the screen that is open, for what marks it. */
+  pathname?: string;
+  /** How wide the window is. A phone's unless given. */
+  window_width?: number;
   /** The parts of the screen's own path, such as `recipe_id`. */
   params?: Record<string, string>;
   /** Signs the device in with this token first. */
@@ -39,6 +44,10 @@ interface Opening {
   is_brought_by_guard?: boolean;
 }
 
+/** The widths a screen is tested at: a phone's, and a window's on a desk. */
+export const PHONE_WIDTH = 390;
+export const DESKTOP_WIDTH = 1440;
+
 let closeLastScreen = () => {};
 
 /** Puts a screen on a page, works its controls, and shows what came of it. */
@@ -46,6 +55,8 @@ export async function openScreen(
   screen: ReactElement,
   {
     fragment,
+    pathname = '/',
+    window_width = PHONE_WIDTH,
     params,
     token,
     replies = [],
@@ -72,7 +83,9 @@ export async function openScreen(
     ...(new_build && { new_build }),
   });
   if (!is_app_start) await loadKept(services);
+  shown_window.setWidth(window_width);
   router_stub.visited.length = 0;
+  router_stub.pathname = pathname;
   router_stub.setParams({
     ...params,
     ...(browser && Object.fromEntries(new URL(browser.address).searchParams)),
@@ -92,8 +105,21 @@ export async function openScreen(
     text: () => container.textContent,
     /** The links on the page now, and where they lead. */
     links: () => container.links,
+    /** Whether things that start with these words stand beside each other, in this order. */
+    hasRow: (...starts: string[]) => findRow(container, starts) !== undefined,
+    /** What stays on the page while the rest scrolls. */
+    keptInView: () => keptInView(container),
+    /** Makes the window wider or narrower. */
+    resize: (width: number) => settle(() => shown_window.setWidth(width)),
+    /** The words of the links that are marked as leading to the screen that is open. */
+    currentLinks: () =>
+      container.all
+        .filter(({ attributes }) => attributes.get('aria-current') === 'page')
+        .map(({ textContent }) => textContent),
     /** The addresses of the pages shown in frames now. */
     frames: () => container.frames,
+    /** The frames themselves. One that is made anew starts its page again. */
+    frameElements: () => container.all.filter(({ nodeName }) => nodeName === 'IFRAME'),
     requests,
     services,
     session: services.session,

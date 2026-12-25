@@ -2,11 +2,12 @@
  * As much of a browser's document as React needs to put a screen on a page and change it. It has
  * no layout, styles or events: a test works a screen through the props of its controls.
  */
-class SmallNode {
+export class SmallNode {
   childNodes: SmallNode[] = [];
   attributes = new Map<string, string>();
   parentNode: SmallNode | null = null;
-  style = { setProperty: () => undefined };
+  /** What was set on it directly. Most styles are in the sheet that its classes name. */
+  style: Record<string, unknown> = { setProperty: () => undefined };
   namespaceURI = 'http://www.w3.org/1999/xhtml';
   nodeType: number;
   nodeName: string;
@@ -34,6 +35,11 @@ class SmallNode {
   }
   set textContent(text: string) {
     this.childNodes = text === '' ? [] : [new SmallNode(3, '#text', text)];
+  }
+
+  /** It and everything in it, in the order of the page. */
+  get all(): SmallNode[] {
+    return [this, ...this.childNodes.flatMap(({ all }) => all)];
   }
 
   /** Every link in it, by its words. */

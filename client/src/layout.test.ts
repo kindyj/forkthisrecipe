@@ -10,6 +10,7 @@ import { createSignOuts } from './auth/index.ts';
 import { NO_NEW_BUILD } from './install/index.ts';
 import { PALETTES } from './theme/index.ts';
 import {
+  DESKTOP_WIDTH,
   memoryStorage,
   noContent,
   openScreen,
@@ -48,6 +49,13 @@ test('the layout looks for a new build of the website, and offers it above the s
   const { text } = await openScreen(layout, { new_build, is_app_start: true });
   assert.equal(watches, 1);
   assert.match(text(), /^A new version is ready\. Update blocked, go to/);
+});
+
+test('the layout puts the bar above the screens', async () => {
+  const { text } = await openScreen(layout, {
+    ...{ token: 'token-1', is_app_start: true, window_width: DESKTOP_WIDTH },
+  });
+  assert.match(text(), /^Fork This Recipe Recipe box Add a recipe Settings +index add-recipe/);
 });
 
 test('nothing is shown until the device knows whether it is signed in', () => {
