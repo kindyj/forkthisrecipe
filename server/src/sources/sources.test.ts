@@ -9,7 +9,7 @@ import { PageError } from '../ports/index.ts';
 import { addMember, type TestMember } from '../testing/members.ts';
 import { PANCAKES, slowDown, SPEND } from '../testing/recipe-ports.ts';
 import { importLink, PAGE_URL, readRecipe, refusalOf, VIDEO_URL } from '../testing/recipes.ts';
-import { startTestServer, TEST_LIMITS, TEST_PUBLIC_URL } from '../testing/test-server.ts';
+import { startTestServer, TEST_PUBLIC_URL } from '../testing/test-server.ts';
 
 async function start(t: TestContext) {
   const server = await startTestServer();
@@ -372,27 +372,4 @@ test('a page hidden while it is read is not kept again', async (t) => {
   };
   assert.match(await refusalOf(send(eve, PAGE_URL), 410), /taken off the site/);
   assert.equal(server.database.all('SELECT id FROM sources').length, 1);
-});
-
-test('a member with uses left is not refused for one who has none', async (t) => {
-  const allowance_limits = { ...TEST_LIMITS, free_uses_per_month: 0 };
-  const server = await startTestServer({}, { allowance_limits });
-  t.after(server.stop);
-  const [ada, bob] = [addMember(server, 'ada@example.test'), addMember(server, 'bob@example.test')];
-  server.database.run('INSERT INTO beta_testers VALUES (?, 1)', bob.email);
-  // Both have the page at the same moment.
-  const { readPage } = server.page_reader;
-  const both = Promise.withResolvers<void>();
-  let readers = 0;
-  server.page_reader.readPage = async (url) => {
-    readers += 1;
-    if (readers === 2) both.resolve();
-    await both.promise;
-    return readPage(url);
-  };
-  const answers = await Promise.all([send(ada, PAGE_URL), send(bob, PAGE_URL)]);
-  assert.deepEqual(
-    answers.map(({ status }) => status),
-    [429, 201],
-  );
 });

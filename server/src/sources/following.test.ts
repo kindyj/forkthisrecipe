@@ -6,12 +6,12 @@ import { recipeSchema } from '@forkthisrecipe/shared';
 
 import { addMember, type TestMember } from '../testing/members.ts';
 import { importLink, PAGE_URL, refusalOf, VIDEO_URL } from '../testing/recipes.ts';
-import { startTestServer, type TestServer } from '../testing/test-server.ts';
+import { startTestServer, TEST_LIMITS, type TestServer } from '../testing/test-server.ts';
 
 const SHORT_URL = 'https://short.example.com/x';
 
-async function start(t: TestContext) {
-  const server = await startTestServer();
+async function start(t: TestContext, allowance_limits = TEST_LIMITS) {
+  const server = await startTestServer({}, { allowance_limits });
   t.after(server.stop);
   const [ada, eve] = [addMember(server, 'ada@example.test'), addMember(server, 'eve@example.test')];
   return { server, ada, eve };
@@ -52,26 +52,47 @@ for (const [name, leads_to] of [
   });
 }
 
-test('a member is not refused for one whose account is deleted while both wait', async (t) => {
-  const { server, ada, eve } = await start(t);
-  // Both have the page at the same moment, just after the first of them is gone.
-  const { readPage } = server.page_reader;
-  const both = Promise.withResolvers<void>();
+/**
+ * Sends one link for two members and gives the statuses. Both get the page at the same moment, and
+ * the first member always goes on first: the second request is sent once the first is at the page.
+ */
+async function sendTogether(
+  { page_reader }: TestServer,
+  [first, second]: [TestMember, TestMember],
+  meanwhile: () => Promise<unknown> = async () => undefined,
+): Promise<number[]> {
+  const { readPage } = page_reader;
+  const [first_is_here, both_are_here] = [
+    Promise.withResolvers<void>(),
+    Promise.withResolvers<void>(),
+  ];
   let readers = 0;
-  server.page_reader.readPage = async (url) => {
+  page_reader.readPage = async (url) => {
     readers += 1;
-    if (readers === 2) {
-      await ada.api('DELETE', '/account');
-      both.resolve();
+    if (readers === 1) first_is_here.resolve();
+    else {
+      await meanwhile();
+      both_are_here.resolve();
     }
-    await both.promise;
+    await both_are_here.promise;
     return readPage(url);
   };
-  const answers = await Promise.all([send(ada, PAGE_URL), send(eve, PAGE_URL)]);
-  assert.deepEqual(
-    answers.map(({ status }) => status),
-    [409, 201],
-  );
+  const first_answer = send(first, PAGE_URL);
+  await first_is_here.promise;
+  const answers = await Promise.all([first_answer, send(second, PAGE_URL)]);
+  return answers.map(({ status }) => status);
+}
+
+test('a member is not refused for one whose account is deleted while both wait', async (t) => {
+  const { server, ada, eve } = await start(t);
+  const deleteAda = () => ada.api('DELETE', '/account');
+  assert.deepEqual(await sendTogether(server, [ada, eve], deleteAda), [409, 201]);
+});
+
+test('a member with uses left is not refused for one who has none', async (t) => {
+  const { server, ada, eve } = await start(t, { ...TEST_LIMITS, free_uses_per_month: 0 });
+  server.database.run('INSERT INTO beta_testers VALUES (?, 1)', eve.email);
+  assert.deepEqual(await sendTogether(server, [ada, eve]), [429, 201]);
 });
 
 for (const [name, leads_to, saved_url, sent_url] of [
