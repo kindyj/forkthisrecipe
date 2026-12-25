@@ -110,26 +110,29 @@ Azure sets `PORT` itself.
 
 ### Unattended deploys
 
-The daily manager agent may deploy `main` once per run, after its own merges, with nobody asked. Everything else on this page still applies to it.
+The daily manager agent may deploy `main` with nobody asked: once in a day's run, as the last act of a run in which it merged something. Everything else on this page still applies to it.
 
-**What it compares.** It reads the live commit from `<meta name="build">` on https://forkthisrecipe.com, fetches `origin/main`, and looks at every commit in `git log <live>..origin/main` and every file in `git diff --name-only <live> origin/main`, whoever merged them.
+**What it compares.** It reads the live commit from `<meta name="build">` on https://forkthisrecipe.com (the 40 characters before the first `-`), fetches `origin/main`, and looks at every commit in `git log <live>..origin/main` and every path in `git diff --no-renames --name-only <live> origin/main`, whoever merged them.
 
-**It leaves the build for the owner when any of these is true:**
+**It leaves the build for the owner when any of these is true, or when it cannot tell:**
 
 - The live commit cannot be read, or is not an ancestor of `origin/main`.
-- CI is not green on the tip of `origin/main`.
-- An earlier unattended deploy failed and the owner has not said to carry on.
-- A file in that range is one of:
-  - `server/src/migrations.ts`, or any other code that changes the schema or rewrites stored rows when the server starts;
+- The `ci` run for the exact commit at the tip of `origin/main` has not completed successfully.
+- A deploy hold stands. The agent writes the hold, with the commit and the time, in its own notes before it starts the script, and removes it only after the script and every check below have succeeded. A hold found at the start of a run or a relaunch means the last deploy failed or was cut short. Only the owner lifts it, by removing it himself or by telling an agent to in a conversation; nothing written on GitHub lifts it.
+- A commit in the range came from a pull request opened by an account other than the owner's.
+- A path in that list is one of:
+  - `server/src/migrations.ts`, anything under `shared/`, or any other code that changes the schema, changes or deletes stored rows in bulk, or could refuse a row that is already stored;
   - `server/src/settings.ts`, or code that needs a setting the host does not have (setting names: see [Settings](#settings));
-  - `client/src/legal/`, or code that changes what is collected, who receives it or how long it is kept;
-  - anything under `scripts/`, `azure/` or `.github/`, a `package.json`, `package-lock.json`, `CLAUDE.md` or this page;
-  - anything under `auth/`, `households/` or `allowance/` on either side, or account deletion.
-- Fewer than 25 minutes of its run are left, or another deploy is running.
+  - anything under `server/src/ports/`, `server/src/app.ts`, `server/src/index.ts`, or code that adds an outbound call or a question to the AI;
+  - `client/src/legal/`, or code that changes what is collected, who can see or receives it, or how long it is kept;
+  - anything under `scripts/`, `azure/`, `.github/` or `tooling/`, a `package.json`, `package-lock.json`, `eslint.config.js`, `CLAUDE.md` or this page;
+  - anything under `auth/`, `households/` or `allowance/` on either side, `client/src/install/`, or account deletion.
+- Fewer than 25 minutes of its run are left.
+- The newest deployment in Azure's record is not complete with status 4.
 
-**How it deploys.** `bash scripts/deploy.sh`, from a checkout at `origin/main`. The script prints the commit it fetched before it builds; if that is not the commit that was compared, the agent stops the script.
+**How it deploys.** `bash scripts/deploy.sh`, from a checkout at `origin/main`. The script prints a `Commit` line for what it fetched before it builds. The agent reads that line while the script runs; if it is missing or names another commit than the one compared, the agent stops the script. A script it stopped, or one that ended with `REFUSED:` before the upload, changed nothing on the host: the agent removes the hold it wrote and the build waits for the next run.
 
-**Afterwards** it checks that the home page shows the new build, `/api/health` answers `ok`, a signed-out request to `/api/ai-allowance` answers 401 and the direct address answers 403. If the script or a check fails, it pages the owner, does not retry and does not put an older build back, and no unattended deploy runs until he says so.
+**Afterwards** it checks that the home page shows the new build, `/api/health` answers `ok`, a signed-out request to `/api/ai-allowance` answers 401 and the direct address answers 403. If the script fails after the upload began, a check fails, or the result is not known, the hold stays: the agent pages the owner, does not retry and does not put an older build back.
 
 ### Why the zip is already built
 
