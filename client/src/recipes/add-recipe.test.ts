@@ -136,3 +136,13 @@ test('a typed recipe is checked, put right and saved, and says it uses no import
   );
   assert.deepEqual(visited, [`replace /recipes/${recipe?.id}`]);
 });
+
+test('a link and pasted text say that Google’s AI reads them, and typing does not', async () => {
+  const { text, press } = await openAdding();
+  const notice = 'Google’s Gemini AI reads what you submit here.';
+  assert.ok(text().includes(notice));
+  await press('Paste text');
+  assert.ok(text().includes(notice));
+  await press('Type it in');
+  assert.ok(!text().includes('Gemini'));
+});

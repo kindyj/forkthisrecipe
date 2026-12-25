@@ -122,3 +122,8 @@ test('the version logged is the one the screen opened with', async () => {
   await press('Save');
   assert.equal(server.box.cookings[0]?.version_id, version_id);
 });
+
+test('the change note says that Google’s AI reads it', async () => {
+  const { text } = await openLogging();
+  assert.ok(text().includes('Google’s Gemini AI reads this note and the recipe.'));
+});

@@ -67,6 +67,7 @@ function LogCooking({ recipe, way_back, onSaved }: LogCookingProps) {
           Describing a change makes a new version of the recipe, and uses one import from your
           allowance.
         </Quiet>
+        <Quiet>Google’s Gemini AI reads this note and the recipe.</Quiet>
         <AllowanceLine allowance={allowance} />
       </CookingFields>
       <Status words={is_sending ? waiting_words : undefined} />
