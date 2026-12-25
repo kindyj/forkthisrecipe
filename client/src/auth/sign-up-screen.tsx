@@ -1,8 +1,8 @@
 import { useRouter } from 'expo-router';
 
-import { LegalLinks } from '@/legal';
+import { Agreement, LegalLinks } from '@/legal';
 import { useServices } from '@/services';
-import { Form, Page, Paragraph, TextLink } from '@/ui';
+import { Form, Page, TextLink } from '@/ui';
 import { GoogleButton } from './google-button';
 
 export function SignUpScreen() {
@@ -24,9 +24,7 @@ export function SignUpScreen() {
       />
       <GoogleButton label="Sign up with Google" />
       <TextLink href="/sign-in">I already have an account</TextLink>
-      <Paragraph>
-        By creating an account or using the service you agree to the terms of use.
-      </Paragraph>
+      <Agreement />
       <LegalLinks />
     </Page>
   );

@@ -148,6 +148,7 @@ function ImportForm({ choice, field, about, waiting_words, onSubmit }: ImportFor
       <Quiet>Reading a recipe uses one import.</Quiet>
       <AllowanceLine allowance={allowance} />
       {about && <Quiet>{about}</Quiet>}
+      <Quiet>Google’s Gemini AI reads what you submit here.</Quiet>
       <Status words={is_sending ? waiting_words : undefined} />
       <Problem words={problem} />
       <Button label="Read the recipe" is_disabled={is_sending} onPress={() => void submit()} />

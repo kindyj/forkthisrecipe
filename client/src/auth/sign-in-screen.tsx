@@ -1,4 +1,4 @@
-import { LegalLinks } from '@/legal';
+import { Agreement, LegalLinks } from '@/legal';
 import { useServices } from '@/services';
 import { Form, Page, TextLink, ThemeChoice } from '@/ui';
 import { GoogleButton } from './google-button';
@@ -25,6 +25,7 @@ export function SignInScreen() {
     <Page title="Sign in to Fork This Recipe">
       <SignInForm />
       <GoogleButton label="Sign in with Google" />
+      <Agreement />
       <TextLink href="/forgot-password">Forgot your password?</TextLink>
       <TextLink href="/sign-up">Create an account</TextLink>
       <ThemeChoice />

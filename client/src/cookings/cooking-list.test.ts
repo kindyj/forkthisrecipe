@@ -31,6 +31,7 @@ test('a cooking is edited in place, and a day left alone keeps its time', async 
   const { text, type, press, server, cooking } = await openList();
   await press('Edit the cooking of January 2, 2026');
   assert.ok(text().includes('makes no new version'));
+  assert.ok(!text().includes('Gemini'), 'an edited note is not sent to the AI');
   await press('Never again');
   await type('What did you change?', '');
   await press('Save');

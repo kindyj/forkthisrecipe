@@ -33,7 +33,7 @@ async function openPublic({
 test('anybody can read a source, with its credit and whose wording it is', async () => {
   const { text, server } = await openPublic();
   for (const words of [
-    'This recipe is by Video Cook. The wording is ours, written from their video.',
+    'This recipe is by Video Cook. It was rewritten by AI from their video.',
     ...['Pancakes in five minutes', 'Fry in a hot pan.', 'Watch the original on YouTube'],
   ]) {
     assert.ok(text().includes(words), words);
@@ -119,4 +119,13 @@ test('only the server’s own form of a video address gives a video to play', ()
   ]) {
     assert.equal(readVideoId(address), undefined);
   }
+});
+
+test('the privacy policy and the terms are linked beside the removal form', async () => {
+  const { press, links } = await openPublic();
+  const legalLinks = () =>
+    links().filter(({ href }) => href === '/privacy' || href === '/terms').length;
+  assert.equal(legalLinks(), 2);
+  await press('Ask for this page to be removed');
+  assert.equal(legalLinks(), 2);
 });

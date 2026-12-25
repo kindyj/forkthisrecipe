@@ -3,6 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 
 import { RefusedError } from '@/api';
+import { LegalLinks } from '@/legal';
 import { RecipeText } from '@/recipe-content';
 import { useServices, useSessionStatus } from '@/services';
 import {
@@ -65,7 +66,7 @@ function PublicRecipe({ source, onHidden }: { source: Source; onHidden: () => vo
   return (
     <Page title={source.content.title}>
       <Paragraph>
-        {`This recipe is by ${source.creator_name ?? 'whoever made the original'}. The wording is ours, written from their ${original}.`}
+        {`This recipe is by ${source.creator_name ?? 'whoever made the original'}. It was rewritten by AI from their ${original}.`}
       </Paragraph>
       <SaveButton source={source} />
       <RecipeText content={source.content} />
@@ -79,6 +80,7 @@ function PublicRecipe({ source, onHidden }: { source: Source; onHidden: () => vo
           onPress={() => setIsAsking(true)}
         />
       )}
+      <LegalLinks />
       <TextLink href="/">Fork This Recipe home</TextLink>
     </Page>
   );
