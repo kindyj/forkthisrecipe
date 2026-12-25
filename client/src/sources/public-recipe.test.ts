@@ -5,6 +5,7 @@ import { createElement } from 'react';
 
 import {
   DESKTOP_WIDTH,
+  handed_over,
   memoryStorage,
   offline,
   openScreen,
@@ -101,6 +102,28 @@ test('an address that is not https is shown as words and leads nowhere', async (
   const { text, hasButton } = await openPublic({ source });
   assert.ok(text().includes('By Video Cook') && text().includes('Open the original page'));
   assert.ok(!hasButton('By Video Cook') && !hasButton('Open the original page'));
+});
+
+test('a Facebook reel is credited and linked, with no player on either platform', async () => {
+  const url = 'https://www.facebook.com/reel/100200300400500';
+  const creator_url = 'https://www.facebook.com/cook.example';
+  const source = { ...VIDEO, kind: 'web' as const, url, creator_url };
+  const website = await openPublic({ source });
+  await website.press('By Video Cook');
+  await website.press('Open the original page');
+  assert.deepEqual(website.browser.left_for, [creator_url, url]);
+
+  const server = smallServer();
+  server.box.sources.push(source);
+  const params = { source_id: source.source_id };
+  const app = await openScreen(createElement(PublicRecipeScreen), { server, params });
+  await app.press('Open the original page');
+  assert.deepEqual(handed_over.opened, [url]);
+
+  for (const { hasButton, frames } of [website, app]) {
+    assert.ok(!hasButton('Play the video here'));
+    assert.deepEqual(frames(), []);
+  }
 });
 
 test('a recipe’s words are only ever text', async () => {

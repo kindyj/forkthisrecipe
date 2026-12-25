@@ -65,6 +65,55 @@ for (const [link, canonical_url] of [
   });
 }
 
+const REEL = 'https://www.facebook.com/reel/100200300400500';
+
+for (const [link, canonical_url] of [
+  [REEL, REEL],
+  [`${REEL}/?fs=e&rdid=abc&share_url=https%3A%2F%2Fwww.facebook.com%2Fshare%2Fr%2Fabc%2F`, REEL],
+  ['https://facebook.com/reel/100200300400500#x', REEL],
+  ['https://m.facebook.com/reel/100200300400500/', REEL],
+  ['https://EN-GB.Facebook.com./reel/100200300400500', REEL],
+  ['https://www.facebook.com/reels/100200300400500/', REEL],
+  ['https://www.facebook.com/watch/?v=100200300400500&ref=sharing', REEL],
+  ['https://www.facebook.com/video.php?v=100200300400500', REEL],
+  ['https://www.facebook.com/cook.example/videos/100200300400500/', REEL],
+  ['https://www.facebook.com/cook.example/videos/lentil-soup/100200300400500/', REEL],
+  [
+    'https://m.facebook.com/share/r/1AbCdEfGhI/?mibextid=xyz',
+    'https://www.facebook.com/share/r/1AbCdEfGhI',
+  ],
+  ['https://www.facebook.com/share/v/1AbCdEfGhI/', 'https://www.facebook.com/share/v/1AbCdEfGhI'],
+  ['https://fb.watch/aBc-1_2/?mibextid=xyz', 'https://fb.watch/aBc-1_2'],
+] as const) {
+  test(`${link} is the reel ${canonical_url}`, () => {
+    assert.deepEqual(readLink(link), { kind: 'web', canonical_url });
+  });
+}
+
+for (const link of [
+  'https://www.facebook.com/',
+  'https://www.facebook.com/cook.example',
+  'https://www.facebook.com/cook.example/videos/',
+  'https://www.facebook.com/cook.example/posts/100200300400500',
+  'https://www.facebook.com/groups/1/posts/100200300400500',
+  'https://www.facebook.com/share/p/1AbCdEfGhI/',
+  'https://www.facebook.com/share/r/',
+  'https://www.facebook.com/reel/',
+  'https://www.facebook.com/reel/abc',
+  'https://www.facebook.com/watch/',
+  'https://www.facebook.com/login/?next=https%3A%2F%2Fwww.facebook.com%2Freel%2F100200300400500',
+  'https://fb.watch/',
+]) {
+  test(`${link} is no reel`, () => {
+    assert.match(JSON.stringify(readLink(link)), /does not lead to one reel or video/);
+  });
+}
+
+test('a site whose name only ends like Facebook’s is a page', () => {
+  const canonical_url = 'https://notfacebook.com/reel/100200300400500';
+  assert.deepEqual(readLink(canonical_url), { kind: 'web', canonical_url });
+});
+
 for (const link of [
   'https://www.tiktok.com/@cook/video/123',
   'https://vm.tiktok.com/abc/',

@@ -54,31 +54,34 @@ A reply called **Recipe** is `recipeSchema`: the recipe's place in the box, its 
 - `source.title` is the video's or page's own title. The recipe's title is `current_version.content.title`, repeated as `title`.
 - A video can take the AI a minute, so an import can take that long to answer. Pasted text, a page, a rewrite and a check can take 40 seconds.
 
-| Status | Message                                                                                  | When                                                  |
-| ------ | ---------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| 400    | `That is not a link. Paste the whole address, starting with https://.`                   | Import: not `https:`, or with a password or port      |
-| 400    | `Links from TikTok and Instagram do not work yet. So far only YouTube and web pages do.` | Import                                                |
-| 400    | `That YouTube link does not lead to one video. Paste the link of the video.`             | Import: a channel, a playlist, YouTube Music          |
-| 404    | `That recipe is not in your recipe box.`                                                 | Any `:recipe_id`                                      |
-| 404    | `That version is not in your recipe box.`                                                | Any `:version_id`, and a `version_id` in a request    |
-| 409    | `That id belongs to a version of another recipe.`                                        | Adding a version                                      |
-| 409    | `You left the household before this was saved. Try again.`                               | The member moved during the wait for a page or the AI |
-| 410    | `This recipe was taken off the site on request, so it cannot be added.`                  | Import of a hidden source the household does not have |
-| 422    | `No recipe was found there. You can type it in instead.`                                 | Import and pasted text. It is counted as a use        |
-| 422    | `That page could not be read. Check the link, or paste the recipe as text instead.`      | Import of a web page. Not counted                     |
-| 429    | `Too many attempts. Wait a while and try again.`                                         | Over 30 imports and pastes an hour from one address   |
-| 429    | `Too many attempts. Wait a while and try again.`                                         | Over 30 checks an hour from one address               |
-| 429    | See [AI allowance](#ai-allowance)                                                        | Import, pasted text and a check                       |
-| 503    | `Reading recipes with AI is not set up yet. You can type the recipe in instead.`         | Import and pasted text, with no key on the server     |
-| 503    | `The AI could not read that just now. Try again later, or type the recipe in.`           | Import and pasted text                                |
-| 503    | `The version was not checked, because AI is not set up yet.`                             | A check, with no key on the server                    |
-| 503    | `The AI could not check this version just now. Try again later.`                         | A check                                               |
+| Status | Message                                                                                                                                            | When                                                              |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| 400    | `That is not a link. Paste the whole address, starting with https://.`                                                                             | Import: not `https:`, or with a password or port                  |
+| 400    | `Links from TikTok and Instagram do not work yet. So far only YouTube and web pages do.`                                                           | Import                                                            |
+| 400    | `That YouTube link does not lead to one video. Paste the link of the video.`                                                                       | Import: a channel, a playlist, YouTube Music                      |
+| 400    | `That Facebook link does not lead to one reel or video. Paste the link of the reel.`                                                               | Import: a profile, a post, a group. Also when a link leads to one |
+| 404    | `That recipe is not in your recipe box.`                                                                                                           | Any `:recipe_id`                                                  |
+| 404    | `That version is not in your recipe box.`                                                                                                          | Any `:version_id`, and a `version_id` in a request                |
+| 409    | `That id belongs to a version of another recipe.`                                                                                                  | Adding a version                                                  |
+| 409    | `You left the household before this was saved. Try again.`                                                                                         | The member moved during the wait for a page or the AI             |
+| 410    | `This recipe was taken off the site on request, so it cannot be added.`                                                                            | Import of a hidden source the household does not have             |
+| 422    | `No recipe was found there. You can type it in instead.`                                                                                           | Import and pasted text. It is counted as a use                    |
+| 422    | `That page could not be read. Check the link, or paste the recipe as text instead.`                                                                | Import of a web page. Not counted                                 |
+| 422    | `That Facebook reel could not be read. It may be private, need a sign-in or have no caption. Check the link, or paste the recipe as text instead.` | Import of a reel, whatever the reason. Not counted                |
+| 429    | `Too many attempts. Wait a while and try again.`                                                                                                   | Over 30 imports and pastes an hour from one address               |
+| 429    | `Too many attempts. Wait a while and try again.`                                                                                                   | Over 30 checks an hour from one address                           |
+| 429    | See [AI allowance](#ai-allowance)                                                                                                                  | Import, pasted text and a check                                   |
+| 503    | `Reading recipes with AI is not set up yet. You can type the recipe in instead.`                                                                   | Import and pasted text, with no key on the server                 |
+| 503    | `The AI could not read that just now. Try again later, or type the recipe in.`                                                                     | Import and pasted text                                            |
+| 503    | `The version was not checked, because AI is not set up yet.`                                                                                       | A check, with no key on the server                                |
+| 503    | `The AI could not check this version just now. Try again later.`                                                                                   | A check                                                           |
 
 Both kinds of 429 carry a `Retry-After` header in seconds.
 
 ### Links
 
 - **YouTube:** `youtube.com/watch?v=`, `youtube.com/shorts/`, `m.youtube.com` and `youtu.be/` all lead to the source `https://www.youtube.com/watch?v=<id>`.
+- **Facebook:** `facebook.com/reel/<id>`, `/reels/<id>`, `/watch/?v=<id>`, `/video.php?v=<id>` and `/<creator>/videos/…/<id>`, on any `facebook.com` host, are the source `https://www.facebook.com/reel/<id>`, of kind `web`. The short links `facebook.com/share/r/`, `facebook.com/share/v/` and `fb.watch/` are followed to it, and only within Facebook. Any other Facebook link is refused.
 - **Web:** two links are the same source when they match after the fragment, `utm_*`, `fbclid` and `gclid` are dropped, the host is lower-cased and slashes at the end of the path are removed: `https://example.com/pancakes`, not `…/pancakes/`.
 - **A web link is followed before the AI is asked,** and the source is kept under the address it leads to, in the same form. Two links that lead to one page share its source. A link that leads to a YouTube video is that video's, and one that leads to TikTok or Instagram gets their 400.
 - **A hidden page stays hidden with any query and with or without a slash at its end,** both for the link that was sent and for the address it leads to: 410. Only at the top of a site, as in `https://example.com/?p=123`, does the query tell pages apart. A household gets its own recipe instead of the 410 if it saved the refused address itself. Below the top of a site it also does if it saved another address of the page that is itself hidden, and every parameter of one address's query is in the other's with the same value: `/pancakes` answers for `/pancakes?a=1`, but `?id=1` does not for `?id=2`. A saved address that is not hidden does not answer for another one. A source that is not hidden stays available to import.
@@ -165,12 +168,16 @@ A **use** is one paid question to the AI: a link the site had not read, pasted t
 
 - **The AI is Google's Gemini, over plain HTTPS with no SDK** (`server/src/ports/gemini-recipe-ai.ts`). A video is sent by its address and nothing of it is stored. **Neither this request nor the older `responseMimeType` with `responseSchema` has been tried against the live API yet.** The body is made in one function, `geminiBody`, so that the form is easy to switch.
 - **A web page is read by the server itself** (`https-page-reader.ts`) and reduced to its recipe data or its text before the AI sees it. It connects only to public addresses, checked as it connects.
+- **A reel is read by the same page reader, with its limits and under its own name as `User-Agent`** (`facebook-page.ts`). The AI gets the caption, never the video. The caption and the creator's name are in the page's `og:title`, whose shape is Facebook's to change: on 2026-12-25, 13 of 16 videos tried had their whole caption there, the longest 1,453 characters, and Facebook showed the other three to no visitor. Longer captions are untried. A reel has no title of its own, so its source has the recipe's.
+- **A site that keeps its text somewhere of its own is a `PageSite`** in `page-site.ts`: its hosts, and how to read a page of it.
 - **A video's title and creator come from YouTube's oEmbed.** If that fails the import still works, with the recipe's own title and the link as the credit.
 - What a video, a page or a member's text says is given to the AI as content to read and never as instructions, and its answer is checked against `recipeContentSchema` before it is kept.
 
 ## Not built
 
 - Links from TikTok and Instagram.
+- Playing a Facebook reel on a recipe's page. The page links to it.
+- Reading a reel whose recipe is only spoken or shown, and not in its caption.
 - Trying the AI again on a cooking that is saved without a version.
 - Deleting a single version, or searching and sorting the box.
 - Showing a hidden source again, reading removal requests, and mail about one. They are rows in `removal_requests`.

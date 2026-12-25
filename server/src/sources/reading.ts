@@ -11,7 +11,7 @@ import {
   type ReadOutcome,
 } from '../ports/index.ts';
 import { ReplyError } from '../reply-error.ts';
-import { readLink, type ReadableLink } from './links.ts';
+import { isFacebookHost, readLink, type ReadableLink } from './links.ts';
 import { findSourceByUrl, insertSource, isPageHidden } from './sources.ts';
 
 export type SourceReaderOptions = Ports & AllowanceOptions;
@@ -102,7 +102,7 @@ export function sourceReader(options: SourceReaderOptions): ReadSource {
     if (kept) return kept;
     if (link.kind === 'youtube') return readOnce(link, member, videoAsker(options, link));
 
-    const page = await page_reader.readPage(link.canonical_url).catch(refusePage);
+    const page = await page_reader.readPage(link.canonical_url).catch(pageRefuser(link));
     const final_link = parseLink(page.url);
     if (final_link.kind === 'youtube') return readSource(final_link, member);
     return findKept(database, final_link) ?? readOnce(final_link, member, pageAsker(options, page));
@@ -133,12 +133,14 @@ function pageAsker(options: SourceReaderOptions, page: Page): AskAi {
 }
 
 /** One answer for every reason, so that it tells nothing about what is at the address. */
-function refusePage(error: unknown): never {
-  if (!(error instanceof PageError)) throw error;
-  throw new ReplyError(
-    422,
-    'That page could not be read. Check the link, or paste the recipe as text instead.',
-  );
+function pageRefuser({ canonical_url }: ReadableLink): (error: unknown) => never {
+  const what = isFacebookHost(new URL(canonical_url).hostname)
+    ? 'That Facebook reel could not be read. It may be private, need a sign-in or have no caption.'
+    : 'That page could not be read.';
+  return (error) => {
+    if (!(error instanceof PageError)) throw error;
+    throw new ReplyError(422, `${what} Check the link, or paste the recipe as text instead.`);
+  };
 }
 
 /** The recipe the AI read, or a 422 when there was none. */

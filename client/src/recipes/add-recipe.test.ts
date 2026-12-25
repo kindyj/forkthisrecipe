@@ -33,6 +33,11 @@ test('a link is imported, and its recipe opens in place of the form', async () =
   assert.deepEqual(visited, [`replace /recipes/${id}`]);
 });
 
+test('the link field says what kinds of link work', async () => {
+  const { text } = await openAdding();
+  assert.ok(text().includes('A YouTube video, a Facebook reel or a web page with a recipe.'));
+});
+
 test('while a link is read it says so, with no percentage, and cannot be sent twice', async () => {
   const server = smallServer();
   let finish = () => {};

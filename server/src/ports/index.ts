@@ -18,7 +18,9 @@ export interface Ports {
   video_facts: VideoFactsReader;
 }
 
+export { FACEBOOK_HOSTS } from './facebook-page.ts';
 export { PageError } from './page-reader.ts';
+export { isWithinAny } from './page-site.ts';
 export { AiNotSetUpError, AiSentError } from './recipe-ai.ts';
 export type {
   AiSpend,
