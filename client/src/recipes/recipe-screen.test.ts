@@ -1,0 +1,144 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { createElement } from 'react';
+
+import {
+  handed_over,
+  offline,
+  openScreen,
+  smallBrowser,
+  smallServer,
+  VIDEO,
+} from '../testing/index.ts';
+import { RecipeScreen } from './index.ts';
+
+type Server = ReturnType<typeof smallServer>;
+
+async function openRecipe(server: Server, recipe_id: string, is_website = true) {
+  const browser = smallBrowser();
+  const screen = await openScreen(createElement(RecipeScreen), {
+    ...{ token: 'token-1', server, params: { recipe_id } },
+    ...(is_website && { browser }),
+  });
+  return { browser, ...screen };
+}
+
+test('a typed recipe shows all it says, and has nothing to credit or share', async () => {
+  const server = smallServer();
+  const { id } = server.box.seedRecipe();
+  const { text, links, hasButton } = await openRecipe(server, id);
+  for (const words of [
+    ...['Pancakes', 'Our version: version 1', 'Serves 4 · Cooking 1 h 20 min'],
+    ...['200 g  flour', 'salt (a pinch)', '1. Mix everything.', '2. Fry in a hot pan.'],
+  ]) {
+    assert.ok(text().includes(words), `${words} in ${text()}`);
+  }
+  assert.ok(!text().includes('Where it came from'));
+  assert.ok(!hasButton('Share'));
+  assert.deepEqual(
+    links().map(({ label, href }) => [label, href]),
+    [
+      ['Recipe box', '/'],
+      ['I cooked this', `/recipes/${id}/cook`],
+      ['Fork it', `/recipes/${id}/edit`],
+      ['Versions (1)', `/recipes/${id}/versions`],
+      ['Cookings (0)', `/recipes/${id}/cookings`],
+    ],
+  );
+});
+
+test('an imported recipe credits its creator, and leads to them and to the original', async () => {
+  const server = smallServer();
+  const { id } = server.box.seedRecipe(undefined, VIDEO);
+  const { text, press, browser } = await openRecipe(server, id);
+  assert.ok(text().includes('Pancakes in five minutes'));
+  await press('By Video Cook');
+  await press('Watch the original on YouTube');
+  assert.deepEqual(browser.left_for, [VIDEO.creator_url, VIDEO.url]);
+});
+
+test('sharing copies the address of the public page, or shows it when it cannot', async () => {
+  const server = smallServer();
+  const { id } = server.box.seedRecipe(undefined, VIDEO);
+  const { text, press, browser } = await openRecipe(server, id);
+  const address = `https://example.test/r/${VIDEO.source_id}`;
+  await press('Share');
+  assert.deepEqual(browser.copied, [address]);
+  assert.ok(text().includes(`Copied ${address}`));
+  browser.copyText = () => Promise.reject(new Error('Refused.'));
+  await press('Share');
+  assert.ok(text().includes(`Copy this address to share it: ${address}`));
+});
+
+test('the iPhone app shares through the system, opens links there, and has no player', async () => {
+  const server = smallServer();
+  const { id } = server.box.seedRecipe(undefined, VIDEO);
+  const { press, hasButton } = await openRecipe(server, id, false);
+  await press('Share');
+  await press('Watch the original on YouTube');
+  assert.deepEqual(handed_over.shared, [`https://example.test/r/${VIDEO.source_id}`]);
+  assert.deepEqual(handed_over.opened, [VIDEO.url]);
+  assert.ok(!hasButton('Play the video here'));
+});
+
+test('a recipe whose source was taken down keeps its credit, and cannot be shared', async () => {
+  const server = smallServer();
+  const { id } = server.box.seedRecipe(undefined, { ...VIDEO, is_hidden: true });
+  const { text, hasButton } = await openRecipe(server, id);
+  assert.ok(text().includes('Pancakes in five minutes'));
+  assert.ok(!hasButton('Share'));
+});
+
+for (const [press_label, state, words] of [
+  ['Done: Less salt', 'done', 'Marked as done.'],
+  ['Dismiss: Less salt', 'dismissed', 'Dismissed.'],
+] as const) {
+  test(`a note for next time that is ${state} goes, and one press brings it back`, async () => {
+    const server = smallServer();
+    const { id } = server.box.seedRecipe();
+    const cooking = server.box.seedCooking(id, { next_time_note: 'Less salt' });
+    const { text, press, passTime, hasButton } = await openRecipe(server, id);
+    assert.ok(text().includes('To try this time Less salt From January 2, 2026'));
+    await press(press_label);
+    assert.equal(cooking.next_time_state, state);
+    assert.ok(text().includes(words) && !text().includes('Less salt'));
+
+    await press('Undo');
+    assert.equal(cooking.next_time_state, 'open');
+    assert.ok(text().includes('Less salt') && !hasButton('Undo'));
+
+    await press(press_label);
+    await passTime(10_000);
+    assert.ok(!hasButton('Undo'));
+    assert.equal(cooking.next_time_state, state);
+  });
+}
+
+test('a note that could not be put away stays, and says why', async () => {
+  const server = smallServer();
+  const { id } = server.box.seedRecipe();
+  server.box.seedCooking(id, { next_time_note: 'Less salt' });
+  const { text, press, hasButton } = await openRecipe(server, id);
+  server.failure = offline;
+  await press('Done: Less salt');
+  assert.ok(text().includes('Less salt') && text().includes('cannot be reached'));
+  assert.ok(!hasButton('Undo'));
+});
+
+test('a recipe is removed only after a second press', async () => {
+  const server = smallServer();
+  const { id } = server.box.seedRecipe();
+  const { text, press, visited } = await openRecipe(server, id);
+  await press('Remove from our box');
+  assert.ok(text().includes('cannot be undone'));
+  assert.equal(server.box.recipes.length, 1);
+  await press('Remove it for good');
+  assert.equal(server.box.recipes.length, 0);
+  assert.deepEqual(visited, ['dismissTo /']);
+});
+
+test('a recipe that is not in the box says so', async () => {
+  const { text } = await openRecipe(smallServer(), 'nothing');
+  assert.ok(text().includes('That recipe is not in your recipe box.'));
+});

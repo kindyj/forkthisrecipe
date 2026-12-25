@@ -34,6 +34,11 @@ test('settings list the household, and invite somebody to it', async () => {
   assert.ok(text().includes('Sent to bob@example.test'));
 });
 
+test('settings say how many imports are left', async () => {
+  const { text } = await openSettings();
+  assert.ok(text().includes('3 of 5 free imports left this month'));
+});
+
 test('settings lead to the privacy policy, the terms and signing out', async () => {
   const { text, press, session } = await openSettings();
   assert.ok(text().includes('Privacy policy') && text().includes('Terms of use'));

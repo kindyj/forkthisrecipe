@@ -21,12 +21,24 @@ const layout = createElement(RootLayout);
 
 test('a signed-out visitor is sent to sign in when the app opens', async () => {
   const { text } = await openScreen(layout, { is_app_start: true });
-  assert.equal(text(), 'blocked, go to  sign-in sign-in sign-up forgot-password check-your-email');
+  assert.equal(
+    text(),
+    'blocked, go to  sign-in sign-in sign-up forgot-password check-your-email r/[source_id]',
+  );
 });
 
 test('a signed-in member opens the app at home, not at the screens for signing in', async () => {
   const { text } = await openScreen(layout, { token: 'token-1', is_app_start: true });
-  assert.equal(text(), 'index settings blocked, go to  index');
+  const recipe = 'recipes/[recipe_id]';
+  const recipe_screens = ['index', 'cook', 'cookings', 'edit', 'versions/index'];
+  assert.deepEqual(text().split(' blocked, go to  index '), [
+    [
+      'index add-recipe',
+      ...[...recipe_screens, 'versions/[version_id]'].map((name) => `${recipe}/${name}`),
+      'settings',
+    ].join(' '),
+    'r/[source_id]',
+  ]);
 });
 
 test('the layout looks for a new build of the website, and offers it above the screens', async () => {

@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { createElement } from 'react';
+
+import {
+  memoryStorage,
+  offline,
+  openScreen,
+  smallBrowser,
+  smallServer,
+  VIDEO,
+} from '../testing/index.ts';
+import { PublicRecipeScreen } from './index.ts';
+import { readVideoId } from './youtube-player.tsx';
+
+async function openPublic({
+  token,
+  source = VIDEO,
+}: { token?: string; source?: typeof VIDEO } = {}) {
+  const server = smallServer();
+  server.box.sources.push(structuredClone(source));
+  const texts = new Map<string, string>();
+  const browser = smallBrowser();
+  const screen = await openScreen(createElement(PublicRecipeScreen), {
+    ...{ server, browser, storage: memoryStorage(texts) },
+    params: { source_id: source.source_id },
+    ...(token && { token }),
+  });
+  return { server, texts, browser, ...screen };
+}
+
+test('anybody can read a source, with its credit and whose wording it is', async () => {
+  const { text, server } = await openPublic();
+  for (const words of [
+    'This recipe is by Video Cook. The wording is ours, written from their video.',
+    ...['Pancakes in five minutes', 'Fry in a hot pan.', 'Watch the original on YouTube'],
+  ]) {
+    assert.ok(text().includes(words), words);
+  }
+  assert.equal(server.requests[0]?.token, null);
+});
+
+test('a member saves it by its link, and it opens in their box', async () => {
+  const { press, visited, server } = await openPublic({ token: 'token-1' });
+  await press('Save to my recipe box');
+  const { id } = server.box.recipes[0] ?? {};
+  assert.deepEqual(server.writes()[0]?.body, { id, url: VIDEO.url });
+  assert.deepEqual(visited, [`push /recipes/${id}`]);
+});
+
+test('a visitor is sent to sign up, and the device remembers what they wanted', async () => {
+  const { press, visited, texts, server } = await openPublic();
+  await press('Save to my recipe box');
+  assert.deepEqual(visited, ['push /sign-up']);
+  assert.equal(texts.get('wanted_source_id'), VIDEO.source_id);
+  assert.deepEqual(server.writes(), []);
+});
+
+test('asking for removal needs a reason, takes no address, and hides the page', async () => {
+  const { text, type, press, server } = await openPublic();
+  await press('Ask for this page to be removed');
+  await press('Remove this page');
+  assert.ok(text().includes('Write a few words about why.'));
+  await type('Why should it be removed?', 'It is my recipe.');
+  await type('Your email address', 'ada');
+  await press('Remove this page');
+  assert.ok(text().includes('Enter a whole email address, or leave it empty.'));
+  assert.deepEqual(server.writes(), []);
+
+  await type('Your email address', '');
+  await press('Remove this page');
+  assert.deepEqual(server.writes()[0]?.body, {
+    address: VIDEO.url,
+    reason: 'It is my recipe.',
+    contact_email: null,
+  });
+  assert.ok(text().includes('This page is hidden now'));
+});
+
+test('a hidden or unknown source is not available, and no answer is said to be that', async () => {
+  const { text } = await openPublic({ source: { ...VIDEO, is_hidden: true } });
+  assert.ok(text().includes('This recipe is not available'));
+
+  const server = smallServer();
+  server.failure = offline;
+  const params = { source_id: VIDEO.source_id };
+  const lost = await openScreen(createElement(PublicRecipeScreen), { server, params });
+  assert.ok(lost.text().includes('cannot be reached'));
+  assert.ok(!lost.text().includes('not available'));
+});
+
+test('an address that is not https is shown as words and leads nowhere', async () => {
+  const source = {
+    ...VIDEO,
+    kind: 'web' as const,
+    url: 'javascript:alert(1)',
+    creator_url: 'http://plain.example.com/',
+  };
+  const { text, hasButton } = await openPublic({ source });
+  assert.ok(text().includes('By Video Cook') && text().includes('Open the original page'));
+  assert.ok(!hasButton('By Video Cook') && !hasButton('Open the original page'));
+});
+
+test('a recipe’s words are only ever text', async () => {
+  const words = '<a href="https://bad.example.com">https://bad.example.com</a>';
+  const source = { ...VIDEO, content: { ...VIDEO.content, description: words } };
+  const { text, links } = await openPublic({ source });
+  assert.ok(text().includes(words));
+  assert.ok(links().every(({ href }) => href?.startsWith('/')));
+});
+
+test('only the server’s own form of a video address gives a video to play', () => {
+  assert.equal(readVideoId(VIDEO.url), 'abcdefghijk');
+  for (const address of [
+    `${VIDEO.url}&list=1`,
+    'https://www.youtube.com/watch?v=short',
+    'https://evil.example.com/watch?v=abcdefghijk',
+  ]) {
+    assert.equal(readVideoId(address), undefined);
+  }
+});

@@ -1,0 +1,92 @@
+import type { Recipe } from '@forkthisrecipe/shared';
+import { useRouter } from 'expo-router';
+import { useState } from 'react';
+
+import { NextTimeNotes } from '@/cookings';
+import { RecipeText, useRecipe } from '@/recipe-content';
+import { useServices } from '@/services';
+import { ShareButton, SourceCredit } from '@/sources';
+import {
+  Button,
+  Form,
+  Heading,
+  LinkButton,
+  LoadingPage,
+  LoadProblem,
+  Page,
+  Paragraph,
+  Quiet,
+} from '@/ui';
+
+const WAY_BACK = { href: '/', label: 'Recipe box' } as const;
+
+/** What the household cooks from now, below what it wanted to try next. */
+export function RecipeScreen() {
+  const { recipe, problem, reload } = useRecipe();
+  if (!recipe) {
+    const waiting = { title: 'Recipe', way_back: WAY_BACK, problem };
+    return <LoadingPage {...waiting} onRetry={() => void reload()} />;
+  }
+  const { id, source, current_version, times_cooked } = recipe;
+  return (
+    <Page title={recipe.title} way_back={WAY_BACK}>
+      {problem && <LoadProblem words={problem} onRetry={() => void reload()} />}
+      <Quiet>{`Our version: version ${current_version.version_number}`}</Quiet>
+      <NextTimeNotes
+        key={id}
+        notes={recipe.open_next_time_notes}
+        open_count={recipe.open_next_time_count}
+        onChange={reload}
+      />
+      <LinkButton href={`/recipes/${id}/cook`} label="I cooked this" />
+      <RecipeText content={current_version.content} />
+      {source && <SourceCredit source={source} />}
+      <Heading>What we did with it</Heading>
+      <LinkButton href={`/recipes/${id}/edit`} label="Fork it" tone="plain" />
+      <Quiet>Make your own version. This one is kept.</Quiet>
+      <LinkButton
+        href={`/recipes/${id}/versions`}
+        label={`Versions (${newestNumber(recipe)})`}
+        tone="plain"
+      />
+      <LinkButton
+        href={`/recipes/${id}/cookings`}
+        label={`Cookings (${times_cooked})`}
+        tone="plain"
+      />
+      {source && !source.is_hidden && <ShareButton source_id={source.source_id} />}
+      <RemoveRecipe recipe_id={id} />
+    </Page>
+  );
+}
+
+/** Versions are numbered from 1 and none is ever deleted, so the newest one's number counts them. */
+const newestNumber = ({ versions, current_version }: Recipe) =>
+  versions[0]?.version_number ?? current_version.version_number;
+
+function RemoveRecipe({ recipe_id }: { recipe_id: string }) {
+  const { api } = useServices();
+  const router = useRouter();
+  const [is_asking, setIsAsking] = useState(false);
+
+  if (!is_asking) {
+    return <Button label="Remove from our box" tone="plain" onPress={() => setIsAsking(true)} />;
+  }
+  return (
+    <>
+      <Paragraph>
+        Every version and cooking of this recipe is deleted, for everybody in your household. This
+        cannot be undone.
+      </Paragraph>
+      <Form
+        submit_label="Remove it for good"
+        tone="danger"
+        onSubmit={async () => {
+          await api.removeRecipe(recipe_id);
+          router.dismissTo('/');
+        }}
+      />
+      <Button label="Keep it" tone="plain" onPress={() => setIsAsking(false)} />
+    </>
+  );
+}
