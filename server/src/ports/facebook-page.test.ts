@@ -23,12 +23,16 @@ const escape = (text: string) =>
     .replaceAll('🍲', '&#x1f372;')
     .replaceAll('•', '&#x2022;');
 
-function facebookHtml(properties: { title?: string; description?: string; url?: string }): string {
+function facebookHtml(
+  properties: { title?: string; description?: string; url?: string },
+  owners: string[] = [],
+): string {
   const tags = Object.entries(properties).map(
     ([name, value]) => `<meta property="og:${name}" content="${escape(value)}" />`,
   );
   return `<!DOCTYPE html><html><head><title>Facebook</title>${tags.join('')}</head>
-    <body><div>Log in</div><script>{"message":"not this"}</script></body></html>`;
+    <body><div>Log in</div><script>{"message":"not this"}</script>
+    ${owners.map((name) => `<script>{"video_owner":{"id":"1","name":${JSON.stringify(name)}}}</script>`).join('')}</body></html>`;
 }
 
 const READ_CAPTION = `Lentil soup for a cold day 🍲
@@ -68,6 +72,38 @@ test('a short caption is not cut off in the description either', () => {
   assert.equal(pageFromFacebook(html).text, 'Toast.');
 });
 
+for (const [caption, description, text] of [
+  ['Toast.\nMix.\n', 'Toast.\nMix.', 'Toast.\nMix.'],
+  ['Toast | jam.\nMix.\n', 'Toast | jam.\nMix.', 'Toast | jam.\nMix.'],
+  ['Toast | jam.\nMix.\n', 'Toast...', 'Toast | jam.\nMix.'],
+] as const) {
+  test(`the creator comes after ${JSON.stringify(caption)}, begun as ${JSON.stringify(description)}`, () => {
+    const page = pageFromFacebook(
+      facebookHtml({ title: `9 views | ${caption} | Cook Example`, description }),
+    );
+    assert.deepEqual([page.text, page.author_name], [text, 'Cook Example']);
+  });
+}
+
+test('a caption with no creator after it is kept whole', () => {
+  const page = pageFromFacebook(
+    facebookHtml({ title: 'Toast | jam.', description: 'Toast | jam.' }),
+  );
+  assert.deepEqual([page.text, page.author_name], ['Toast | jam.', null]);
+});
+
+for (const [owners, text, author_name] of [
+  [['Other Cook', 'Cook "Ex" | Example '], 'Toast | jam.', 'Cook "Ex" | Example'],
+  [['Example', 'Cook "Ex" | Example'], 'Toast | jam.', 'Cook "Ex" | Example'],
+  [['Other Cook'], 'Toast | jam. | Cook "Ex"', 'Example'],
+] as const) {
+  test(`the creator is ${author_name} when the page names ${owners.join(' and ')}`, () => {
+    const title = 'Toast | jam. | Cook "Ex" | Example ';
+    const page = pageFromFacebook(facebookHtml({ title, description: 'Toast...' }, [...owners]));
+    assert.deepEqual([page.text, page.author_name], [text, author_name]);
+  });
+}
+
 for (const [name, properties] of Object.entries({
   'asks for a sign-in': {
     title: 'Log in or sign up to view',
@@ -106,7 +142,14 @@ test('a caption has the limit of any page', () => {
   assert.equal(pageFromFacebook(html).text.length, 30_000);
 });
 
-for (const piece of ['<meta ', '<meta property="og:title" ', '<meta content="', '" | "', '&']) {
+for (const piece of [
+  '<meta ',
+  '<meta property="og:title" ',
+  '<meta content="',
+  '" | "',
+  '&',
+  '"video_owner":{',
+]) {
   test(
     `a page of nothing but ${JSON.stringify(piece)} is read in good time`,
     { timeout: 5000 },

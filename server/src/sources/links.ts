@@ -4,14 +4,15 @@ export type ReadableLink = { kind: 'youtube' | 'web'; canonical_url: string };
 
 const VIDEO_ID = /^[\w-]{11}$/;
 const YOUTUBE_HOSTS = ['youtube.com', 'www.youtube.com', 'm.youtube.com'];
-const FACEBOOK_VIDEO_ID = /^\d{5,20}$/;
+const FACEBOOK_VIDEO_ID = /^[1-9]\d{4,19}$/;
 const SHARE_CODE = /^[\w-]{1,100}$/;
+const FB_WATCH_PATH = /^(?:v\/)?[\w-]{2,100}$/;
+const REEL_START = 'https://www.facebook.com/reel/';
 const NOT_YET_HOSTS = ['tiktok.com', 'instagram.com', 'instagr.am'];
 const TRACKING_PARAMETER = /^(?:utm_.*|fbclid|gclid)$/i;
 
 const NOT_A_LINK = 'That is not a link. Paste the whole address, starting with https://.';
-const NOT_YET =
-  'Links from TikTok and Instagram do not work yet. So far only YouTube and web pages do.';
+const NOT_YET = 'Links from TikTok and Instagram do not work yet.';
 const NOT_A_VIDEO = 'That YouTube link does not lead to one video. Paste the link of the video.';
 const NOT_A_REEL =
   'That Facebook link does not lead to one reel or video. Paste the link of the reel.';
@@ -55,6 +56,11 @@ export function isFacebookHost(host: string): boolean {
   return isWithinAny(host, FACEBOOK_HOSTS);
 }
 
+/** Whether an address is a short link on Facebook, which only leads to the address of a reel. */
+export function isShortReelLink({ canonical_url }: ReadableLink): boolean {
+  return isFacebookHost(new URL(canonical_url).hostname) && !canonical_url.startsWith(REEL_START);
+}
+
 /**
  * The one address of a reel or video, which Facebook answers for both, or of the short link that
  * leads to it. Its mobile site is left out, because it asks every visitor to sign in.
@@ -63,7 +69,8 @@ function findReelUrl(url: URL, host: string): string | undefined {
   const parts = url.pathname.split('/').filter(Boolean);
   const [first = '', second = '', third = ''] = parts;
   if (isWithinAny(host, ['fb.watch'])) {
-    return SHARE_CODE.test(first) ? `https://fb.watch/${first}` : undefined;
+    const path = parts.join('/');
+    return FB_WATCH_PATH.test(path) ? `https://fb.watch/${path}` : undefined;
   }
   if (first === 'share') {
     const is_video = ['r', 'v'].includes(second) && SHARE_CODE.test(third);
@@ -74,9 +81,7 @@ function findReelUrl(url: URL, host: string): string | undefined {
   else if (first === 'watch' || first === 'video.php') video_id = url.searchParams.get('v');
   // `/<creator>/videos/<id>`, or with words from the caption before the id.
   else if (second === 'videos') video_id = parts[3] ?? third;
-  return video_id && FACEBOOK_VIDEO_ID.test(video_id)
-    ? `https://www.facebook.com/reel/${video_id}`
-    : undefined;
+  return video_id && FACEBOOK_VIDEO_ID.test(video_id) ? `${REEL_START}${video_id}` : undefined;
 }
 
 function findVideoId(url: URL, host: string): string | undefined {

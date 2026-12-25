@@ -72,6 +72,18 @@ test('a reel that cannot be read is refused in its own words, and costs nothing'
   assert.deepEqual([server.recipe_ai.asked.length, countUses()], [0, 0]);
 });
 
+for (const url of [SHARE_URLS[0] ?? assert.fail(), 'https://fb.watch/abc']) {
+  test(`${url} is kept only once it leads to the reel's own address`, async (t) => {
+    const { server, ada, countUses } = await start(t);
+    delete server.page_reader.redirects[url];
+    assert.match(await refusalOf(send(ada, url), 422), /^That Facebook reel could not be read/);
+    assert.deepEqual([server.recipe_ai.asked.length, countUses()], [0, 0]);
+
+    server.page_reader.redirects[url] = REEL_URL;
+    assert.equal((await importLink(ada, url)).source?.url, REEL_URL);
+  });
+}
+
 test('a caption without a recipe says so, and keeps no source', async (t) => {
   const { server, ada, countUses } = await start(t);
   server.recipe_ai.read = async () => ({ kind: 'not_a_recipe', spend: SPEND });

@@ -84,6 +84,7 @@ for (const [link, canonical_url] of [
   ],
   ['https://www.facebook.com/share/v/1AbCdEfGhI/', 'https://www.facebook.com/share/v/1AbCdEfGhI'],
   ['https://fb.watch/aBc-1_2/?mibextid=xyz', 'https://fb.watch/aBc-1_2'],
+  ['https://fb.watch/v/aBc-1_2/', 'https://fb.watch/v/aBc-1_2'],
 ] as const) {
   test(`${link} is the reel ${canonical_url}`, () => {
     assert.deepEqual(readLink(link), { kind: 'web', canonical_url });
@@ -100,9 +101,12 @@ for (const link of [
   'https://www.facebook.com/share/r/',
   'https://www.facebook.com/reel/',
   'https://www.facebook.com/reel/abc',
+  'https://www.facebook.com/reel/0100200300400500',
+  'https://www.facebook.com/watch/?v=0100200300400500',
   'https://www.facebook.com/watch/',
   'https://www.facebook.com/login/?next=https%3A%2F%2Fwww.facebook.com%2Freel%2F100200300400500',
   'https://fb.watch/',
+  'https://fb.watch/v/',
 ]) {
   test(`${link} is no reel`, () => {
     assert.match(JSON.stringify(readLink(link)), /does not lead to one reel or video/);
@@ -122,7 +126,10 @@ for (const link of [
   'https://instagr.am/p/abc',
 ]) {
   test(`${link} does not work yet`, () => {
-    assert.match(JSON.stringify(readLink(link)), /only YouTube and web pages/);
+    assert.match(
+      JSON.stringify(readLink(link)),
+      /Links from TikTok and Instagram do not work yet\./,
+    );
   });
 }
 

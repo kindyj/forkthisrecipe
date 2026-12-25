@@ -71,13 +71,12 @@ export function PublicRecipeScreen() {
 
 function PublicRecipe({ source, onHidden }: { source: Source; onHidden: () => void }) {
   const [is_asking, setIsAsking] = useState(false);
-  const original = source.kind === 'youtube' ? 'video' : 'page';
   return (
     <Page title={source.content.title} wide_width="full">
       <Beside>
         <Part>
           <Paragraph>
-            {`This recipe is by ${source.creator_name ?? 'whoever made the original'}. It was rewritten by AI from their ${original}.`}
+            {`This recipe is by ${source.creator_name ?? 'whoever made the original'}. It was rewritten by AI from ${describeOriginal(source)}.`}
           </Paragraph>
         </Part>
         <Part width="side">
@@ -104,6 +103,13 @@ function PublicRecipe({ source, onHidden }: { source: Source; onHidden: () => vo
       </RecipeText>
     </Page>
   );
+}
+
+/** What the AI read. A Facebook reel is a source of kind `web`, known by its address. */
+function describeOriginal({ kind, url }: Source): string {
+  if (kind === 'youtube') return 'their video';
+  const is_reel = url.startsWith('https://www.facebook.com/reel/');
+  return is_reel ? 'the caption of their video' : 'their page';
 }
 
 function SaveButton({ source }: { source: Source }) {

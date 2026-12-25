@@ -109,6 +109,13 @@ test('a Facebook reel is credited and linked, with no player on either platform'
   const creator_url = 'https://www.facebook.com/cook.example';
   const source = { ...VIDEO, kind: 'web' as const, url, creator_url };
   const website = await openPublic({ source });
+  assert.ok(
+    website
+      .text()
+      .includes(
+        'This recipe is by Video Cook. It was rewritten by AI from the caption of their video.',
+      ),
+  );
   await website.press('By Video Cook');
   await website.press('Open the original page');
   assert.deepEqual(website.browser.left_for, [creator_url, url]);
