@@ -48,6 +48,14 @@ const FAILURES: { name: string; answer: SendRequest; message: string }[] = [
     message: 'No access token: the managed identity endpoint sent none.',
   },
   {
+    name: 'an answer that breaks off',
+    answer: async () => {
+      const broken = Object.assign(new Error(TOKEN), { status: 500 });
+      return new Response(new ReadableStream({ pull: (body) => body.error(broken) }));
+    },
+    message: 'No access token: the answer of the managed identity endpoint broke off (Error).',
+  },
+  {
     name: 'a network error',
     answer: async () => {
       throw new TypeError(`fetch failed ${IDENTITY_HEADER}`);

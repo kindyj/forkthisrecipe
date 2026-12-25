@@ -104,33 +104,45 @@ test('an address that is not https is shown as words and leads nowhere', async (
   assert.ok(!hasButton('By Video Cook') && !hasButton('Open the original page'));
 });
 
+const REELS = [
+  {
+    name: 'a Facebook reel',
+    url: 'https://www.facebook.com/reel/100200300400500',
+    creator_url: 'https://www.facebook.com/cook.example',
+    original: 'the caption of their video',
+  },
+  {
+    name: 'an Instagram post',
+    url: 'https://www.instagram.com/p/AbC-12_xYz9',
+    creator_url: 'https://www.instagram.com/cook.example',
+    original: 'their Instagram post',
+  },
+];
+
 for (const platform of ['website', 'iPhone app'] as const) {
-  test(`a Facebook reel is credited and linked on the ${platform}, with no title or player`, async () => {
-    const url = 'https://www.facebook.com/reel/100200300400500';
-    const creator_url = 'https://www.facebook.com/cook.example';
-    const source = { ...VIDEO, kind: 'web' as const, url, creator_url };
-    const server = smallServer();
-    server.box.sources.push(source);
-    const browser = platform === 'website' ? smallBrowser() : undefined;
-    const { text, press, hasButton, frames } = await openScreen(createElement(PublicRecipeScreen), {
-      server,
-      params: { source_id: source.source_id },
-      ...(browser && { browser }),
+  for (const { name, url, creator_url, original } of REELS) {
+    test(`${name} is credited and linked on the ${platform}, with no title or player`, async () => {
+      const source = { ...VIDEO, kind: 'web' as const, url, creator_url };
+      const server = smallServer();
+      server.box.sources.push(source);
+      const browser = platform === 'website' ? smallBrowser() : undefined;
+      const { text, press, hasButton, frames } = await openScreen(
+        createElement(PublicRecipeScreen),
+        { server, params: { source_id: source.source_id }, ...(browser && { browser }) },
+      );
+
+      assert.ok(text().includes(`by Video Cook. It was rewritten by AI from ${original}.`));
+      assert.ok(text().includes('Where it came from'));
+      assert.ok(!text().includes(source.title));
+      assert.ok(!hasButton('Play the video here'));
+      assert.deepEqual(frames(), []);
+
+      handed_over.opened.length = 0;
+      await press('By Video Cook');
+      await press('Open the original page');
+      assert.deepEqual(browser?.left_for ?? handed_over.opened, [creator_url, url]);
     });
-
-    assert.ok(
-      text().includes('by Video Cook. It was rewritten by AI from the caption of their video.'),
-    );
-    assert.ok(text().includes('Where it came from'));
-    assert.ok(!text().includes(source.title));
-    assert.ok(!hasButton('Play the video here'));
-    assert.deepEqual(frames(), []);
-
-    handed_over.opened.length = 0;
-    await press('By Video Cook');
-    await press('Open the original page');
-    assert.deepEqual(browser?.left_for ?? handed_over.opened, [creator_url, url]);
-  });
+  }
 }
 
 test('a web page is credited with its title', async () => {

@@ -22,7 +22,7 @@ import {
   useMadeId,
   useSend,
 } from '@/ui';
-import { isReel } from './reel';
+import { isFacebookReel, isInstagramPost } from './reel';
 import { RemovalForm } from './removal-form';
 import { SourceCredit } from './source-credit';
 
@@ -109,7 +109,9 @@ function PublicRecipe({ source, onHidden }: { source: Source; onHidden: () => vo
 /** What the AI read. */
 function describeOriginal(source: Source): string {
   if (source.kind === 'youtube') return 'their video';
-  return isReel(source) ? 'the caption of their video' : 'their page';
+  if (isFacebookReel(source)) return 'the caption of their video';
+  // It may have been the caption or the video.
+  return isInstagramPost(source) ? 'their Instagram post' : 'their page';
 }
 
 function SaveButton({ source }: { source: Source }) {

@@ -12,7 +12,12 @@ import type { Ports } from '../ports/index.ts';
 import { memoryMail } from '../ports/memory-mail.ts';
 import { openSqliteDatabase } from '../ports/sqlite-database.ts';
 import { interruptibleDatabase } from './interruptible-database.ts';
-import { standInPageReader, standInRecipeAi, standInVideoFacts } from './recipe-ports.ts';
+import {
+  standInPageReader,
+  standInRecipeAi,
+  standInVideoFacts,
+  standInVideoFiles,
+} from './recipe-ports.ts';
 
 export const TEST_NOW = '2026-01-02T03:04:05.000Z';
 export const TEST_ADMIN_EMAIL = 'admin@example.test';
@@ -51,9 +56,13 @@ export async function startTestServer(
   const recipe_ai = standInRecipeAi();
   const page_reader = standInPageReader();
   const video_facts = standInVideoFacts();
+  const video_files = standInVideoFiles();
   const logged_errors: unknown[] = [];
   const app = createApp({
-    ports: { database, clock, mail, recipe_ai, page_reader, video_facts, ...ports },
+    ports: {
+      ...{ database, clock, mail, recipe_ai, page_reader, video_facts, video_files },
+      ...ports,
+    },
     web_dir: join(import.meta.dirname, 'web-export'),
     public_url: TEST_PUBLIC_URL,
     allowance_limits: TEST_LIMITS,
@@ -72,6 +81,7 @@ export async function startTestServer(
     recipe_ai,
     page_reader,
     video_facts,
+    video_files,
     logged_errors,
     request,
     /** Sends JSON to a path below `/api`, signed in when given a token. */

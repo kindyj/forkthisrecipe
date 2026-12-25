@@ -27,11 +27,12 @@ export function youtubeVideoFacts({
   return {
     async readFacts(watch_url) {
       const query = new URLSearchParams({ url: watch_url, format: 'json' });
+      const signal = AbortSignal.timeout(TIMEOUT_MS);
       let response: Response;
       try {
         response = await sendRequest(`${OEMBED_URL}?${query}`, {
           redirect: 'error',
-          signal: AbortSignal.timeout(TIMEOUT_MS),
+          signal,
         });
       } catch (error) {
         throw failure(`it could not be reached (${failureName(error)})`);
@@ -40,7 +41,7 @@ export function youtubeVideoFacts({
         await response.body?.cancel();
         throw failure(`it answered ${response.status}`);
       }
-      const answer = await readBoundedJson(response, MAX_BYTES).catch(() => undefined);
+      const answer = await readBoundedJson(response, MAX_BYTES, signal).catch(() => undefined);
       const facts = factsSchema.safeParse(answer);
       if (!facts.success) throw failure('its answer could not be read');
       const { title, author_name, author_url } = facts.data;

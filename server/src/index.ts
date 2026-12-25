@@ -10,6 +10,7 @@ import { fileLastBackup } from './ports/file-last-backup.ts';
 import { fileSnapshots } from './ports/file-snapshots.ts';
 import { googleHttp } from './ports/google-http.ts';
 import { httpsPageReader } from './ports/https-page-reader.ts';
+import { httpsVideoFiles } from './ports/https-video-files.ts';
 import { managedIdentity } from './ports/managed-identity.ts';
 import { openSqliteDatabase } from './ports/sqlite-database.ts';
 import { systemClock } from './ports/system-clock.ts';
@@ -41,6 +42,7 @@ const app = createApp({
     recipe_ai,
     page_reader: httpsPageReader(),
     video_facts: youtubeVideoFacts(),
+    video_files: httpsVideoFiles(),
   },
   web_dir: join(repository_root, 'client', 'dist'),
   public_url,

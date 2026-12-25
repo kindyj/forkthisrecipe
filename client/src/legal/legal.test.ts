@@ -122,7 +122,7 @@ test('the privacy policy names everything that is collected, and why', () => {
     'dates and times, your clock’s difference from UTC, verdicts and notes, and which member',
     'the link, the original’s title, if it has one, its creator’s name and page, the recipe as rewritten by AI, and which member brought it in first',
     'The latest AI check of a version: its summary, its findings and when it was made',
-    'Each use of the AI: who, when, what kind, the allowance and model, and the amount of text',
+    'Each use of the AI: who, when, what kind, the allowance and model, and the amount of text or video',
     'beta testers, which we may add before they sign up',
     'the reason, the time, and an email address if one is given',
     'codes for sign-ins and for the links we email',
@@ -136,8 +136,9 @@ test('the privacy policy names everything that is collected, and why', () => {
 test('the privacy policy names everybody who receives something, and what Google keeps', () => {
   const phrases = [
     ...['Google Gemini', 'YouTube API Services', 'Microsoft Azure', 'Cloudflare', 'Resend'],
-    'the video link, or the text of the web page, when you bring in a link; the text you paste',
+    'the video link, the text of the web page, or the words and the video file of an Instagram post, when you bring in a link; the text you paste',
     'Facebook, if you bring in a Facebook link: the link.',
+    'Instagram, if you bring in an Instagram link: the link.',
     'a change note, that note and the recipe',
     'when you have a version checked, that version and an earlier one',
     'anything you write in the text or note is sent',

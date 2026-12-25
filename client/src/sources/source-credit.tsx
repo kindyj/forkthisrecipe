@@ -1,7 +1,7 @@
 import type { Credit } from '@forkthisrecipe/shared';
 
 import { Heading, OutsideLink, Paragraph } from '@/ui';
-import { isReel } from './reel';
+import { isUntitled } from './reel';
 import { YoutubePlayer } from './youtube-player';
 
 /** Whose recipe it was and the way to the original, with the video itself where it can play. */
@@ -10,8 +10,8 @@ export function SourceCredit({ source }: { source: Credit }) {
   return (
     <>
       <Heading>Where it came from</Heading>
-      {/* A reel has no title of its own: what is kept is the one the AI gave the recipe. */}
-      {!isReel(source) && <Paragraph>{title}</Paragraph>}
+      {/* A reel or post has no title of its own: what is kept is the one the AI gave the recipe. */}
+      {!isUntitled(source) && <Paragraph>{title}</Paragraph>}
       {creator_name && (
         <OutsideLink address={creator_url ?? ''}>{`By ${creator_name}`}</OutsideLink>
       )}

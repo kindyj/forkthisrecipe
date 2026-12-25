@@ -34,12 +34,13 @@ export function managedIdentity({
         throw new Error('No access token: the server has no managed identity.');
       }
       const query = new URLSearchParams({ resource, 'api-version': API_VERSION });
+      const signal = AbortSignal.timeout(TIMEOUT_MS);
       let response: Response;
       try {
         response = await sendRequest(`${identity_endpoint}?${query}`, {
           headers: { 'x-identity-header': identity_header },
           redirect: 'error',
-          signal: AbortSignal.timeout(TIMEOUT_MS),
+          signal,
         });
       } catch (error) {
         const failure = failureName(error);
@@ -53,7 +54,13 @@ export function managedIdentity({
           `No access token: the managed identity endpoint answered ${response.status}.`,
         );
       }
-      const reply = replySchema.safeParse(await readBoundedJson(response, MAX_BYTES));
+      const answer = await readBoundedJson(response, MAX_BYTES, signal).catch((error: unknown) => {
+        const failure = failureName(error);
+        throw new Error(
+          `No access token: the answer of the managed identity endpoint broke off (${failure}).`,
+        );
+      });
+      const reply = replySchema.safeParse(answer);
       if (!reply.success) {
         throw new Error('No access token: the managed identity endpoint sent none.');
       }

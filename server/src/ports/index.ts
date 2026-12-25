@@ -5,10 +5,11 @@ import type { Google, GoogleKey } from './google.ts';
 import type { Identity } from './identity.ts';
 import type { LastBackup } from './last-backup.ts';
 import type { Mail } from './mail.ts';
-import type { Page, PageReader } from './page-reader.ts';
+import type { Page, PageReader, PageVideo } from './page-reader.ts';
 import type { AiSpend, CheckOutcome, ReadOutcome, RecipeAi } from './recipe-ai.ts';
 import type { Snapshot, Snapshots } from './snapshots.ts';
 import type { VideoFacts, VideoFactsReader } from './video-facts.ts';
+import type { VideoFile, VideoFiles } from './video-files.ts';
 
 /** Everything a request can make the server reach outside itself for. `index.ts` picks the real ones, a test its own. */
 export interface Ports {
@@ -20,12 +21,15 @@ export interface Ports {
   recipe_ai: RecipeAi;
   page_reader: PageReader;
   video_facts: VideoFactsReader;
+  video_files: VideoFiles;
 }
 
 export { FACEBOOK_HOSTS } from './facebook-page.ts';
+export { INSTAGRAM_HOSTS } from './instagram-page.ts';
 export { PageError } from './page-reader.ts';
 export { isWithinAny } from './page-site.ts';
 export { AiNotSetUpError, AiSentError } from './recipe-ai.ts';
+export { VideoTooLargeError } from './video-files.ts';
 export type {
   AiSpend,
   BackupStore,
@@ -39,6 +43,7 @@ export type {
   Mail,
   Page,
   PageReader,
+  PageVideo,
   ReadOutcome,
   RecipeAi,
   Row,
@@ -46,4 +51,6 @@ export type {
   Snapshots,
   VideoFacts,
   VideoFactsReader,
+  VideoFile,
+  VideoFiles,
 };
