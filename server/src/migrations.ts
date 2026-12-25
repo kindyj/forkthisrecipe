@@ -59,8 +59,116 @@ const GOOGLE_IDENTITIES = `
   ) STRICT;
 `;
 
+/**
+ * `sources` belong to the site. The rest belongs to a household, whose id is part of every key, so
+ * that an id made on one household's device means nothing in another. A recipe and its current
+ * version refer to each other, so that reference is checked only at the end of a transaction.
+ */
+const RECIPE_BOX = `
+  CREATE TABLE sources (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL CHECK (kind IN ('youtube', 'web')),
+    canonical_url TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL,
+    creator_name TEXT,
+    creator_url TEXT,
+    content TEXT NOT NULL,
+    is_hidden INTEGER NOT NULL DEFAULT 0 CHECK (is_hidden IN (0, 1)),
+    created_at_ms INTEGER NOT NULL,
+    imported_by_member_id TEXT REFERENCES members (id) ON DELETE SET NULL
+  ) STRICT;
+  CREATE INDEX sources_by_member ON sources (imported_by_member_id);
+
+  CREATE TABLE removal_requests (
+    id TEXT PRIMARY KEY,
+    source_id TEXT NOT NULL REFERENCES sources (id) ON DELETE CASCADE,
+    reason TEXT NOT NULL,
+    contact_email TEXT,
+    requested_at_ms INTEGER NOT NULL
+  ) STRICT;
+  CREATE INDEX removal_requests_by_source ON removal_requests (source_id);
+
+  CREATE TABLE recipes (
+    household_id TEXT NOT NULL REFERENCES households (id) ON DELETE CASCADE,
+    id TEXT NOT NULL,
+    source_id TEXT REFERENCES sources (id) ON DELETE SET NULL,
+    current_version_id TEXT NOT NULL,
+    created_at_ms INTEGER NOT NULL,
+    added_by_member_id TEXT REFERENCES members (id) ON DELETE SET NULL,
+    PRIMARY KEY (household_id, id),
+    UNIQUE (household_id, source_id),
+    FOREIGN KEY (household_id, id, current_version_id)
+      REFERENCES recipe_versions (household_id, recipe_id, id)
+      ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED
+  ) STRICT;
+  CREATE INDEX recipes_by_time ON recipes (household_id, created_at_ms, id);
+  CREATE INDEX recipes_by_source ON recipes (source_id);
+  CREATE INDEX recipes_by_member ON recipes (added_by_member_id);
+
+  CREATE TABLE recipe_versions (
+    household_id TEXT NOT NULL,
+    id TEXT NOT NULL,
+    recipe_id TEXT NOT NULL,
+    version_number INTEGER NOT NULL,
+    content TEXT NOT NULL,
+    change_summary TEXT,
+    made_by TEXT NOT NULL CHECK (made_by IN ('import', 'member', 'ai')),
+    created_at_ms INTEGER NOT NULL,
+    made_by_member_id TEXT REFERENCES members (id) ON DELETE SET NULL,
+    PRIMARY KEY (household_id, id),
+    UNIQUE (household_id, recipe_id, id),
+    UNIQUE (household_id, recipe_id, version_number),
+    FOREIGN KEY (household_id, recipe_id) REFERENCES recipes (household_id, id) ON DELETE CASCADE
+  ) STRICT;
+  CREATE INDEX recipe_versions_by_member ON recipe_versions (made_by_member_id);
+
+  CREATE TABLE cookings (
+    household_id TEXT NOT NULL,
+    id TEXT NOT NULL,
+    recipe_id TEXT NOT NULL,
+    version_id TEXT NOT NULL,
+    cooked_at_ms INTEGER NOT NULL,
+    utc_offset_mins INTEGER NOT NULL,
+    verdict TEXT NOT NULL CHECK (verdict IN ('make_again', 'fine', 'never_again')),
+    change_note TEXT,
+    next_time_note TEXT,
+    next_time_state TEXT NOT NULL CHECK (next_time_state IN ('none', 'open', 'done', 'dismissed')),
+    new_version_id TEXT,
+    logged_by_member_id TEXT REFERENCES members (id) ON DELETE SET NULL,
+    PRIMARY KEY (household_id, id),
+    CHECK ((next_time_note IS NULL) = (next_time_state = 'none')),
+    FOREIGN KEY (household_id, recipe_id) REFERENCES recipes (household_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (household_id, recipe_id, version_id)
+      REFERENCES recipe_versions (household_id, recipe_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (household_id, recipe_id, new_version_id)
+      REFERENCES recipe_versions (household_id, recipe_id, id) ON DELETE CASCADE
+  ) STRICT;
+  CREATE INDEX cookings_by_time ON cookings (household_id, recipe_id, cooked_at_ms, id);
+  CREATE INDEX cookings_by_version ON cookings (household_id, recipe_id, version_id);
+  CREATE INDEX cookings_by_new_version ON cookings (household_id, recipe_id, new_version_id);
+  CREATE INDEX cookings_by_member ON cookings (logged_by_member_id);
+
+  CREATE TABLE beta_testers (
+    email TEXT PRIMARY KEY,
+    added_at_ms INTEGER NOT NULL
+  ) STRICT;
+
+  CREATE TABLE ai_uses (
+    id TEXT PRIMARY KEY,
+    member_id TEXT REFERENCES members (id) ON DELETE SET NULL,
+    tier TEXT NOT NULL CHECK (tier IN ('admin', 'beta', 'free')),
+    kind TEXT NOT NULL CHECK (kind IN ('link', 'text', 'cooking')),
+    used_at_ms INTEGER NOT NULL,
+    model_id TEXT,
+    input_tokens INTEGER,
+    output_tokens INTEGER
+  ) STRICT;
+  CREATE INDEX ai_uses_by_member ON ai_uses (member_id, used_at_ms);
+  CREATE INDEX ai_uses_by_time ON ai_uses (used_at_ms);
+`;
+
 /** Add to the end. A migration that has reached the live site is never edited or moved. */
-export const MIGRATIONS = [ACCOUNTS_AND_HOUSEHOLDS, GOOGLE_IDENTITIES];
+export const MIGRATIONS = [ACCOUNTS_AND_HOUSEHOLDS, GOOGLE_IDENTITIES, RECIPE_BOX];
 
 const versionRowSchema = z.object({ user_version: z.int() });
 

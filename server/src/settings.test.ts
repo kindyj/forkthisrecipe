@@ -14,6 +14,14 @@ test('every setting has a default', () => {
     resend_api_key: undefined,
     mail_from: 'Fork This Recipe <no-reply@mail.forkthisrecipe.com>',
     google: undefined,
+    gemini_api_key: undefined,
+    gemini_model: 'gemini-3.1-flash-lite',
+    allowance_limits: {
+      admin_emails: [],
+      beta_uses_per_day: 20,
+      free_uses_per_month: 5,
+      site_uses_per_day: 300,
+    },
   });
 });
 
@@ -120,5 +128,50 @@ for (const secret of ['', 'too-short', 'two words that are long enough', GOOGLE.
       ({ message }: Error) =>
         message.includes('GOOGLE_CLIENT_SECRET must be') && (!secret || !message.includes(secret)),
     );
+  });
+}
+
+for (const api_key of ['', 'too-short', 'two words that are long enough', `${'a'.repeat(30)}\n`]) {
+  test(`refuses ${JSON.stringify(api_key)} as a Gemini key, without repeating it`, () => {
+    assert.throws(
+      () => parseSettings({ GEMINI_API_KEY: api_key }),
+      ({ message }: Error) =>
+        message.includes('GEMINI_API_KEY must be') &&
+        (!api_key || !message.includes(api_key.trim())),
+    );
+  });
+}
+
+test('reads a Gemini key and a model', () => {
+  const GEMINI_API_KEY = 'not.a-gemini_key-at-all';
+  const { gemini_api_key, gemini_model } = parseSettings({
+    GEMINI_API_KEY,
+    GEMINI_MODEL: 'gemini-9-pro',
+  });
+  assert.deepEqual([gemini_api_key, gemini_model], [GEMINI_API_KEY, 'gemini-9-pro']);
+  assert.throws(() => parseSettings({ GEMINI_MODEL: 'models/../x' }), /GEMINI_MODEL must be/);
+});
+
+test('reads the admins as addresses are stored, however they are typed', () => {
+  const admins = (ADMIN_EMAILS: string) =>
+    parseSettings({ ADMIN_EMAILS }).allowance_limits.admin_emails;
+  assert.deepEqual(admins(' Ada@Example.com, bob@example.com ,'), [
+    'ada@example.com',
+    'bob@example.com',
+  ]);
+  assert.deepEqual(admins(''), []);
+  assert.throws(() => admins('ada@example.com bob'), /ADMIN_EMAILS must be/);
+});
+
+for (const [name, field] of [
+  ['BETA_USES_PER_DAY', 'beta_uses_per_day'],
+  ['FREE_USES_PER_MONTH', 'free_uses_per_month'],
+  ['SITE_USES_PER_DAY', 'site_uses_per_day'],
+] as const) {
+  test(`reads ${name}, and refuses what is not a whole number`, () => {
+    assert.equal(parseSettings({ [name]: '0' }).allowance_limits[field], 0);
+    for (const uses of ['', '-1', '1.5', 'many']) {
+      assert.throws(() => parseSettings({ [name]: uses }), new RegExp(`${name} must be a whole`));
+    }
   });
 }

@@ -1,0 +1,148 @@
+import {
+  addRecipeRequestSchema,
+  addVersionRequestSchema,
+  currentVersionRequestSchema,
+  importRecipeRequestSchema,
+  pasteRecipeRequestSchema,
+  type Recipe,
+} from '@forkthisrecipe/shared';
+import { Router, type Request, type Response } from 'express';
+
+import { signedIn, type CountAttempt, type SignedInMember } from '../auth/index.ts';
+import { sentCursor } from '../pages.ts';
+import { parseBody } from '../reply-error.ts';
+import { sourceReader, type SourceReaderOptions } from '../sources/index.ts';
+import { importRecipe, pasteRecipe } from './adding.ts';
+import { addRecipe, getRecipe, hasRecipe, listRecipes, recipeNotFound } from './recipes.ts';
+import {
+  addCurrentVersion,
+  getVersion,
+  hasVersion,
+  listVersions,
+  setCurrentVersion,
+  type RecipeKey,
+} from './versions.ts';
+
+interface RecipeOptions extends SourceReaderOptions {
+  countAttempt: CountAttempt;
+}
+
+export function recipeRoutes(options: RecipeOptions): Router {
+  const { database, clock, countAttempt } = options;
+  const readSource = sourceReader(options);
+  const router = Router();
+
+  router.get(
+    '/recipes',
+    signedIn(options, ({ household_id }, request, response) => {
+      response.json(listRecipes(database, household_id, sentCursor(request)));
+    }),
+  );
+
+  router.post(
+    '/recipes',
+    signedIn(options, (member, request, response) => {
+      const { id, content } = parseBody(addRecipeRequestSchema, request.body);
+      const adding = { member, now_ms: clock.now().getTime() };
+      const recipe = { id, content, made_by: 'member' as const, source: null };
+      answerAdded(response, addRecipe(database, adding, recipe));
+    }),
+  );
+
+  router.post(
+    '/recipes/import',
+    signedIn(options, async (member, request, response) => {
+      const sent = parseBody(importRecipeRequestSchema, request.body);
+      countAttempt('recipe_import', request);
+      answerAdded(response, await importRecipe(options, readSource, { member, sent }));
+    }),
+  );
+
+  router.post(
+    '/recipes/from-text',
+    signedIn(options, async (member, request, response) => {
+      const sent = parseBody(pasteRecipeRequestSchema, request.body);
+      countAttempt('recipe_import', request);
+      answerAdded(response, await pasteRecipe(options, { member, sent }));
+    }),
+  );
+
+  router.get(
+    '/recipes/:recipe_id',
+    signedIn(options, (member, request, response) => {
+      response.json(getRecipe(database, keyOf(member, request)));
+    }),
+  );
+
+  router.delete(
+    '/recipes/:recipe_id',
+    signedIn(options, (member, request, response) => {
+      const { household_id, recipe_id } = keyOf(member, request);
+      const { changed_rows } = database.run(
+        'DELETE FROM recipes WHERE household_id = ? AND id = ?',
+        ...[household_id, recipe_id],
+      );
+      if (changed_rows === 0) throw recipeNotFound();
+      response.status(204).end();
+    }),
+  );
+
+  router.get(
+    '/recipes/:recipe_id/versions',
+    signedIn(options, (member, request, response) => {
+      const key = keyOf(member, request);
+      const cursor = sentCursor(request);
+      if (!hasRecipe(database, key)) throw recipeNotFound();
+      response.json(listVersions(database, key, cursor));
+    }),
+  );
+
+  router.get(
+    '/recipes/:recipe_id/versions/:version_id',
+    signedIn(options, (member, request, response) => {
+      const version_id = String(request.params.version_id);
+      response.json(getVersion(database, keyOf(member, request), version_id));
+    }),
+  );
+
+  router.post(
+    '/recipes/:recipe_id/versions',
+    signedIn(options, (member, request, response) => {
+      const key = keyOf(member, request);
+      const sent = parseBody(addVersionRequestSchema, request.body);
+      const now_ms = clock.now().getTime();
+      const added = database.transaction(() => {
+        if (!hasRecipe(database, key)) throw recipeNotFound();
+        const is_new = !hasVersion(database, key, sent.id);
+        if (is_new) {
+          const version = { ...sent, made_by: 'member' as const, member_id: member.id, now_ms };
+          addCurrentVersion(database, key, version);
+        }
+        return { recipe: getRecipe(database, key), is_new };
+      });
+      answerAdded(response, added);
+    }),
+  );
+
+  router.put(
+    '/recipes/:recipe_id/current-version',
+    signedIn(options, (member, request, response) => {
+      const key = keyOf(member, request);
+      const { version_id } = parseBody(currentVersionRequestSchema, request.body);
+      const { id } = getVersion(database, key, version_id);
+      setCurrentVersion(database, key, id);
+      response.json(getRecipe(database, key));
+    }),
+  );
+
+  return router;
+}
+
+function keyOf({ household_id }: SignedInMember, request: Request): RecipeKey {
+  return { household_id, recipe_id: String(request.params.recipe_id) };
+}
+
+/** 201 for what this request added, 200 for what was there already. */
+function answerAdded(response: Response, { recipe, is_new }: { recipe: Recipe; is_new: boolean }) {
+  response.status(is_new ? 201 : 200).json(recipe);
+}

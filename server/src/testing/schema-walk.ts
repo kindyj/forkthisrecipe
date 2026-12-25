@@ -1,7 +1,16 @@
 import type { Database } from '../ports/index.ts';
 
-/** The tables that hold nothing of a household's. A sign-up is a stranger until it is confirmed. */
-const TABLES_OUTSIDE_HOUSEHOLDS = ['sign_ups'];
+/**
+ * The tables that hold nothing of a household's. A sign-up is a stranger until it is confirmed. The
+ * others belong to the site, and forget a member whose account is deleted.
+ */
+const TABLES_OUTSIDE_HOUSEHOLDS = [
+  'sign_ups',
+  'sources',
+  'removal_requests',
+  'beta_testers',
+  'ai_uses',
+];
 
 interface Reference {
   to: string;

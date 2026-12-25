@@ -11,7 +11,8 @@ test('serves the web export, with its page for every path that is not a file', a
   t.after(server.stop);
 
   assert.equal(await (await server.request('/file.txt')).text(), 'a file\n');
-  for (const path of ['/', '/some/screen']) {
+  const public_page = '/r/00000000-0000-4000-8000-000000000001';
+  for (const path of ['/', '/some/screen', public_page]) {
     const response = await server.request(path);
     assert.equal(response.status, 200);
     assert.match(response.headers.get('content-type') ?? '', /^text\/html/);

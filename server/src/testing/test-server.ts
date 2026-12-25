@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import type { Express } from 'express';
 
+import type { AllowanceLimits } from '../allowance/index.ts';
 import { createApp } from '../app.ts';
 import { migrate } from '../migrations.ts';
 import { movableClock } from '../ports/fixed-clock.ts';
@@ -11,8 +12,16 @@ import type { Ports } from '../ports/index.ts';
 import { memoryMail } from '../ports/memory-mail.ts';
 import { openSqliteDatabase } from '../ports/sqlite-database.ts';
 import { interruptibleDatabase } from './interruptible-database.ts';
+import { standInPageReader, standInRecipeAi, standInVideoFacts } from './recipe-ports.ts';
 
 export const TEST_NOW = '2026-01-02T03:04:05.000Z';
+export const TEST_ADMIN_EMAIL = 'admin@example.test';
+export const TEST_LIMITS: AllowanceLimits = {
+  admin_emails: [TEST_ADMIN_EMAIL],
+  beta_uses_per_day: 20,
+  free_uses_per_month: 5,
+  site_uses_per_day: 300,
+};
 export const TEST_PUBLIC_URL = 'https://site.example.test';
 
 interface Sending {
@@ -21,22 +30,32 @@ interface Sending {
   headers?: Record<string, string>;
 }
 
+interface TestSettings {
+  port?: number;
+  visitor_header?: string;
+  allowance_limits?: AllowanceLimits;
+}
+
 export type TestServer = Awaited<ReturnType<typeof startTestServer>>;
 
 /** The whole app on a free port of this machine, with an in-memory database and a clock a test moves. */
 export async function startTestServer(
   ports: Partial<Ports> = {},
-  { port: first_port = 0, ...settings }: { port?: number; visitor_header?: string } = {},
+  { port: first_port = 0, ...settings }: TestSettings = {},
 ) {
   const database = interruptibleDatabase(openSqliteDatabase(':memory:'));
   migrate(database);
   const clock = movableClock(TEST_NOW);
   const mail = memoryMail();
+  const recipe_ai = standInRecipeAi();
+  const page_reader = standInPageReader();
+  const video_facts = standInVideoFacts();
   const logged_errors: unknown[] = [];
   const app = createApp({
-    ports: { database, clock, mail, ...ports },
+    ports: { database, clock, mail, recipe_ai, page_reader, video_facts, ...ports },
     web_dir: join(import.meta.dirname, 'web-export'),
     public_url: TEST_PUBLIC_URL,
+    allowance_limits: TEST_LIMITS,
     log_error: (error) => logged_errors.push(error),
     ...settings,
   });
@@ -48,6 +67,9 @@ export async function startTestServer(
     database,
     clock,
     mail,
+    recipe_ai,
+    page_reader,
+    video_facts,
     logged_errors,
     request,
     /** Sends JSON to a path below `/api`, signed in when given a token. */

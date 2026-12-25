@@ -1,0 +1,87 @@
+import { randomUUID } from 'node:crypto';
+
+import type { SignedInMember } from '../auth/index.ts';
+import { AiAnswerError, type AiSpend, type Database, type Ports } from '../ports/index.ts';
+import { ReplyError } from '../reply-error.ts';
+import { readStanding, type AllowanceLimits, type Standing } from './limits.ts';
+
+export type UseKind = 'link' | 'text' | 'cooking';
+
+export interface AllowanceOptions extends Pick<Ports, 'database' | 'clock'> {
+  allowance_limits: AllowanceLimits;
+  log_error: (error: unknown) => void;
+}
+
+/** Answers 429, saying when the allowance renews. */
+export class OutOfAllowanceError extends ReplyError {
+  constructor({ tier, uses_allowed, renews_at_ms, spent }: Standing, now_ms: number) {
+    const renews_at = new Date(renews_at_ms ?? now_ms).toISOString();
+    const when = `${renews_at.slice(0, 10)} at ${renews_at.slice(11, 16)} UTC`;
+    const what =
+      spent === 'site'
+        ? 'Everybody together has used up what the site can read with AI today.'
+        : `You have used your ${uses_allowed} AI uses for ${tier === 'beta' ? 'today' : 'this month'}.`;
+    const wait_secs = Math.ceil(((renews_at_ms ?? now_ms) - now_ms) / 1000);
+    super(
+      429,
+      `${what} More are available from ${when}. You can still type recipes in.`,
+      wait_secs,
+    );
+  }
+}
+
+/** The AI could not be reached or its answer was no use. */
+export class AiFailedError extends ReplyError {
+  constructor() {
+    super(503, 'The AI could not read that just now. Try again later, or type the recipe in.');
+  }
+}
+
+/**
+ * Asks the AI on a member's behalf and counts it as one use. The use is taken before asking, so that
+ * requests sent together cannot pass the limit, and given back if the AI never answered.
+ */
+export async function useAi<Outcome extends { spend: AiSpend }>(
+  { database, clock, allowance_limits, log_error }: AllowanceOptions,
+  { member, kind }: { member: SignedInMember; kind: UseKind },
+  ask: () => Promise<Outcome>,
+): Promise<Outcome> {
+  const now_ms = clock.now().getTime();
+  const use_id = database.transaction(() => {
+    const standing = readStanding(database, allowance_limits, { member, now_ms });
+    if (standing.spent) throw new OutOfAllowanceError(standing, now_ms);
+    return takeUse(database, { member_id: member.id, tier: standing.tier, kind, now_ms });
+  });
+
+  let outcome: Outcome;
+  try {
+    outcome = await ask();
+  } catch (error) {
+    if (error instanceof AiAnswerError) recordSpend(database, use_id, error.spend);
+    else database.run('DELETE FROM ai_uses WHERE id = ?', use_id);
+    if (error instanceof ReplyError) throw error;
+    log_error(error);
+    throw new AiFailedError();
+  }
+  recordSpend(database, use_id, outcome.spend);
+  return outcome;
+}
+
+function takeUse(
+  database: Database,
+  use: { member_id: string; tier: string; kind: UseKind; now_ms: number },
+): string {
+  const id = randomUUID();
+  database.run(
+    'INSERT INTO ai_uses (id, member_id, tier, kind, used_at_ms) VALUES (?, ?, ?, ?, ?)',
+    ...[id, use.member_id, use.tier, use.kind, use.now_ms],
+  );
+  return id;
+}
+
+function recordSpend(database: Database, use_id: string, spend: AiSpend): void {
+  database.run(
+    'UPDATE ai_uses SET model_id = ?, input_tokens = ?, output_tokens = ? WHERE id = ?',
+    ...[spend.model_id, spend.input_tokens, spend.output_tokens, use_id],
+  );
+}

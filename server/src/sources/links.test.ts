@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { readLink } from './links.ts';
+
+const VIDEO = 'https://www.youtube.com/watch?v=dQw4w9-_gXc';
+
+for (const link of [
+  VIDEO,
+  'https://youtube.com/watch?v=dQw4w9-_gXc',
+  'https://m.youtube.com/watch?v=dQw4w9-_gXc',
+  'https://WWW.YouTube.com/watch?v=dQw4w9-_gXc',
+  'https://www.youtube.com./watch?v=dQw4w9-_gXc',
+  'https://www.youtube.com/watch?app=desktop&v=dQw4w9-_gXc&t=42s&list=PL123#comments',
+  'https://youtu.be/dQw4w9-_gXc',
+  'https://youtu.be/dQw4w9-_gXc?si=share&t=3',
+  'https://www.youtube.com/shorts/dQw4w9-_gXc',
+  'https://youtube.com/shorts/dQw4w9-_gXc/?feature=share',
+  `  ${VIDEO}\n`,
+]) {
+  test(`${JSON.stringify(link)} is the video`, () => {
+    assert.deepEqual(readLink(link), { kind: 'youtube', canonical_url: VIDEO });
+  });
+}
+
+for (const link of [
+  'https://music.youtube.com/watch?v=dQw4w9-_gXc',
+  'https://www.youtube.com/',
+  'https://www.youtube.com/@somebody',
+  'https://www.youtube.com/playlist?list=PL123',
+  'https://www.youtube.com/watch',
+  'https://www.youtube.com/watch?v=tooshort',
+  'https://www.youtube.com/watch?v=dQw4w9-_gXcX',
+  'https://www.youtube.com/watch?v=dQw4w9%20_gXc',
+  'https://youtu.be/',
+  'https://youtu.be/dQw4w9-_gX',
+  'https://www.youtube.com/shorts/',
+]) {
+  test(`${link} is no video`, () => {
+    assert.match(JSON.stringify(readLink(link)), /does not lead to one video/);
+  });
+}
+
+for (const [link, canonical_url] of [
+  ['HTTPS://Blog.Example.COM/Pancakes', 'https://blog.example.com/Pancakes'],
+  ['https://blog.example.com', 'https://blog.example.com/'],
+  ['https://blog.example.com:443/a', 'https://blog.example.com/a'],
+  ['https://blog.example.com./a', 'https://blog.example.com/a'],
+  ['https://blog.example.com/a#step-3', 'https://blog.example.com/a'],
+  [
+    'https://blog.example.com/a?utm_source=x&id=7&UTM_Medium=y&fbclid=1&gclid=2',
+    'https://blog.example.com/a?id=7',
+  ],
+  ['https://blog.example.com/a?utm_source=x', 'https://blog.example.com/a'],
+  ['https://blog.example.com/a?q=a+b%20c&flag', 'https://blog.example.com/a?q=a+b%20c&flag'],
+  ['https://blog.example.com/a?my_utm_x=1', 'https://blog.example.com/a?my_utm_x=1'],
+  ['https://blog.example.com/a/', 'https://blog.example.com/a/'],
+  ['https://notyoutube.com/watch?v=dQw4w9-_gXc', 'https://notyoutube.com/watch?v=dQw4w9-_gXc'],
+  ['https://nottiktok.com/', 'https://nottiktok.com/'],
+] as const) {
+  test(`${link} is the page ${canonical_url}`, () => {
+    assert.deepEqual(readLink(link), { kind: 'web', canonical_url });
+  });
+}
+
+for (const link of [
+  'https://www.tiktok.com/@cook/video/123',
+  'https://vm.tiktok.com/abc/',
+  'https://tiktok.com./x',
+  'https://www.instagram.com/reel/abc/',
+  'https://instagr.am/p/abc',
+]) {
+  test(`${link} does not work yet`, () => {
+    assert.match(JSON.stringify(readLink(link)), /only YouTube and web pages/);
+  });
+}
+
+for (const link of [
+  '',
+  'pancakes',
+  'blog.example.com/a',
+  'http://blog.example.com/a',
+  'http://www.youtube.com/watch?v=dQw4w9-_gXc',
+  'javascript:alert(1)',
+  'file:///etc/passwd',
+  'https://',
+  'https://ada:secret@blog.example.com/',
+  'https://blog.example.com:8443/',
+]) {
+  test(`${JSON.stringify(link)} is no link`, () => {
+    assert.match(JSON.stringify(readLink(link)), /starting with https/);
+  });
+}

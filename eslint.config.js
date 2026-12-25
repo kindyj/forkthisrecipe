@@ -128,7 +128,15 @@ export default defineConfig(
   { files: ['server/src/ports/system-clock.ts'], rules: forbid(NETWORK, SQLITE) },
   { files: ['server/src/ports/sqlite-database.ts'], rules: forbid(NETWORK, CLOCK) },
   {
-    files: ['server/src/ports/resend-mail.ts', 'server/src/ports/google-http.ts'],
+    files: [
+      'server/src/ports/gemini-recipe-ai.ts',
+      'server/src/ports/google-http.ts',
+      'server/src/ports/https-page-reader.ts',
+      // It asks node:net only what an address means.
+      'server/src/ports/public-address.ts',
+      'server/src/ports/resend-mail.ts',
+      'server/src/ports/youtube-video-facts.ts',
+    ],
     rules: forbid(CLOCK, SQLITE),
   },
 );

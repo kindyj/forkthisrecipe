@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { test, type TestContext } from 'node:test';
 
+import type { Recipe } from '@forkthisrecipe/shared';
+
 import { addMember, mailedToken, type TestMember } from '../testing/members.ts';
+import { PANCAKES } from '../testing/recipe-ports.ts';
+import { cook, PAGE_URL, typeRecipe } from '../testing/recipes.ts';
 import { householdTables } from '../testing/schema-walk.ts';
 import { startTestServer, type TestServer } from '../testing/test-server.ts';
 
@@ -13,10 +18,19 @@ interface Neighbours {
   server: TestServer;
   ada: TestMember;
   bob: TestMember;
+  /** Ada's recipe, with one version and one cooking. */
+  recipe: Recipe;
+  cooking_id: string;
 }
 
 /** What the seeds wrote that no answer to another household may hold. */
-const SEEDED_TEXTS = ['invited@example.test', 'bobs-google-account'];
+const SEEDED_TEXTS = [
+  'invited@example.test',
+  'bobs-google-account',
+  'Ada family pancakes',
+  'Ada used less salt',
+  'Ada wants more milk',
+];
 
 /** Puts at least one row of the neighbours' into a table. */
 const SEEDS: Record<string, (neighbours: Neighbours) => Promise<unknown>> = {
@@ -29,7 +43,15 @@ const SEEDS: Record<string, (neighbours: Neighbours) => Promise<unknown>> = {
     server.api('POST', '/password-reset', { body: { email: ada.email } }),
   invitations: ({ ada }) =>
     ada.api('POST', '/household/invitations', { email: 'invited@example.test' }),
+  // `startNeighbours` adds these three, since the paths in ROUTES name them.
+  recipes: async ({ recipe }) => recipe.id,
+  recipe_versions: async ({ recipe }) => recipe.current_version.id,
+  cookings: async ({ cooking_id }) => cooking_id,
 };
+
+/** What somebody who knows every id of the neighbours' sends, to see whether it reaches theirs. */
+const EVES_CONTENT = { ...PANCAKES, title: 'Eve was here' };
+const eves_cooking = { cooked_at_ms: 1, utc_offset_mins: 0, verdict: 'never_again' };
 
 interface RouteCase {
   method: string;
@@ -60,6 +82,70 @@ const ROUTES: RouteCase[] = [
     }),
     status: 403,
   },
+  { method: 'GET', path: '/recipes', status: 200 },
+  {
+    method: 'POST',
+    path: '/recipes',
+    // The id is a recipe's of the neighbours, and means nothing in another household.
+    body: ({ recipe }) => ({ id: recipe.id, content: EVES_CONTENT }),
+    status: 201,
+  },
+  {
+    method: 'POST',
+    path: '/recipes/import',
+    body: ({ recipe }) => ({ id: recipe.id, url: PAGE_URL }),
+    status: 201,
+  },
+  {
+    method: 'POST',
+    path: '/recipes/from-text',
+    body: ({ recipe }) => ({ id: recipe.id, text: 'Mix and fry.' }),
+    status: 201,
+  },
+  { method: 'GET', path: '/recipes/:recipe_id', status: 404 },
+  { method: 'DELETE', path: '/recipes/:recipe_id', status: 404 },
+  { method: 'GET', path: '/recipes/:recipe_id/versions', status: 404 },
+  { method: 'GET', path: '/recipes/:recipe_id/versions/:version_id', status: 404 },
+  {
+    method: 'POST',
+    path: '/recipes/:recipe_id/versions',
+    body: () => ({ id: randomUUID(), content: EVES_CONTENT, change_summary: 'Mine now' }),
+    status: 404,
+  },
+  {
+    method: 'PUT',
+    path: '/recipes/:recipe_id/current-version',
+    body: ({ recipe }) => ({ version_id: recipe.current_version.id }),
+    status: 404,
+  },
+  { method: 'GET', path: '/recipes/:recipe_id/cookings', status: 404 },
+  {
+    method: 'POST',
+    path: '/recipes/:recipe_id/cookings',
+    body: ({ recipe }) => ({
+      ...eves_cooking,
+      id: randomUUID(),
+      version_id: recipe.current_version.id,
+    }),
+    status: 404,
+  },
+  {
+    method: 'PATCH',
+    path: '/cookings/:cooking_id',
+    body: () => ({ verdict: 'never_again', next_time_note: null }),
+    status: 404,
+  },
+  { method: 'DELETE', path: '/cookings/:cooking_id', status: 404 },
+  {
+    method: 'PUT',
+    path: '/cookings/:cooking_id/next-time-state',
+    body: () => ({ state: 'done' }),
+    status: 404,
+  },
+  { method: 'GET', path: '/ai-allowance', status: 200 },
+  { method: 'GET', path: '/admin/beta-testers', status: 403 },
+  { method: 'PUT', path: '/admin/beta-testers/invited@example.test', status: 403 },
+  { method: 'DELETE', path: '/admin/beta-testers/invited@example.test', status: 403 },
 ];
 
 async function startNeighbours(t: TestContext): Promise<Neighbours> {
@@ -67,7 +153,10 @@ async function startNeighbours(t: TestContext): Promise<Neighbours> {
   t.after(server.stop);
   const ada = addMember(server, 'ada@example.test');
   const bob = addMember(server, 'bob@example.test', ada.household_id);
-  const neighbours = { server, ada, bob };
+  const recipe = await typeRecipe(ada, { content: { ...PANCAKES, title: 'Ada family pancakes' } });
+  const notes = { change_note: 'Ada used less salt', next_time_note: 'Ada wants more milk' };
+  const { cooking } = await cook(ada, recipe, notes);
+  const neighbours = { server, ada, bob, recipe, cooking_id: cooking.id };
   for (const seed of Object.values(SEEDS)) await seed(neighbours);
   return neighbours;
 }
@@ -101,8 +190,12 @@ test('the neighbours have a row in every table that holds household data', async
 });
 
 /** A path from ROUTES with the neighbours' ids in place of their names. */
-function filledPath(path: string, bob: TestMember) {
-  return path.replace(':bob_id', bob.id);
+function filledPath(path: string, { bob, recipe, cooking_id }: Neighbours) {
+  return path
+    .replace(':bob_id', bob.id)
+    .replace(':recipe_id', recipe.id)
+    .replace(':version_id', recipe.current_version.id)
+    .replace(':cooking_id', cooking_id);
 }
 
 for (const { method, path, body, status } of ROUTES) {
@@ -110,7 +203,7 @@ for (const { method, path, body, status } of ROUTES) {
     const neighbours = await startNeighbours(t);
     const { server, ada, bob } = neighbours;
     const eve = addMember(server, 'eve@example.test');
-    const target = filledPath(path, bob);
+    const target = filledPath(path, neighbours);
     const before = rowsOf(server, ada.household_id);
 
     const unsigned = await server.api(method, target, { body: body?.(neighbours) });
@@ -130,8 +223,8 @@ for (const { method, path, body, status } of ROUTES) {
 for (const { method, path, body } of ROUTES) {
   test(`${method} ${path}: the answer says no-store, signed in or out`, async (t) => {
     const neighbours = await startNeighbours(t);
-    const { server, ada, bob } = neighbours;
-    const target = filledPath(path, bob);
+    const { server, ada } = neighbours;
+    const target = filledPath(path, neighbours);
 
     const unsigned = await server.api(method, target, { body: body?.(neighbours) });
     assert.equal(unsigned.status, 401);

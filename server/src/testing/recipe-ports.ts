@@ -1,0 +1,81 @@
+import { recipeContentSchema, type RecipeContent } from '@forkthisrecipe/shared';
+
+import type {
+  AiSpend,
+  Page,
+  PageReader,
+  ReadOutcome,
+  RecipeAi,
+  VideoFacts,
+  VideoFactsReader,
+} from '../ports/index.ts';
+
+export const SPEND: AiSpend = { model_id: 'stand-in-model', input_tokens: 1200, output_tokens: 80 };
+
+export const PANCAKES: RecipeContent = recipeContentSchema.parse({
+  title: 'Pancakes',
+  ingredients: [
+    { quantity_text: '200 g', name: 'flour' },
+    { quantity_text: '', name: 'salt' },
+  ],
+  steps: ['Mix everything.', 'Fry in a hot pan.'],
+});
+
+type Rewriting = Awaited<ReturnType<RecipeAi['rewrite']>>;
+
+/** An AI for tests: gives the answers it holds, and keeps what it was asked. */
+export function standInRecipeAi() {
+  const stand_in = {
+    asked: [] as { kind: 'video' | 'text' | 'rewrite'; about: string }[],
+    /** Gives the next answers. A test replaces it to fail, or to do something meanwhile. */
+    read: async (): Promise<ReadOutcome> => ({ kind: 'recipe', content: PANCAKES, spend: SPEND }),
+    revise: async (content: RecipeContent, change_note: string): Promise<Rewriting> => ({
+      kind: 'recipe',
+      content: { ...content, notes: `Rewritten: ${change_note}` },
+      change_summary: change_note,
+      spend: SPEND,
+    }),
+    readVideo(watch_url: string) {
+      stand_in.asked.push({ kind: 'video', about: watch_url });
+      return stand_in.read();
+    },
+    readText(text: string) {
+      stand_in.asked.push({ kind: 'text', about: text });
+      return stand_in.read();
+    },
+    rewrite(content: RecipeContent, change_note: string) {
+      stand_in.asked.push({ kind: 'rewrite', about: change_note });
+      return stand_in.revise(content, change_note);
+    },
+  };
+  return stand_in satisfies RecipeAi;
+}
+
+/** Pages for tests: every address has the same one. */
+export function standInPageReader() {
+  const stand_in = {
+    page: {
+      text: 'Pancakes. 200 g flour. Mix and fry.',
+      title: 'The best pancakes',
+      author_name: 'Cook Example',
+      author_url: 'https://blog.example.com/about',
+    } as Page,
+    async readPage(_url: string): Promise<Page> {
+      return stand_in.page;
+    },
+  };
+  return stand_in satisfies PageReader;
+}
+
+export function standInVideoFacts() {
+  const stand_in = {
+    async readFacts(_watch_url: string): Promise<VideoFacts> {
+      return {
+        title: 'Pancakes in five minutes',
+        creator_name: 'Video Cook',
+        creator_url: 'https://www.youtube.com/@videocook',
+      };
+    },
+  };
+  return stand_in satisfies VideoFactsReader;
+}

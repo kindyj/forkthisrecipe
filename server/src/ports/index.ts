@@ -2,6 +2,9 @@ import type { Clock } from './clock.ts';
 import type { Database, Row } from './database.ts';
 import type { Google, GoogleKey } from './google.ts';
 import type { Mail } from './mail.ts';
+import type { Page, PageReader } from './page-reader.ts';
+import type { AiSpend, ReadOutcome, RecipeAi } from './recipe-ai.ts';
+import type { VideoFacts, VideoFactsReader } from './video-facts.ts';
 
 /** Everything the server reaches outside itself for. `index.ts` picks the real ones, a test its own. */
 export interface Ports {
@@ -10,6 +13,25 @@ export interface Ports {
   mail: Mail;
   /** Absent while signing in with Google is not set up. */
   google?: Google | undefined;
+  recipe_ai: RecipeAi;
+  page_reader: PageReader;
+  video_facts: VideoFactsReader;
 }
 
-export type { Clock, Database, Google, GoogleKey, Mail, Row };
+export { PageError } from './page-reader.ts';
+export { AiAnswerError, AiNotSetUpError } from './recipe-ai.ts';
+export type {
+  AiSpend,
+  Clock,
+  Database,
+  Google,
+  GoogleKey,
+  Mail,
+  Page,
+  PageReader,
+  ReadOutcome,
+  RecipeAi,
+  Row,
+  VideoFacts,
+  VideoFactsReader,
+};

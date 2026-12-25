@@ -1,1 +1,1 @@
-export { createHousehold, deleteHouseholdIfEmpty } from './membership.ts';
+export { checkStillInHousehold, createHousehold, deleteHouseholdIfEmpty } from './membership.ts';
