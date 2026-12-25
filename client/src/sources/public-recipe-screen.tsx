@@ -7,10 +7,12 @@ import { LegalLinks } from '@/legal';
 import { RecipeText } from '@/recipe-content';
 import { useServices, useSessionStatus } from '@/services';
 import {
+  Beside,
   Button,
   LoadingPage,
   Page,
   Paragraph,
+  Part,
   Problem,
   Quiet,
   Status,
@@ -47,7 +49,14 @@ export function PublicRecipeScreen() {
     );
   }
   if (!loaded) {
-    return <LoadingPage title="Recipe" problem={problem} onRetry={() => void reload()} />;
+    return (
+      <LoadingPage
+        title="Recipe"
+        wide_width="full"
+        problem={problem}
+        onRetry={() => void reload()}
+      />
+    );
   }
   if (!loaded.source) {
     return (
@@ -64,24 +73,35 @@ function PublicRecipe({ source, onHidden }: { source: Source; onHidden: () => vo
   const [is_asking, setIsAsking] = useState(false);
   const original = source.kind === 'youtube' ? 'video' : 'page';
   return (
-    <Page title={source.content.title}>
-      <Paragraph>
-        {`This recipe is by ${source.creator_name ?? 'whoever made the original'}. It was rewritten by AI from their ${original}.`}
-      </Paragraph>
-      <SaveButton source={source} />
-      <RecipeText content={source.content} />
-      <SourceCredit source={source} />
-      {is_asking ? (
-        <RemovalForm address={source.url} onHidden={onHidden} onCancel={() => setIsAsking(false)} />
-      ) : (
-        <Button
-          label="Ask for this page to be removed"
-          tone="plain"
-          onPress={() => setIsAsking(true)}
-        />
-      )}
-      <LegalLinks />
-      <TextLink href="/">Fork This Recipe home</TextLink>
+    <Page title={source.content.title} wide_width="full">
+      <Beside>
+        <Part>
+          <Paragraph>
+            {`This recipe is by ${source.creator_name ?? 'whoever made the original'}. It was rewritten by AI from their ${original}.`}
+          </Paragraph>
+        </Part>
+        <Part width="side">
+          <SaveButton source={source} />
+        </Part>
+      </Beside>
+      <RecipeText content={source.content}>
+        <SourceCredit source={source} />
+        {is_asking ? (
+          <RemovalForm
+            address={source.url}
+            onHidden={onHidden}
+            onCancel={() => setIsAsking(false)}
+          />
+        ) : (
+          <Button
+            label="Ask for this page to be removed"
+            tone="plain"
+            onPress={() => setIsAsking(true)}
+          />
+        )}
+        <LegalLinks />
+        <TextLink href="/">Fork This Recipe home</TextLink>
+      </RecipeText>
     </Page>
   );
 }

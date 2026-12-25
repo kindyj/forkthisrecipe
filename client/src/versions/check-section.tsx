@@ -3,11 +3,13 @@ import type { Finding, FindingKind, Version, VersionCheck } from '@forkthisrecip
 import { AllowanceLine, useAllowance } from '@/allowance';
 import { useServices } from '@/services';
 import {
+  Actions,
   Button,
   Card,
   Heading,
   Paragraph,
   Problem,
+  Prose,
   Quiet,
   showDay,
   showTime,
@@ -49,7 +51,7 @@ export function CheckSection({ recipe_id, version, onChecked }: CheckSectionProp
   };
 
   return (
-    <>
+    <Prose>
       <Heading>Check by AI</Heading>
       {version.check && <CheckFindings check={version.check} />}
       <Quiet>
@@ -59,13 +61,15 @@ export function CheckSection({ recipe_id, version, onChecked }: CheckSectionProp
       <AllowanceLine allowance={allowance} />
       <Status words={is_sending ? 'Checking this version. This can take a minute.' : undefined} />
       <Problem words={problem} />
-      <Button
-        label={version.check ? 'Check this version again' : 'Check this version'}
-        tone="plain"
-        is_disabled={is_sending}
-        onPress={() => void send(check)}
-      />
-    </>
+      <Actions>
+        <Button
+          label={version.check ? 'Check this version again' : 'Check this version'}
+          tone="plain"
+          is_disabled={is_sending}
+          onPress={() => void send(check)}
+        />
+      </Actions>
+    </Prose>
   );
 }
 

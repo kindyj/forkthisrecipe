@@ -4,6 +4,12 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/theme';
+import { useIsWide } from './wide';
+
+/** How much of a wide window a page takes: a slim strip, room for a form in pairs, or all there is. */
+export type WideWidth = keyof typeof MAX_WIDTHS;
+
+const MAX_WIDTHS = { strip: 440, form: 960, full: 1240 };
 
 interface PageProps {
   title: string;
@@ -11,16 +17,26 @@ interface PageProps {
   has_home_link?: boolean;
   /** Puts the way back to a screen above the title. */
   way_back?: { href: Href; label: string };
+  /** On a narrow window every page is one strip. */
+  wide_width?: WideWidth;
   children: ReactNode;
 }
 
-/** One narrow column below a title, which scrolls clear of the keyboard. */
-export function Page({ title, has_home_link = false, way_back, children }: PageProps) {
+/** A column below a title, which scrolls clear of the keyboard. */
+export function Page({
+  title,
+  has_home_link = false,
+  way_back,
+  wide_width = 'strip',
+  children,
+}: PageProps) {
   const theme = useTheme();
+  const is_wide = useIsWide();
   const back = way_back ?? (has_home_link ? { href: '/' as const, label: 'Home' } : undefined);
   return (
-    <Column>
-      {back && (
+    <Column max_width={is_wide ? MAX_WIDTHS[wide_width] : MAX_WIDTHS.strip}>
+      {/* The bar across the top of a wide window has the way home. */}
+      {back && !(is_wide && back.href === '/') && (
         <Link href={back.href} dismissTo style={[styles.link, { color: theme.link }]}>
           {back.label}
         </Link>
@@ -33,8 +49,8 @@ export function Page({ title, has_home_link = false, way_back, children }: PageP
   );
 }
 
-/** The column alone, at least as tall as the screen, for a page that arranges itself. */
-export function Column({ children }: { children: ReactNode }) {
+/** The column alone, at least as tall as the screen. */
+function Column({ max_width, children }: { max_width: number; children: ReactNode }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   return (
@@ -47,7 +63,7 @@ export function Column({ children }: { children: ReactNode }) {
         { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 },
       ]}
     >
-      <View style={styles.column}>{children}</View>
+      <View style={[styles.column, { maxWidth: max_width }]}>{children}</View>
     </ScrollView>
   );
 }
@@ -97,7 +113,7 @@ export function TextLink({ href, children }: { href: Href; children: string }) {
 
 const styles = StyleSheet.create({
   page: { flexGrow: 1, alignItems: 'center', paddingHorizontal: 20 },
-  column: { flexGrow: 1, width: '100%', maxWidth: 440, gap: 16 },
+  column: { flexGrow: 1, width: '100%', gap: 16 },
   title: { fontSize: 30, fontWeight: '700' },
   heading: { fontSize: 21, fontWeight: '600', marginTop: 16 },
   subheading: { fontSize: 19, lineHeight: 26, fontWeight: '600' },

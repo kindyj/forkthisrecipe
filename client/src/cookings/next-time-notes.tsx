@@ -3,7 +3,19 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useServices } from '@/services';
-import { Button, Card, Heading, Paragraph, Problem, Quiet, showDay, Status, useSend } from '@/ui';
+import {
+  Actions,
+  Button,
+  Card,
+  CardGrid,
+  Heading,
+  Paragraph,
+  Problem,
+  Quiet,
+  showDay,
+  Status,
+  useSend,
+} from '@/ui';
 
 /** How long a note that was put away can be brought back with one press. */
 const UNDO_PERIOD_MS = 10_000;
@@ -48,38 +60,49 @@ export function NextTimeNotes({ notes, open_count, onChange }: NextTimeNotesProp
   return (
     <>
       {notes.length > 0 && <Heading>To try this time</Heading>}
-      {notes.map(({ cooking_id, next_time_note, cooked_at_ms, utc_offset_mins }) => (
-        <Card key={cooking_id}>
-          <Paragraph>{next_time_note}</Paragraph>
-          <Quiet>{`From ${showDay(cooked_at_ms, utc_offset_mins)}`}</Quiet>
-          <View style={styles.row}>
-            <View style={styles.choice}>
-              <Button
-                label="Done"
-                spoken_label={`Done: ${next_time_note}`}
-                tone="plain"
-                is_disabled={is_sending}
-                onPress={() => putAway(cooking_id, 'done')}
-              />
-            </View>
-            <View style={styles.choice}>
-              <Button
-                label="Dismiss"
-                spoken_label={`Dismiss: ${next_time_note}`}
-                tone="plain"
-                is_disabled={is_sending}
-                onPress={() => putAway(cooking_id, 'dismissed')}
-              />
-            </View>
-          </View>
-        </Card>
-      ))}
+      {notes.length > 0 && (
+        <CardGrid across={2}>
+          {notes.map(({ cooking_id, next_time_note, cooked_at_ms, utc_offset_mins }) => (
+            <Card key={cooking_id} is_in_grid>
+              <Paragraph>{next_time_note}</Paragraph>
+              <Quiet>{`From ${showDay(cooked_at_ms, utc_offset_mins)}`}</Quiet>
+              <View style={styles.row}>
+                <View style={styles.choice}>
+                  <Button
+                    label="Done"
+                    spoken_label={`Done: ${next_time_note}`}
+                    tone="plain"
+                    is_disabled={is_sending}
+                    onPress={() => putAway(cooking_id, 'done')}
+                  />
+                </View>
+                <View style={styles.choice}>
+                  <Button
+                    label="Dismiss"
+                    spoken_label={`Dismiss: ${next_time_note}`}
+                    tone="plain"
+                    is_disabled={is_sending}
+                    onPress={() => putAway(cooking_id, 'dismissed')}
+                  />
+                </View>
+              </View>
+            </Card>
+          ))}
+        </CardGrid>
+      )}
       {open_count > notes.length && (
         <Quiet>{`${open_count - notes.length} more with the cookings.`}</Quiet>
       )}
       <Status words={put_away && put_away_words} />
       {put_away && (
-        <Button label="Undo" tone="plain" is_disabled={is_sending} onPress={() => undo(put_away)} />
+        <Actions>
+          <Button
+            label="Undo"
+            tone="plain"
+            is_disabled={is_sending}
+            onPress={() => undo(put_away)}
+          />
+        </Actions>
       )}
       <Problem words={problem} />
     </>

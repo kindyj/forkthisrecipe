@@ -4,13 +4,25 @@
  */
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 
-export function Link({ href, children }: { href: string; children: ReactNode }) {
-  return <a href={href}>{children}</a>;
+interface LinkProps {
+  href: string;
+  children: ReactNode;
+  'aria-current'?: 'page';
+}
+
+export function Link({ href, children, 'aria-current': current }: LinkProps) {
+  return (
+    <a href={href} aria-current={current}>
+      {children}
+    </a>
+  );
 }
 
 /** The address's parameters and the screen's focus, for a test to set, and where it asked to go. */
 export const router_stub = {
   params: {} as Record<string, string | undefined>,
+  /** The address of the screen that is open, without its parameters. */
+  pathname: '/',
   visited: [] as string[],
   listeners: new Set<() => void>(),
   /** Whether the screen is the one shown, rather than behind another. */
@@ -37,6 +49,11 @@ function subscribe(listener: () => void) {
 export function useLocalSearchParams() {
   const getParams = () => router_stub.params;
   return useSyncExternalStore(subscribe, getParams, getParams);
+}
+
+export function usePathname() {
+  const getPathname = () => router_stub.pathname;
+  return useSyncExternalStore(subscribe, getPathname, getPathname);
 }
 
 export function useIsFocused() {

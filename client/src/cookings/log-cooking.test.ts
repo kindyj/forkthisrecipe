@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { createElement } from 'react';
 
-import { offline, openScreen, OPENED_AT_MS, smallServer } from '../testing/index.ts';
+import { DESKTOP_WIDTH, offline, openScreen, OPENED_AT_MS, smallServer } from '../testing/index.ts';
 import { LogCookingScreen } from './index.ts';
 
 async function openLogging(prepare: (server: ReturnType<typeof smallServer>) => void = () => {}) {
@@ -126,4 +126,20 @@ test('the version logged is the one the screen opened with', async () => {
 test('the change note says that Google’s AI reads it', async () => {
   const { text } = await openLogging();
   assert.ok(text().includes('Google’s Gemini AI reads this note and the recipe.'));
+});
+
+test('a wide window puts the fields in pairs, and keeps what was typed on a phone', async () => {
+  const { type, press, field, hasRow, text, resize } = await openLogging();
+  await type('What did you change?', 'Half the sugar');
+  await press('It was fine');
+  const phone_text = text();
+  assert.ok(!hasRow('How was it?', 'When'));
+
+  await resize(DESKTOP_WIDTH);
+  assert.ok(hasRow('How was it?', 'When'));
+  assert.ok(hasRow('What did you change?', 'What will you try next time?'));
+  assert.equal(text(), phone_text);
+  assert.equal(field('What did you change?').value, 'Half the sugar');
+  await press('Save');
+  assert.ok(text().includes('Verdict: It was fine.'));
 });

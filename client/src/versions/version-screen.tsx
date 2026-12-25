@@ -4,6 +4,7 @@ import { useCallback } from 'react';
 import { RecipeText } from '@/recipe-content';
 import { useServices } from '@/services';
 import {
+  Actions,
   Button,
   LoadingPage,
   Page,
@@ -34,29 +35,45 @@ export function VersionScreen() {
   const way_back = { href: `/recipes/${recipe_id}/versions`, label: 'All versions' } as const;
 
   if (!version) {
-    const waiting = { title: 'Version', way_back, problem: load_problem };
+    const waiting = {
+      title: 'Version',
+      way_back,
+      wide_width: 'form',
+      problem: load_problem,
+    } as const;
     return <LoadingPage {...waiting} onRetry={() => void reload()} />;
   }
   return (
-    <Page title={version.content.title} way_back={way_back}>
+    <Page title={version.content.title} way_back={way_back} wide_width="form">
       <Quiet>{`Version ${version.version_number}. ${madeWords(version, device)}.`}</Quiet>
       {version.change_summary && <Paragraph>{version.change_summary}</Paragraph>}
       <Status words={version.is_current ? 'This is our version.' : undefined} />
       {!version.is_current && (
-        <Button
-          label="Make this our version"
-          is_disabled={is_sending}
-          onPress={() =>
-            void send(async () => {
-              await api.setCurrentVersion(recipe_id, version.id);
-              await reload();
-            })
-          }
-        />
+        <Actions>
+          <Button
+            label="Make this our version"
+            is_disabled={is_sending}
+            onPress={() =>
+              void send(async () => {
+                await api.setCurrentVersion(recipe_id, version.id);
+                await reload();
+              })
+            }
+          />
+        </Actions>
       )}
       <Problem words={problem} />
-      <RecipeText content={version.content} />
-      <CheckSection key={version.id} recipe_id={recipe_id} version={version} onChecked={reload} />
+      <RecipeText
+        content={version.content}
+        below_steps={
+          <CheckSection
+            key={version.id}
+            recipe_id={recipe_id}
+            version={version}
+            onChecked={reload}
+          />
+        }
+      />
       <TextLink href={`/recipes/${recipe_id}`}>Back to the recipe</TextLink>
     </Page>
   );

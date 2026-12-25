@@ -3,7 +3,14 @@ import { test } from 'node:test';
 
 import { createElement } from 'react';
 
-import { memoryStorage, offline, openScreen, smallServer, VIDEO } from '../testing/index.ts';
+import {
+  DESKTOP_WIDTH,
+  memoryStorage,
+  offline,
+  openScreen,
+  smallServer,
+  VIDEO,
+} from '../testing/index.ts';
 import { RecipeBoxScreen } from './index.ts';
 
 async function openBox(server = smallServer(), storage = memoryStorage()) {
@@ -72,4 +79,28 @@ test('somebody who signed up to save a public recipe is taken back to it, once',
   assert.deepEqual(visited, [`push /r/${VIDEO.source_id}`]);
   assert.equal(texts.get('wanted_source_id'), '');
   assert.deepEqual((await openBox(smallServer(), memoryStorage(texts))).visited, []);
+});
+
+test('a wide window shows the box as a grid of cards, and a phone as a list', async () => {
+  const server = smallServer();
+  for (const title of ['Stew', 'Soup', 'Bread', 'Pie']) {
+    server.box.seedRecipe({ title, ingredients: [{ name: 'x' }], steps: ['y'] });
+  }
+  const { hasRow, links, text, resize } = await openBox(server);
+  const recipes = ['Pie', 'Bread', 'Soup', 'Stew'];
+  const labels = () => links().map(({ label }) => label.replace(' Not cooked yet', ''));
+  assert.ok(!hasRow('Pie', 'Bread'));
+  assert.deepEqual(labels(), ['Add a recipe', ...recipes, 'Settings']);
+
+  await resize(DESKTOP_WIDTH);
+  assert.ok(hasRow(...recipes));
+  // The bar across the top has the other two.
+  assert.deepEqual(labels(), recipes);
+  assert.ok(text().includes('Recipe box'));
+});
+
+test('an empty box offers to add a recipe on a wide window too', async () => {
+  const { links, resize } = await openBox();
+  await resize(DESKTOP_WIDTH);
+  assert.deepEqual(links(), [{ label: 'Add a recipe', href: '/add-recipe' }]);
 });

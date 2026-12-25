@@ -3,7 +3,15 @@ import { test } from 'node:test';
 
 import { createElement } from 'react';
 
-import { offline, openScreen, PANCAKES, refusal, smallServer } from '../testing/index.ts';
+import {
+  DESKTOP_WIDTH,
+  offline,
+  openScreen,
+  PANCAKES,
+  PHONE_WIDTH,
+  refusal,
+  smallServer,
+} from '../testing/index.ts';
 import { AddRecipeScreen } from './index.ts';
 
 const LINK = 'https://blog.example.com/pancakes';
@@ -145,4 +153,27 @@ test('a link and pasted text say that Google’s AI reads them, and typing does 
   assert.ok(text().includes(notice));
   await press('Type it in');
   assert.ok(!text().includes('Gemini'));
+});
+
+test('a wide window puts ingredients beside steps, and keeps what was typed on a phone', async () => {
+  const { press, type, field, hasRow, text, resize } = await openAdding();
+  await press('Type it in');
+  await type('Title', 'Soup');
+  await type('Ingredients', '2 cups water (warm)\nsalt');
+  await type('Steps', 'Boil it.');
+  assert.ok(!hasRow('Ingredients', 'Steps') && !hasRow('Serves', 'Preparation, in minutes'));
+  const phone_text = text();
+
+  await resize(DESKTOP_WIDTH);
+  assert.ok(hasRow('Ingredients', 'Steps'));
+  assert.ok(hasRow('Serves', 'Preparation, in minutes', 'Cooking, in minutes'));
+  assert.equal(text(), phone_text.replace('Recipe box ', ''));
+  assert.equal(field('Ingredients').value, '2 cups water (warm)\nsalt');
+
+  await press('Next: check the ingredients');
+  assert.equal(field('Note on ingredient 1').value, 'warm');
+  assert.ok(hasRow('Save to our recipe box', 'Back to the recipe’s words'));
+  await resize(PHONE_WIDTH);
+  assert.equal(field('Note on ingredient 1').value, 'warm');
+  assert.ok(!hasRow('Save to our recipe box', 'Back to the recipe’s words'));
 });

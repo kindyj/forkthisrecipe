@@ -4,9 +4,12 @@ import { test } from 'node:test';
 import { createElement } from 'react';
 
 import {
+  DESKTOP_WIDTH,
   handed_over,
   offline,
   openScreen,
+  PANCAKES,
+  PHONE_WIDTH,
   smallBrowser,
   smallServer,
   VIDEO,
@@ -155,4 +158,67 @@ test('our version is checked from the recipe itself, and another version starts 
 test('a recipe that is not in the box says so', async () => {
   const { text } = await openRecipe(smallServer(), 'nothing');
   assert.ok(text().includes('That recipe is not in your recipe box.'));
+});
+
+test('a wide window keeps the ingredients in view beside the steps, the video beside both', async () => {
+  const server = smallServer();
+  const { id } = server.box.seedRecipe(undefined, VIDEO);
+  server.box.seedCooking(id, { next_time_note: 'Less salt' });
+  const { hasRow, keptInView, text, links, resize } = await openRecipe(server, id);
+  const phone = { text: text(), links: links() };
+  assert.ok(!hasRow('Ingredients', 'Steps'));
+  assert.deepEqual(keptInView(), []);
+
+  await resize(DESKTOP_WIDTH);
+  assert.ok(hasRow('Ingredients', 'Steps', 'Where it came from'));
+  assert.ok(hasRow('Our version: version 1 To try this time Less salt', 'I cooked this'));
+  assert.deepEqual(keptInView(), ['Ingredients • 200 g  flour • salt (a pinch)']);
+  // The same words and links in the same order, but for the way home, which the bar has.
+  assert.equal(text(), phone.text.replace('Recipe box ', ''));
+  assert.deepEqual(links(), phone.links.slice(1));
+
+  await resize(PHONE_WIDTH);
+  assert.equal(text(), phone.text);
+  assert.ok(!hasRow('Ingredients', 'Steps'));
+});
+
+test('the check is below the steps at both widths, and goes on when the window changes', async () => {
+  const server = smallServer();
+  const { id } = server.box.seedRecipe({ ...PANCAKES, notes: 'Best warm.' }, VIDEO);
+  let letGo = () => {};
+  const { check } = server.box;
+  server.box.check = async () => {
+    await new Promise<void>((resolve) => (letGo = resolve));
+    return check();
+  };
+  const { rowOf, text, press, resize, catchUp } = await openRecipe(server, id);
+  assert.match(text(), /Steps .*Best warm\. Check by AI .*Check this version Where it came from/);
+  await press('Check this version');
+
+  await resize(DESKTOP_WIDTH);
+  const [ingredients, steps, slim] = rowOf('Ingredients', 'Steps', 'Where it came from') ?? [];
+  assert.match(
+    steps ?? '',
+    /Best warm\. Check by AI .*Checking this version\. .*Check this version$/,
+  );
+  assert.ok(!`${ingredients} ${slim}`.includes('Check by AI'));
+
+  letGo();
+  await catchUp();
+  assert.ok(rowOf('Ingredients', 'Steps')?.[1]?.includes('Nothing found.'));
+  await resize(PHONE_WIDTH);
+  assert.ok(rowOf('Ingredients', 'Steps') === undefined && text().includes('Nothing found.'));
+});
+
+test('a video goes on when the window crosses into the wide arrangement and back', async () => {
+  const server = smallServer();
+  const { id } = server.box.seedRecipe(undefined, VIDEO);
+  const { press, frames, frameElements, resize } = await openRecipe(server, id);
+  await press('Play the video here');
+  const [frame] = frameElements();
+  assert.equal(frames().length, 1);
+  await resize(DESKTOP_WIDTH);
+  assert.equal(frameElements()[0], frame);
+  await resize(PHONE_WIDTH);
+  assert.equal(frameElements()[0], frame);
 });

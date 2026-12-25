@@ -4,7 +4,14 @@ import { test } from 'node:test';
 import type { VersionFindings } from '@forkthisrecipe/shared';
 import { createElement } from 'react';
 
-import { offline, openScreen, refusal, smallServer } from '../testing/index.ts';
+import {
+  DESKTOP_WIDTH,
+  offline,
+  openScreen,
+  PHONE_WIDTH,
+  refusal,
+  smallServer,
+} from '../testing/index.ts';
 import { VersionScreen } from './index.ts';
 
 const DRY: VersionFindings = {
@@ -117,4 +124,19 @@ test('a check that failed after it was paid for shows what is left of the allowa
   await press('Check this version');
   assert.ok(text().includes('could not check this version just now'));
   assert.ok(text().includes('2 of 5') && !text().includes('3 of 5'));
+});
+
+test('on the version’s own screen it is below the steps at both widths, and stays put', async () => {
+  const { server, text, press, rowOf, resize } = await openVersion();
+  assert.match(text(), /Steps .*Check by AI .*Check this version Back to the recipe/);
+  server.box.check = async () => refusal(503, 'Try again later.');
+  await press('Check this version');
+
+  await resize(DESKTOP_WIDTH);
+  const [ingredients, steps] = rowOf('Ingredients', 'Steps') ?? [];
+  assert.match(steps ?? '', /Check by AI .*Try again later\. Check this version$/);
+  assert.ok(ingredients && !ingredients.includes('Check by AI'));
+
+  await resize(PHONE_WIDTH);
+  assert.ok(text().includes('Try again later.') && rowOf('Ingredients', 'Steps') === undefined);
 });
