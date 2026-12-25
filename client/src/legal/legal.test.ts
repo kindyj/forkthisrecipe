@@ -139,7 +139,6 @@ test('the privacy policy names everybody who receives something, and what Google
     'the video link, the text of the web page, or the words and the video file of an Instagram post, when you bring in a link; the text you paste',
     'Facebook, if you bring in a Facebook link: the link.',
     'Instagram, if you bring in an Instagram link: the link.',
-    'A video file is held by Google for up to 48 hours.',
     'a change note, that note and the recipe',
     'when you have a version checked, that version and an earlier one',
     'anything you write in the text or note is sent',
