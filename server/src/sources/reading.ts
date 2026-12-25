@@ -1,11 +1,17 @@
 import type { RecipeContent, Source } from '@forkthisrecipe/shared';
 
-import { useAi, type AllowanceOptions } from '../allowance/index.ts';
+import { OutOfAllowanceError, useAi, type AllowanceOptions } from '../allowance/index.ts';
 import type { SignedInMember } from '../auth/index.ts';
-import { PageError, type Page, type Ports, type ReadOutcome } from '../ports/index.ts';
+import {
+  PageError,
+  type Database,
+  type Page,
+  type Ports,
+  type ReadOutcome,
+} from '../ports/index.ts';
 import { ReplyError } from '../reply-error.ts';
 import { readLink, type ReadableLink } from './links.ts';
-import { findSourceByUrl, insertSource } from './sources.ts';
+import { findSourceByUrl, insertSource, isPageHidden } from './sources.ts';
 
 export type SourceReaderOptions = Ports & AllowanceOptions;
 
@@ -19,6 +25,9 @@ interface CreditedReading {
   creator_url: string | null;
 }
 
+/** Has the AI read a link with one of a member's uses. */
+type AskAi = (member: SignedInMember) => Promise<CreditedReading>;
+
 /** Reads a link a member sent, or answers 400 with what is wrong with it. */
 export function parseLink(url: string): ReadableLink {
   const link = readLink(url);
@@ -26,52 +35,73 @@ export function parseLink(url: string): ReadableLink {
   return link;
 }
 
+/** The source the site has for a link, if any. A hidden one, or one of a hidden page, is a 410. */
+function findKept(database: Database, { kind, canonical_url }: ReadableLink): Source | undefined {
+  const kept = findSourceByUrl(database, canonical_url);
+  if (kept && !kept.is_hidden) return kept;
+  if (kept || (kind === 'web' && isPageHidden(database, canonical_url))) {
+    throw new ReplyError(
+      410,
+      'This recipe was taken off the site on request, so it cannot be added.',
+    );
+  }
+  return undefined;
+}
+
 /**
  * Gives the source for a link: the one the site has, or a new one read with one of the member's
- * uses. Requests for a link that is being read wait for that reading instead of paying for another.
+ * uses. A web link is followed first, and the source is the one of the address it leads to.
  */
 export function sourceReader(options: SourceReaderOptions): ReadSource {
-  const { database, clock } = options;
+  const { database, clock, page_reader } = options;
   const readings = new Map<string, Promise<Source>>();
 
-  async function read(link: ReadableLink, member: SignedInMember): Promise<Source> {
-    const { outcome, ...credit } = await useCredited(options, link, member);
+  async function read(link: ReadableLink, member: SignedInMember, askAi: AskAi): Promise<Source> {
+    const { outcome, ...credit } = await askAi(member);
     const content = recipeOf(outcome);
     const now_ms = clock.now().getTime();
     const source = { ...credit, title: credit.title ?? content.title, link, content, now_ms };
-    // Another process, such as the one a deploy replaces, may have kept it meanwhile.
-    return (
-      findSourceByUrl(database, link.canonical_url) ?? insertSource(database, source, member.id)
-    );
+    // It may have been kept or hidden meanwhile.
+    return findKept(database, link) ?? insertSource(database, source, member.id);
   }
 
-  return async (link, member) => {
+  /** Requests for a link that is being read wait for that reading instead of paying for another. */
+  async function readOnce(
+    link: ReadableLink,
+    member: SignedInMember,
+    askAi: AskAi,
+  ): Promise<Source> {
     const { canonical_url } = link;
-    const kept = findSourceByUrl(database, canonical_url);
-    if (kept?.is_hidden) {
-      throw new ReplyError(
-        410,
-        'This recipe was taken off the site on request, so it cannot be added.',
-      );
+    const others_reading = readings.get(canonical_url);
+    if (others_reading) {
+      try {
+        return await others_reading;
+      } catch (error) {
+        // Whoever began it had no uses left. This member may have some.
+        if (!(error instanceof OutOfAllowanceError)) throw error;
+        return readOnce(link, member, askAi);
+      }
     }
-    if (kept) return kept;
-
-    let reading = readings.get(canonical_url);
-    if (!reading) {
-      reading = read(link, member).finally(() => readings.delete(canonical_url));
-      readings.set(canonical_url, reading);
-    }
+    const reading = read(link, member, askAi).finally(() => readings.delete(canonical_url));
+    readings.set(canonical_url, reading);
     return reading;
+  }
+
+  return async function readSource(link, member) {
+    const kept = findKept(database, link);
+    if (kept) return kept;
+    if (link.kind === 'youtube') return readOnce(link, member, videoAsker(options, link));
+
+    const page = await page_reader.readPage(link.canonical_url).catch(refusePage);
+    const final_link = parseLink(page.url);
+    if (final_link.kind === 'youtube') return readSource(final_link, member);
+    return findKept(database, final_link) ?? readOnce(final_link, member, pageAsker(options, page));
   };
 }
 
-async function useCredited(
-  options: SourceReaderOptions,
-  { kind, canonical_url }: ReadableLink,
-  member: SignedInMember,
-): Promise<CreditedReading> {
-  const { recipe_ai, video_facts, page_reader, log_error } = options;
-  if (kind === 'youtube') {
+function videoAsker(options: SourceReaderOptions, { canonical_url }: ReadableLink): AskAi {
+  const { recipe_ai, video_facts, log_error } = options;
+  return async (member) => {
     const [outcome, facts] = await Promise.all([
       useAi(options, { member, kind: 'link' }, () => recipe_ai.readVideo(canonical_url)),
       // A recipe without its creator's name still credits them by its link.
@@ -79,18 +109,17 @@ async function useCredited(
     ]);
     const { title = null, creator_name = null, creator_url = null } = facts ?? {};
     return { outcome, title, creator_name, creator_url };
-  }
-  let page: Page | undefined;
-  const outcome = await useAi(options, { member, kind: 'link' }, async () => {
-    page = await page_reader.readPage(canonical_url).catch(refusePage);
-    return recipe_ai.readText(page.text);
-  });
-  return {
-    outcome,
-    title: page?.title ?? null,
-    creator_name: page?.author_name ?? null,
-    creator_url: page?.author_url ?? null,
   };
+}
+
+function pageAsker(options: SourceReaderOptions, page: Page): AskAi {
+  const { text, title, author_name, author_url } = page;
+  return async (member) => ({
+    outcome: await useAi(options, { member, kind: 'link' }, () => options.recipe_ai.readText(text)),
+    title,
+    creator_name: author_name,
+    creator_url: author_url,
+  });
 }
 
 /** One answer for every reason, so that it tells nothing about what is at the address. */

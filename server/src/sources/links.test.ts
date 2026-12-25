@@ -54,7 +54,9 @@ for (const [link, canonical_url] of [
   ['https://blog.example.com/a?utm_source=x', 'https://blog.example.com/a'],
   ['https://blog.example.com/a?q=a+b%20c&flag', 'https://blog.example.com/a?q=a+b%20c&flag'],
   ['https://blog.example.com/a?my_utm_x=1', 'https://blog.example.com/a?my_utm_x=1'],
-  ['https://blog.example.com/a/', 'https://blog.example.com/a/'],
+  ['https://blog.example.com/a/', 'https://blog.example.com/a'],
+  ['https://blog.example.com/a//?id=7', 'https://blog.example.com/a?id=7'],
+  ['https://blog.example.com/?p=123', 'https://blog.example.com/?p=123'],
   ['https://notyoutube.com/watch?v=dQw4w9-_gXc', 'https://notyoutube.com/watch?v=dQw4w9-_gXc'],
   ['https://nottiktok.com/', 'https://nottiktok.com/'],
 ] as const) {

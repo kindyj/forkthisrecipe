@@ -37,6 +37,7 @@ test('reads a public page, sending nothing about anybody', async () => {
   );
 
   assert.deepEqual(await page, {
+    url: 'https://blog.example.com/pancakes',
     text: '200 g flour',
     title: 'Pancakes',
     author_name: null,
@@ -95,7 +96,8 @@ test('follows three redirects, each from where the last one led', async () => {
     redirect('d'),
     html('<p>Here.</p>'),
   );
-  assert.equal((await page).text, 'Here.');
+  const { text, url } = await page;
+  assert.deepEqual([text, url], ['Here.', 'https://other.example.com/d']);
   assert.deepEqual(
     requests.map(({ url }) => url),
     [

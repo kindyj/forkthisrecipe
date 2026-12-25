@@ -46,6 +46,22 @@ export function findSourceByUrl(database: Database, canonical_url: string): Sour
   return parseSource(database.get(`${SELECT_SOURCE} WHERE canonical_url = ?`, canonical_url));
 }
 
+/**
+ * Whether the page of a web address is hidden, whatever query it was hidden or is asked for with. At
+ * the top of a site the query can be all that tells pages apart, so there it counts.
+ */
+export function isPageHidden(database: Database, canonical_url: string): boolean {
+  const [page = ''] = canonical_url.split('?');
+  if (new URL(page).pathname === '/') return false;
+  // Every address that starts with the page's and a `?` sorts from there up to the next character.
+  const row = database.get(
+    `SELECT id FROM sources WHERE kind = 'web' AND is_hidden = 1
+       AND (canonical_url = ? OR (canonical_url >= ? AND canonical_url < ?)) LIMIT 1`,
+    ...[page, `${page}?`, `${page}@`],
+  );
+  return row !== undefined;
+}
+
 export function findCredit(database: Database, source_id: string): Credit | undefined {
   const source = findSource(database, source_id);
   if (!source) return undefined;

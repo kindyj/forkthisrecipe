@@ -1,3 +1,5 @@
+import { setTimeout as wait } from 'node:timers/promises';
+
 import { recipeContentSchema, type RecipeContent } from '@forkthisrecipe/shared';
 
 import type {
@@ -51,6 +53,19 @@ export function standInRecipeAi() {
   return stand_in satisfies RecipeAi;
 }
 
+/** Makes the AI slow enough that a second request arrives while it works on the first. */
+export function slowDown(recipe_ai: ReturnType<typeof standInRecipeAi>): void {
+  const { read, revise } = recipe_ai;
+  recipe_ai.read = async () => {
+    await wait(250);
+    return read();
+  };
+  recipe_ai.revise = async (...asked) => {
+    await wait(250);
+    return revise(...asked);
+  };
+}
+
 /** Pages for tests: every address has the same one. */
 export function standInPageReader() {
   const stand_in = {
@@ -59,9 +74,11 @@ export function standInPageReader() {
       title: 'The best pancakes',
       author_name: 'Cook Example',
       author_url: 'https://blog.example.com/about',
-    } as Page,
-    async readPage(_url: string): Promise<Page> {
-      return stand_in.page;
+    } as Omit<Page, 'url'>,
+    /** Where an address leads. One that is not here leads to itself. */
+    redirects: {} as Record<string, string>,
+    async readPage(url: string): Promise<Page> {
+      return { ...stand_in.page, url: stand_in.redirects[url] ?? url };
     },
   };
   return stand_in satisfies PageReader;

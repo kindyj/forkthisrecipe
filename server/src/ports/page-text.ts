@@ -1,4 +1,4 @@
-import type { Page } from './page-reader.ts';
+import type { PageContent } from './page-reader.ts';
 import { findPageRecipe } from './page-recipe.ts';
 
 const MAX_TEXT_LENGTH = 30_000;
@@ -31,7 +31,7 @@ const ENTITIES: Record<string, string> = {
 };
 
 /** What the AI needs of a page: its recipe data if it has any, otherwise the text a person sees. */
-export function pageFromHtml(html: string): Page {
+export function pageFromHtml(html: string): PageContent {
   const { text, title, linked_data } = readHtml(html);
   const recipe = findPageRecipe(linked_data);
   return {
@@ -42,7 +42,7 @@ export function pageFromHtml(html: string): Page {
   };
 }
 
-export function pageFromPlainText(text: string): Page {
+export function pageFromPlainText(text: string): PageContent {
   return {
     text: text.trim().slice(0, MAX_TEXT_LENGTH),
     title: null,

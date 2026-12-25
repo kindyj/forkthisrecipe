@@ -7,9 +7,9 @@ import { sourceSchema } from '@forkthisrecipe/shared';
 import { ATTEMPT_LIMITS } from '../auth/index.ts';
 import { PageError } from '../ports/index.ts';
 import { addMember, type TestMember } from '../testing/members.ts';
-import { PANCAKES, SPEND } from '../testing/recipe-ports.ts';
+import { PANCAKES, slowDown, SPEND } from '../testing/recipe-ports.ts';
 import { importLink, PAGE_URL, readRecipe, refusalOf, VIDEO_URL } from '../testing/recipes.ts';
-import { startTestServer, TEST_PUBLIC_URL } from '../testing/test-server.ts';
+import { startTestServer, TEST_LIMITS, TEST_PUBLIC_URL } from '../testing/test-server.ts';
 
 async function start(t: TestContext) {
   const server = await startTestServer();
@@ -94,6 +94,7 @@ test('a link somebody imported is free for everybody after', async (t) => {
 test('a link sent by two people at once is read once', async (t) => {
   const started = await start(t);
   const { server, ada, eve } = started;
+  slowDown(server.recipe_ai);
   const recipes = await Promise.all([importLink(ada), importLink(eve)]);
   assert.equal(recipes[0].source?.source_id, recipes[1].source?.source_id);
   assert.equal(server.recipe_ai.asked.length, 1);
@@ -264,4 +265,134 @@ test('reading, importing and asking for removal each have a limit for one addres
     }
     assert.match(await refusalOf(attempt(), 429), /Too many attempts/);
   }
+});
+
+const hide = async (member: TestMember, address: string) => {
+  const body = { address, reason: 'Mine.' };
+  assert.equal((await member.api('POST', '/removal-requests', body)).status, 204);
+};
+
+for (const [name, address] of [
+  ['with a query', `${PAGE_URL}?a=1`],
+  ['with a slash at its end', `${PAGE_URL}/`],
+  ['with both', `${PAGE_URL}/?a=1`],
+] as const) {
+  test(`the address of a hidden page ${name} is refused like the page itself`, async (t) => {
+    const { server, ada, eve } = await start(t);
+    await importLink(ada, PAGE_URL);
+    await hide(ada, PAGE_URL);
+    assert.match(await refusalOf(send(eve, address), 410), /taken off the site/);
+    assert.equal(server.recipe_ai.asked.length, 1);
+  });
+}
+
+test('a page hidden under an address with a query is refused without it', async (t) => {
+  const { ada, eve } = await start(t);
+  await importLink(ada, `${PAGE_URL}?a=1`);
+  await hide(ada, `${PAGE_URL}?a=1`);
+  assert.match(await refusalOf(send(eve, PAGE_URL), 410), /taken off the site/);
+});
+
+test('hiding a page leaves other pages of the site alone', async (t) => {
+  const { ada, eve } = await start(t);
+  await importLink(ada, PAGE_URL);
+  await importLink(ada, 'https://blog.example.com/?p=1');
+  await hide(ada, PAGE_URL);
+  await hide(ada, 'https://blog.example.com/?p=1');
+  for (const address of [`${PAGE_URL}-2`, `${PAGE_URL}/thin`, 'https://blog.example.com/?p=2']) {
+    assert.equal((await send(eve, address)).status, 201, address);
+  }
+  assert.match(await refusalOf(send(eve, 'https://blog.example.com/?p=1'), 410), /taken off/);
+});
+
+const SHORT_URL = 'https://short.example.com/x';
+
+test('a source is kept under the address its link leads to, and read once for both', async (t) => {
+  const started = await start(t);
+  const { server, ada, eve } = started;
+  server.page_reader.redirects[SHORT_URL] = `${PAGE_URL}/?utm_source=x`;
+
+  const first = await importLink(ada, SHORT_URL);
+  const second = await importLink(eve, PAGE_URL);
+  const third = await importLink(eve, SHORT_URL);
+
+  assert.equal(first.source?.url, PAGE_URL);
+  assert.equal(second.source?.source_id, first.source?.source_id);
+  assert.equal(third.id, second.id);
+  assert.equal(server.recipe_ai.asked.length, 1);
+  assert.equal(usesIn(started), 1);
+});
+
+test('two links that lead to one page, sent at once, are read once', async (t) => {
+  const started = await start(t);
+  const { server, ada, eve } = started;
+  server.page_reader.redirects[SHORT_URL] = PAGE_URL;
+  slowDown(server.recipe_ai);
+  const recipes = await Promise.all([importLink(ada, SHORT_URL), importLink(eve, PAGE_URL)]);
+  assert.equal(recipes[0].source?.source_id, recipes[1].source?.source_id);
+  assert.equal(server.recipe_ai.asked.length, 1);
+  assert.equal(usesIn(started), 1);
+});
+
+test('a link that leads to a hidden page is refused, and costs nothing', async (t) => {
+  const started = await start(t);
+  const { server, ada, eve } = started;
+  await importLink(ada, PAGE_URL);
+  await hide(ada, PAGE_URL);
+  server.page_reader.redirects[SHORT_URL] = `${PAGE_URL}?a=1`;
+  assert.match(await refusalOf(send(eve, SHORT_URL), 410), /taken off the site/);
+  assert.equal(server.recipe_ai.asked.length, 1);
+  assert.equal(usesIn(started), 1);
+});
+
+test('a link that leads to a video is read as that video', async (t) => {
+  const started = await start(t);
+  const { server, ada } = started;
+  server.page_reader.redirects[SHORT_URL] = 'https://m.youtube.com/watch?v=abcdefghijk&t=3';
+  const { source } = await importLink(ada, SHORT_URL);
+  assert.deepEqual([source?.kind, source?.url], ['youtube', VIDEO_URL]);
+  assert.deepEqual(server.recipe_ai.asked, [{ kind: 'video', about: VIDEO_URL }]);
+  assert.equal(usesIn(started), 1);
+});
+
+test('a link that leads to a site that does not work yet says so, and costs nothing', async (t) => {
+  const started = await start(t);
+  started.server.page_reader.redirects[SHORT_URL] = 'https://www.tiktok.com/@cook/video/1';
+  assert.match(await refusalOf(send(started.ada, SHORT_URL), 400), /only YouTube and web pages/);
+  assert.deepEqual([started.server.recipe_ai.asked.length, usesIn(started)], [0, 0]);
+});
+
+test('a page hidden while it is read is not kept again', async (t) => {
+  const { server, ada, eve } = await start(t);
+  await importLink(ada, `${PAGE_URL}?a=1`);
+  const { read } = server.recipe_ai;
+  server.recipe_ai.read = async () => {
+    await hide(ada, `${PAGE_URL}?a=1`);
+    return read();
+  };
+  assert.match(await refusalOf(send(eve, PAGE_URL), 410), /taken off the site/);
+  assert.equal(server.database.all('SELECT id FROM sources').length, 1);
+});
+
+test('a member with uses left is not refused for one who has none', async (t) => {
+  const allowance_limits = { ...TEST_LIMITS, free_uses_per_month: 0 };
+  const server = await startTestServer({}, { allowance_limits });
+  t.after(server.stop);
+  const [ada, bob] = [addMember(server, 'ada@example.test'), addMember(server, 'bob@example.test')];
+  server.database.run('INSERT INTO beta_testers VALUES (?, 1)', bob.email);
+  // Both have the page at the same moment.
+  const { readPage } = server.page_reader;
+  const both = Promise.withResolvers<void>();
+  let readers = 0;
+  server.page_reader.readPage = async (url) => {
+    readers += 1;
+    if (readers === 2) both.resolve();
+    await both.promise;
+    return readPage(url);
+  };
+  const answers = await Promise.all([send(ada, PAGE_URL), send(bob, PAGE_URL)]);
+  assert.deepEqual(
+    answers.map(({ status }) => status),
+    [429, 201],
+  );
 });

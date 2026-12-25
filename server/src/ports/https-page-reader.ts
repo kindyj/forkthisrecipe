@@ -1,7 +1,7 @@
 import { lookup } from 'node:dns/promises';
 
 import { readBoundedBody } from './bounded-body.ts';
-import { PageError, type Page, type PageReader } from './page-reader.ts';
+import { PageError, type Page, type PageContent, type PageReader } from './page-reader.ts';
 import { pageFromHtml, pageFromPlainText } from './page-text.ts';
 import {
   publicRequest,
@@ -43,7 +43,9 @@ export function httpsPageReader({
         },
         signal,
       });
-      if (!REDIRECT_STATUSES.includes(response.status)) return readAnswer(response);
+      if (!REDIRECT_STATUSES.includes(response.status)) {
+        return { url: url.href, ...(await readAnswer(response)) };
+      }
       await response.body?.cancel();
       url = checkUrl(response.headers.get('location') ?? '', url);
     }
@@ -73,7 +75,7 @@ function checkUrl(address: string, base?: URL): URL {
   return url;
 }
 
-async function readAnswer(response: Response): Promise<Page> {
+async function readAnswer(response: Response): Promise<PageContent> {
   const content_type = response.headers.get('content-type') ?? '';
   const media_type = content_type.split(';')[0]?.trim().toLowerCase();
   const is_html = media_type === 'text/html';

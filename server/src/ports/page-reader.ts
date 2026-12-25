@@ -1,5 +1,7 @@
 /** What the AI and the credit need of a web page. */
 export interface Page {
+  /** Where the page is, after any redirects. */
+  url: string;
   /** The page's recipe data if it has any, otherwise its text. Written by a stranger. */
   text: string;
   title: string | null;
@@ -7,6 +9,9 @@ export interface Page {
   /** An https address. */
   author_url: string | null;
 }
+
+/** What a page says, wherever it is. */
+export type PageContent = Omit<Page, 'url'>;
 
 export interface PageReader {
   /** Reads a page anybody on the internet can. Throws a `PageError` for any other. */

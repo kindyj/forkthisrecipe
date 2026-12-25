@@ -28,6 +28,7 @@ export function readLink(text: string): ReadableLink | { refusal: string } {
   }
   url.hostname = host;
   url.hash = '';
+  url.pathname = url.pathname.replace(/\/+$/, '');
   url.search = withoutTracking(url.search);
   return { kind: 'web', canonical_url: url.href };
 }
