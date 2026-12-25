@@ -119,9 +119,9 @@ Azure sets `PORT` itself, and `IDENTITY_ENDPOINT` and `IDENTITY_HEADER` because 
 
 ### Unattended deploys
 
-The daily manager agent may deploy `main` with nobody asked: once in a day's run, as the last act of a run in which it merged something. Everything else on this page still applies to it.
+The daily manager agent may deploy `main` with nobody asked: once in a day's run, as the last act of the run, whenever a merge is waiting, whether or not that run merged anything, including a merge an earlier run left, and only when none of the conditions below leaves the build for the owner. Everything else on this page still applies to it.
 
-**What it compares.** It reads the live commit from `<meta name="build">` on https://forkthisrecipe.com (the 40 characters before the first `-`), fetches `origin/main`, and looks at every commit in `git log <live>..origin/main` and every path in `git diff --no-renames --name-only <live> origin/main`, whoever merged them.
+**What it compares.** It reads the live commit from `<meta name="build">` on https://forkthisrecipe.com (the 40 characters before the first `-`), fetches `origin/main`, and looks at every commit in `git log <live>..origin/main` and every path in `git diff --no-renames --name-only <live> origin/main`, whoever merged them. What is live is read from the deployed commit and its ancestry, never from timestamps.
 
 **It leaves the build for the owner when any of these is true, or when it cannot tell:**
 
