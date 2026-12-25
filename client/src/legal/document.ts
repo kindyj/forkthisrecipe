@@ -1,4 +1,4 @@
-export const CONTACT_EMAIL = 'joshkindy@gmail.com';
+export const CONTACT_EMAIL = 'contact@forkthisrecipe.com';
 export const EFFECTIVE_DATE = 'December 25, 2026';
 export const YOUTUBE_TERMS_URL = 'https://www.youtube.com/t/terms' as const;
 export const GOOGLE_PRIVACY_URL = 'https://policies.google.com/privacy' as const;

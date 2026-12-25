@@ -94,7 +94,7 @@ for (const { route, screen, component, words, headings } of PAGES) {
     for (const heading of headings) {
       assert.ok(page.includes(`>${heading}<`), `section not shown: ${heading}`);
     }
-    assert.equal(CONTACT_EMAIL, 'joshkindy@gmail.com');
+    assert.equal(CONTACT_EMAIL, 'contact@forkthisrecipe.com');
     assert.ok(page.includes(`mailto:${CONTACT_EMAIL}`));
   });
 }
