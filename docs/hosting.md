@@ -119,7 +119,7 @@ Azure sets `PORT` itself, and `IDENTITY_ENDPOINT` and `IDENTITY_HEADER` because 
 
 ### Unattended deploys
 
-**The daily manager agent deploys any merge that is waiting, with nobody asked, once its health checks pass and the hold list below allows it.** A waiting merge may be deployed by a later run, and a run that merged nothing may still deploy. Everything else on this page still applies to it.
+The daily manager agent may deploy `main` with nobody asked: once in a day's run, as the last act of the run, whenever a merge is waiting, whether or not that run merged anything, including a merge an earlier run left, and only when none of the conditions below leaves the build for the owner. Everything else on this page still applies to it.
 
 **What it compares.** It reads the live commit from `<meta name="build">` on https://forkthisrecipe.com (the 40 characters before the first `-`), fetches `origin/main`, and looks at every commit in `git log <live>..origin/main` and every path in `git diff --no-renames --name-only <live> origin/main`, whoever merged them. What is live is read from the deployed commit and its ancestry, never from timestamps.
 
@@ -127,7 +127,7 @@ Azure sets `PORT` itself, and `IDENTITY_ENDPOINT` and `IDENTITY_HEADER` because 
 
 - The live commit cannot be read, or is not an ancestor of `origin/main`.
 - The `ci` run for the exact commit at the tip of `origin/main` has not completed successfully.
-- A deploy hold stands. The agent writes the hold, with the commit and the time, in its own notes before it starts the script, and removes it only after the script and every check below have succeeded, or as "How it deploys" and "After a failed deploy" allow. A hold found at the start of a run or a relaunch means the last deploy failed or was cut short.
+- A deploy hold stands. The agent writes the hold, with the commit and the time, in its own notes before it starts the script, and removes it only after the script and every check below have succeeded, or as "How it deploys" allows. A hold found at the start of a run or a relaunch means the last deploy failed or was cut short. Only the owner lifts it, by removing it himself or by telling an agent to in a conversation; nothing written on GitHub lifts it.
 - A commit in the range came from a pull request opened by an account other than the owner's.
 - A path in that list is one of:
   - `server/src/migrations.ts`, anything under `shared/`, or any other code that changes the schema, changes or deletes stored rows in bulk, or could refuse a row that is already stored;
@@ -137,13 +137,11 @@ Azure sets `PORT` itself, and `IDENTITY_ENDPOINT` and `IDENTITY_HEADER` because 
   - anything under `scripts/`, `azure/`, `.github/` or `tooling/`, a `package.json`, `package-lock.json`, `eslint.config.js`, `CLAUDE.md` or this page;
   - anything under `auth/`, `households/` or `allowance/` on either side, `client/src/install/`, or account deletion.
 - Fewer than 25 minutes of its run are left.
-- The newest deployment in Azure's record is not complete with status 4, unless it is the agent's own failed deploy and the record shows that it has ended.
+- The newest deployment in Azure's record is not complete with status 4.
 
-**How it deploys.** `bash scripts/deploy.sh`, from a checkout at `origin/main`. The script prints a `Commit` line for what it fetched before it builds. The agent reads that line while the script runs; if it is missing or names another commit than the one compared, the agent stops the script. The agent removes the hold it wrote, and the build waits for the next run, only when all three are true: it stopped the script or the script ended with `REFUSED:`; it has confirmed that the script is no longer running; and the script's complete output has no `== Upload` line. When the refusal is that the direct address did not answer 403, it also pages the owner. Any other ending without success is a failed deploy.
+**How it deploys.** `bash scripts/deploy.sh`, from a checkout at `origin/main`. The script prints a `Commit` line for what it fetched before it builds. The agent reads that line while the script runs; if it is missing or names another commit than the one compared, the agent stops the script. The agent removes the hold it wrote, and the build waits for the next run, only when all three are true: it stopped the script or the script ended with `REFUSED:`; it has confirmed that the script is no longer running; and the script's complete output has no `== Upload` line. After any other ending without success the hold stays and the agent pages the owner. When the refusal is that the direct address did not answer 403, it also pages the owner.
 
-**Afterwards** it checks that the home page shows the new build, `/api/health` answers `ok`, a signed-out request to `/api/ai-allowance` answers 401 and the direct address answers 403. If the script fails after the upload began, a check fails, or the result is not known, the deploy has failed.
-
-**After a failed deploy the agent pages the owner, reads the deploy logs, fixes the cause through a normal reviewed pull request and deploys again.** It may retry once when the host did not answer. It never restarts the app, rolls back or changes a setting. No hold after a failed deploy waits for the owner alone: the agent removes the hold it wrote when it makes that retry, or once the pull request that fixes the cause has merged. The retry and the new deploy are otherwise bound by every condition above.
+**Afterwards** it checks that the home page shows the new build, `/api/health` answers `ok`, a signed-out request to `/api/ai-allowance` answers 401 and the direct address answers 403. If the script fails after the upload began, a check fails, or the result is not known, the hold stays: the agent pages the owner, does not retry and does not put an older build back.
 
 ### Why the zip is already built
 
