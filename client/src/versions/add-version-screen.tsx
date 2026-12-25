@@ -30,7 +30,8 @@ function AddVersion({ recipe }: { recipe: Recipe }) {
   const makeId = useMadeId();
   const isOpen = useIsOpen();
   // From the version that was current as the screen opened: a later read changes nothing typed.
-  const [draft, setDraft] = useState(() => draftOf(recipe.current_version.content));
+  const [made_from] = useState(recipe.current_version);
+  const [draft, setDraft] = useState(() => draftOf(made_from.content));
   const [change_summary, setChangeSummary] = useState('');
   const recipe_href = `/recipes/${recipe.id}` as const;
 
@@ -40,7 +41,7 @@ function AddVersion({ recipe }: { recipe: Recipe }) {
     if (words.length > SUMMARY_MAX_LENGTH) {
       throw new ShownError('What is different is too long. It can have 300 characters.');
     }
-    const adding = { content, change_summary: words };
+    const adding = { content, change_summary: words, made_from_version_id: made_from.id };
     await api.addVersion(recipe.id, { ...adding, id: makeId(adding) });
     if (isOpen()) router.dismissTo(recipe_href);
   }
