@@ -21,7 +21,8 @@ One word for each concept, the same in the schema, the API, the code and the scr
 | **credit**          | Who a source is by and where it is.                                                                      | attribution                  |
 | **reel**            | A video on Facebook. Its recipe is read from its caption, never from the video itself.                   | post, clip, short            |
 | **caption**         | The words a creator put with a reel.                                                                     | description, post text       |
-| **public page**     | A source's own page, open to everybody. It shows nothing a household saved.                              | share page, landing page     |
+| **public page**     | A source's own page, open to everybody. It shows nothing a household saved.                              | share page                   |
+| **landing page**    | The page at `/` that a visitor who is not signed in sees. It says what the site is.                      | home page, welcome page      |
 | **version**         | What a recipe says at one point, numbered from 1. It never changes; a change makes a new one.            | revision, edit, fork         |
 | **current version** | The one version the household cooks from now. The screens may say "our version".                         | latest, active, default      |
 | **check**           | What the AI last found wrong in a version, when a member asked it to look. One for each version at most. | validation, review, audit    |
