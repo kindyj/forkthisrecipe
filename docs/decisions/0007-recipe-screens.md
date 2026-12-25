@@ -2,17 +2,17 @@
 
 How the client shows the recipe box, as built on 2026-12-24. The routes they call are in `0006-recipe-box.md`, and how every screen looks and saves is in `0003-client-screens.md`.
 
-| Address                                      | Screen                                                 | Folder      |
-| -------------------------------------------- | ------------------------------------------------------ | ----------- |
-| `/`                                          | The recipe box                                         | `recipes/`  |
-| `/add-recipe`                                | Paste a link, paste text, or type it in                | `recipes/`  |
-| `/recipes/<recipe_id>`                       | The recipe: open notes for next time, then our version | `recipes/`  |
-| `/recipes/<recipe_id>/cook`                  | "I cooked this", and what came of it                   | `cookings/` |
-| `/recipes/<recipe_id>/cookings`              | The recipe's cookings, to read, edit and delete        | `cookings/` |
-| `/recipes/<recipe_id>/edit`                  | "Fork it": a version by hand                           | `versions/` |
-| `/recipes/<recipe_id>/versions`              | The line of versions                                   | `versions/` |
-| `/recipes/<recipe_id>/versions/<version_id>` | One version in full, and "Make this our version"       | `versions/` |
-| `/r/<source_id>`                             | A source's public page, open to everybody              | `sources/`  |
+| Address                                      | Screen                                                               | Folder      |
+| -------------------------------------------- | -------------------------------------------------------------------- | ----------- |
+| `/`                                          | The recipe box                                                       | `recipes/`  |
+| `/add-recipe`                                | Paste a link, paste text, or type it in                              | `recipes/`  |
+| `/recipes/<recipe_id>`                       | The recipe: open notes for next time, then our version and its check | `recipes/`  |
+| `/recipes/<recipe_id>/cook`                  | "I cooked this", and what came of it                                 | `cookings/` |
+| `/recipes/<recipe_id>/cookings`              | The recipe's cookings, to read, edit and delete                      | `cookings/` |
+| `/recipes/<recipe_id>/edit`                  | "Fork it": a version by hand                                         | `versions/` |
+| `/recipes/<recipe_id>/versions`              | The line of versions                                                 | `versions/` |
+| `/recipes/<recipe_id>/versions/<version_id>` | One version in full, its check, and "Make this our version"          | `versions/` |
+| `/r/<source_id>`                             | A source's public page, open to everybody                            | `sources/`  |
 
 Settings has the allowance and, for an admin, the beta testers (`allowance/`). What a recipe says is drawn and typed in one place, `recipe-content/`, for all of these.
 
@@ -28,4 +28,5 @@ Settings has the allowance and, for an admin, the beta testers (`allowance/`). W
 - **What a source or a recipe says is shown only as text.** The two addresses of a credit are links only when they are plain `https:` ones.
 - **Sharing copies the public page's address on the website, and opens the share sheet on the iPhone.** That page shows the original recipe and not the household's version, and the button says so.
 - **A visitor who presses "Save to my recipe box" is sent to sign up.** The device keeps which source it was, because the mailed link opens another tab. The recipe box takes them back to the page once they have signed in.
-- **The screens call a use an "import".** One is spent by reading a link the site did not have, by pasted text, and by a change note.
+- **The screens call a use an "import".** One is spent by reading a link the site did not have, by pasted text, by a change note, and by checking a version.
+- **"Check this version" is below what a version says,** on its own screen and on the recipe's, by the same `CheckSection` in `versions/`. The last check stays on the screen while a new one is made, and if that fails.

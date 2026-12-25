@@ -20,6 +20,8 @@ One word for each concept, the same in the schema, the API, the code and the scr
 | **public page**     | A source's own page, open to everybody. It shows nothing a household saved.                              | share page, landing page     |
 | **version**         | What a recipe says at one point, numbered from 1. It never changes; a change makes a new one.            | revision, edit, fork         |
 | **current version** | The one version the household cooks from now. The screens may say "our version".                         | latest, active, default      |
+| **check**           | What the AI last found wrong in a version, when a member asked it to look. One for each version at most. | validation, review, audit    |
+| **finding**         | One problem a check names.                                                                               | issue, error, warning        |
 | **cooking**         | One time the household cooked a version.                                                                 | cook, log entry, attempt     |
 | **verdict**         | How a cooking went: make again, fine, or never again.                                                    | rating, score, stars         |
 | **change note**     | What was done differently in a cooking. The AI makes a version of it.                                    | tweak, feedback              |
