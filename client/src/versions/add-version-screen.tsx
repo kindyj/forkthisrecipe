@@ -17,6 +17,7 @@ export function AddVersionScreen() {
     <LoadingPage
       title={TITLE}
       way_back={{ href: `/recipes/${recipe_id}`, label: 'Back to the recipe' }}
+      wide_width="form"
       problem={problem}
       onRetry={() => void reload()}
     />

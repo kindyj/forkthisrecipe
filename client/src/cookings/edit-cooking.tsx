@@ -2,7 +2,7 @@ import type { Cooking } from '@forkthisrecipe/shared';
 import { useState } from 'react';
 
 import { useServices } from '@/services';
-import { Button, Problem, Quiet, useSend } from '@/ui';
+import { Actions, Button, Problem, Quiet, useSend } from '@/ui';
 import { draftOfCooking, readCooking } from './cooking-draft';
 import { CookingFields } from './cooking-fields';
 
@@ -27,8 +27,10 @@ export function EditCooking({ cooking, onSaved, onCancel }: EditCookingProps) {
         <Quiet>Changing this here makes no new version. To do that, edit the recipe.</Quiet>
       </CookingFields>
       <Problem words={problem} />
-      <Button label="Save" is_disabled={is_sending} onPress={() => void send(save)} />
-      <Button label="Cancel" tone="plain" onPress={onCancel} />
+      <Actions>
+        <Button label="Save" is_disabled={is_sending} onPress={() => void send(save)} />
+        <Button label="Cancel" tone="plain" onPress={onCancel} />
+      </Actions>
     </>
   );
 }

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useServices } from '@/services';
-import { Button } from '@/ui';
+import { Button, useIsWide } from '@/ui';
 
 /** The id in the address the server gives a video, or nothing for any other address. */
 export function readVideoId(address: string): string | undefined {
@@ -16,6 +16,7 @@ export function readVideoId(address: string): string | undefined {
  */
 export function YoutubePlayer({ source }: { source: Pick<Credit, 'kind' | 'url'> }) {
   const { browser } = useServices();
+  const is_wide = useIsWide();
   const [is_open, setIsOpen] = useState(false);
   const video_id = source.kind === 'youtube' ? readVideoId(source.url) : undefined;
   if (!browser || !video_id) return null;
@@ -23,7 +24,7 @@ export function YoutubePlayer({ source }: { source: Pick<Credit, 'kind' | 'url'>
     return <Button label="Play the video here" tone="plain" onPress={() => setIsOpen(true)} />;
   }
   return (
-    <View style={styles.frame}>
+    <View style={[styles.frame, is_wide && styles.slim]}>
       <iframe
         title="The video this recipe came from"
         src={`https://www.youtube-nocookie.com/embed/${video_id}`}
@@ -39,4 +40,6 @@ export function YoutubePlayer({ source }: { source: Pick<Credit, 'kind' | 'url'>
 
 const styles = StyleSheet.create({
   frame: { width: '100%', aspectRatio: 16 / 9, borderRadius: 14, overflow: 'hidden' },
+  // YouTube wants a player at least 200 pixels tall, which the slim column's width does not give.
+  slim: { minHeight: 200 },
 });

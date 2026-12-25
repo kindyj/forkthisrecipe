@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { createElement } from 'react';
 
 import {
+  DESKTOP_WIDTH,
   memoryStorage,
   offline,
   openScreen,
@@ -128,4 +129,19 @@ test('the privacy policy and the terms are linked beside the removal form', asyn
   assert.equal(legalLinks(), 2);
   await press('Ask for this page to be removed');
   assert.equal(legalLinks(), 2);
+});
+
+test('a wide window keeps the ingredients in view beside the steps, the credit beside both', async () => {
+  const { hasRow, keptInView, text, type, press, field, resize } = await openPublic();
+  await press('Ask for this page to be removed');
+  await type('Why should it be removed?', 'It is my recipe.');
+  const phone_text = text();
+  assert.ok(!hasRow('Ingredients', 'Steps'));
+
+  await resize(DESKTOP_WIDTH);
+  assert.ok(hasRow('Ingredients', 'Steps', 'Where it came from'));
+  assert.ok(hasRow('This recipe is by Video Cook.', 'Save to my recipe box'));
+  assert.equal(keptInView().length, 1);
+  assert.equal(text(), phone_text);
+  assert.equal(field('Why should it be removed?').value, 'It is my recipe.');
 });

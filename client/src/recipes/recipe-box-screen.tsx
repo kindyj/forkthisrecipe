@@ -5,22 +5,27 @@ import { VERDICT_WORDS } from '@/cookings';
 import { useServices } from '@/services';
 import { useReturnToSource } from '@/sources';
 import {
+  Actions,
+  CardGrid,
   LinkButton,
   LinkCard,
   LoadProblem,
   MoreButton,
   Page,
   Paragraph,
+  Prose,
   Quiet,
   showDay,
   Subheading,
   TextLink,
+  useIsWide,
   usePages,
 } from '@/ui';
 
 /** Home: everything the household has saved, the newest first. */
 export function RecipeBoxScreen() {
   const { api } = useServices();
+  const is_wide = useIsWide();
   useReturnToSource();
   const readPage = useCallback(
     async (cursor?: string) => {
@@ -32,29 +37,40 @@ export function RecipeBoxScreen() {
   const { items: recipes, problem, reload, ...more } = usePages(readPage);
 
   return (
-    <Page title="Recipe box">
+    <Page title="Recipe box" wide_width="full">
       {problem && <LoadProblem words={problem} onRetry={() => void reload()} />}
       {!recipes && !problem && <Paragraph>One moment…</Paragraph>}
       {recipes?.length === 0 && (
-        <Paragraph>
-          Save a recipe here, and note what you changed and whether you liked it each time you cook
-          it. Everybody in your household sees the same box, so nothing you learn is lost.
-        </Paragraph>
+        <Prose>
+          <Paragraph>
+            Save a recipe here, and note what you changed and whether you liked it each time you
+            cook it. Everybody in your household sees the same box, so nothing you learn is lost.
+          </Paragraph>
+        </Prose>
       )}
-      <LinkButton href="/add-recipe" label="Add a recipe" />
-      {recipes?.map((recipe) => (
-        <RecipeRow key={recipe.id} recipe={recipe} />
-      ))}
+      {/* The bar across the top of a wide window leads there too, and to the settings. */}
+      {(!is_wide || recipes?.length === 0) && (
+        <Actions>
+          <LinkButton href="/add-recipe" label="Add a recipe" />
+        </Actions>
+      )}
+      {recipes && recipes.length > 0 && (
+        <CardGrid across={3}>
+          {recipes.map((recipe) => (
+            <RecipeCard key={recipe.id} recipe={recipe} />
+          ))}
+        </CardGrid>
+      )}
       <MoreButton {...more} />
-      <TextLink href="/settings">Settings</TextLink>
+      {!is_wide && <TextLink href="/settings">Settings</TextLink>}
     </Page>
   );
 }
 
-function RecipeRow({ recipe }: { recipe: RecipeSummary }) {
+function RecipeCard({ recipe }: { recipe: RecipeSummary }) {
   const { id, title, open_next_time_count } = recipe;
   return (
-    <LinkCard href={`/recipes/${id}`}>
+    <LinkCard href={`/recipes/${id}`} is_in_grid>
       <Subheading>{title}</Subheading>
       <Quiet>{cookedWords(recipe)}</Quiet>
       {open_next_time_count > 0 && (
