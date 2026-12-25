@@ -20,7 +20,7 @@ How recipes, versions, cookings, sources and the AI allowance work on the server
 - **An error is `{ "error": "<sentence>" }`** (`errorReplySchema`), and the sentence can be shown as it is. A 400 for a wrong field starts with its path, such as `content.steps: Too small: …`, so check a form with the shared schema before sending it.
 - 413 `That is too long to save.` answers a body over 100 kB, which is lower than all the limits of a recipe's fields together.
 - 500 `Something went wrong. Try again.` is a fault of the server's.
-- **The device makes the ids of recipes, versions and cookings,** as a random UUID, once for each thing and not for each attempt. Sending the same request again after a lost answer is safe: it adds nothing and answers 200 with what is there, in place of 201. The first version of a recipe gets its id from the server.
+- **The device makes the ids of recipes, versions and cookings,** as a random UUID, once for each thing and not for each attempt. Sending the same request again after a lost answer is safe: it adds nothing and answers 200 with what is there, in place of 201. That holds while the first request is still waiting for the AI: it is asked once. The first version of a recipe gets its id from the server.
 - **Take the id from the reply.** Importing a link the household has already gives the recipe it has, under that recipe's own id.
 - Anything of another household's is a 404, as if it did not exist. So is an id that is not a UUID.
 - **Lists come in pages of 50.** Send `next_cursor` back as `?cursor=` (URL-encoded) for the next page. It is null on the last page. A cursor the list did not give: 400 `cursor: …`.
@@ -73,7 +73,9 @@ Both kinds of 429 carry a `Retry-After` header in seconds.
 ### Links
 
 - **YouTube:** `youtube.com/watch?v=`, `youtube.com/shorts/`, `m.youtube.com` and `youtu.be/` all lead to the source `https://www.youtube.com/watch?v=<id>`.
-- **Web:** two links are the same source when they match after the fragment, `utm_*`, `fbclid` and `gclid` are dropped and the host is lower-cased.
+- **Web:** two links are the same source when they match after the fragment, `utm_*`, `fbclid` and `gclid` are dropped, the host is lower-cased and slashes at the end of the path are removed: `https://example.com/pancakes`, not `…/pancakes/`.
+- **A web link is followed before the AI is asked,** and the source is kept under the address it leads to, in the same form. Two links that lead to one page share its source. A link that leads to a YouTube video is that video's, and one that leads to TikTok or Instagram gets their 400.
+- **A hidden page stays hidden with any query and with or without a slash at its end,** both for the link that was sent and for the address it leads to: 410. Only at the top of a site, as in `https://example.com/?p=123`, does the query tell pages apart. A source that is not hidden stays available to import.
 
 ## Cookings
 
@@ -136,21 +138,21 @@ A **use** is one paid question to the AI: a link the site had not read, pasted t
 
 - **The site has a limit too:** `SITE_USES_PER_DAY`, 300 unless set, for everybody but admins together, each UTC day.
 - Uses are counted for each tier apart, so a new beta tester starts with none used.
-- A use is taken before the AI is asked, so requests sent together cannot pass the limit. It is given back if the AI did no work: the page could not be read, no connection was made, or the AI answered with an error status such as 429 or 500. Otherwise it may have been paid for, so it counts: also when the AI times out, loses the connection, or answers something of no use or "not a recipe".
+- A use is taken before the AI is asked, so requests sent together cannot pass the limit. It is given back if the AI did no work: no connection was made, or the AI answered with an error status such as 429 or 500. Otherwise it may have been paid for, so it counts: also when the AI times out, loses the connection, or answers something of no use or "not a recipe".
 - Each use is a row in `ai_uses`: the member (null once deleted), tier, kind, time, model, and input and output tokens. Output includes the model's thinking, which is billed as output.
 - 429 `You have used your 5 AI uses for this month. More are available from 2027-01-01 at 00:00 UTC. You can still type recipes in.` For a beta tester it says `today`.
 - 429 `Everybody together has used up what the site can read with AI today. More are available from … UTC. You can still type recipes in.`
 
-| Method and path                         | Request    | Reply                                           |
-| --------------------------------------- | ---------- | ----------------------------------------------- |
-| `GET /api/ai-allowance`                 |            | 200 `aiAllowanceSchema`                         |
-| `GET /api/admin/beta-testers`           | `?cursor=` | 200 `betaTesterListSchema`, in order of address |
-| `PUT /api/admin/beta-testers/:email`    |            | 204, also if the address was there              |
-| `DELETE /api/admin/beta-testers/:email` |            | 204, also if the address was not there          |
+| Method and path                  | Request                   | Reply                                           |
+| -------------------------------- | ------------------------- | ----------------------------------------------- |
+| `GET /api/ai-allowance`          |                           | 200 `aiAllowanceSchema`                         |
+| `GET /api/admin/beta-testers`    | `?cursor=`                | 200 `betaTesterListSchema`, in order of address |
+| `PUT /api/admin/beta-testers`    | `betaTesterRequestSchema` | 204, also if the address was there              |
+| `DELETE /api/admin/beta-testers` | `betaTesterRequestSchema` | 204, also if the address was not there          |
 
 - `uses_allowed`, `uses_left` and `renews_at_ms` are null for an admin. When the site's limit is what stands in the way, `uses_left` is 0 and `renews_at_ms` is the next UTC day.
 - The admin routes answer anybody else 403 `Only an admin can do that.` before looking at the address. Show the admin screen when `tier` is `admin`.
-- URL-encode the address in the path. Somebody can be made a beta tester before they sign up.
+- The address is in the JSON body of both, the `DELETE` too, and never in the URL. Somebody can be made a beta tester before they sign up.
 - Deleting an account also takes its address off the beta testers.
 
 ## What the server asks outside itself

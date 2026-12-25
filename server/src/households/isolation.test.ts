@@ -4,6 +4,7 @@ import { test, type TestContext } from 'node:test';
 
 import type { Recipe } from '@forkthisrecipe/shared';
 
+import { apiRoutes } from '../testing/app-routes.ts';
 import { addMember, mailedToken, type TestMember } from '../testing/members.ts';
 import { PANCAKES } from '../testing/recipe-ports.ts';
 import { cook, PAGE_URL, typeRecipe } from '../testing/recipes.ts';
@@ -144,8 +145,18 @@ const ROUTES: RouteCase[] = [
   },
   { method: 'GET', path: '/ai-allowance', status: 200 },
   { method: 'GET', path: '/admin/beta-testers', status: 403 },
-  { method: 'PUT', path: '/admin/beta-testers/invited@example.test', status: 403 },
-  { method: 'DELETE', path: '/admin/beta-testers/invited@example.test', status: 403 },
+  {
+    method: 'PUT',
+    path: '/admin/beta-testers',
+    body: () => ({ email: 'invited@example.test' }),
+    status: 403,
+  },
+  {
+    method: 'DELETE',
+    path: '/admin/beta-testers',
+    body: () => ({ email: 'invited@example.test' }),
+    status: 403,
+  },
 ];
 
 async function startNeighbours(t: TestContext): Promise<Neighbours> {
@@ -235,3 +246,43 @@ for (const { method, path, body } of ROUTES) {
     assert.equal(signed.headers.get('cache-control'), 'no-store');
   });
 }
+
+test("a member's own recipe takes no version of another household's", async (t) => {
+  const { server, ada, recipe } = await startNeighbours(t);
+  const eve = addMember(server, 'eve@example.test');
+  const own = await typeRecipe(eve);
+  const version_id = recipe.current_version.id;
+  const households = [ada.household_id, eve.household_id];
+  const before = households.map((household_id) => rowsOf(server, household_id));
+
+  for (const [method, path, body] of [
+    ['PUT', 'current-version', { version_id }],
+    ['POST', 'cookings', { ...eves_cooking, id: randomUUID(), version_id }],
+  ] as const) {
+    const response = await eve.api(method, `/recipes/${own.id}/${path}`, body);
+    assert.equal(response.status, 404, path);
+    assert.deepEqual(await response.json(), {
+      error: 'That version is not in your recipe box.',
+    });
+  }
+
+  assert.deepEqual(
+    households.map((household_id) => rowsOf(server, household_id)),
+    before,
+  );
+});
+
+test('every route that needs a member is in ROUTES', async (t) => {
+  const { server } = await startNeighbours(t);
+  // The two name the same parameter differently.
+  const named = (method: string, path: string) => `${method} ${path.replaceAll(/:\w+/g, ':id')}`;
+  const listed = new Set(ROUTES.map(({ method, path }) => named(method, path)));
+
+  const signed_in = [];
+  for (const { method, path } of apiRoutes(server.app)) {
+    const { status } = await server.api(method, path);
+    if (status === 401) signed_in.push(named(method, path));
+  }
+
+  assert.deepEqual(new Set(signed_in), listed);
+});

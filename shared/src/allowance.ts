@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { emailSchema } from './auth.ts';
 import { cursorSchema } from './recipe-content.ts';
 
 export const allowanceTierSchema = z.enum(['admin', 'beta', 'free']);
@@ -17,6 +18,9 @@ export const betaTesterListSchema = z.object({
   beta_testers: z.array(z.object({ email: z.string(), added_at_ms: z.int() })),
   next_cursor: cursorSchema.nullable(),
 });
+
+/** `PUT /api/admin/beta-testers` and `DELETE /api/admin/beta-testers` */
+export const betaTesterRequestSchema = z.object({ email: emailSchema });
 
 export type AllowanceTier = z.infer<typeof allowanceTierSchema>;
 export type AiAllowance = z.infer<typeof aiAllowanceSchema>;

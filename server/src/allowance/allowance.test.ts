@@ -175,8 +175,7 @@ test('an admin adds and removes beta testers', async (t) => {
     return betaTesterListSchema.parse(await response.json());
   };
   const change = async (method: string, email: string) => {
-    const path = `/admin/beta-testers/${encodeURIComponent(email)}`;
-    assert.equal((await admin.api(method, path)).status, 204);
+    assert.equal((await admin.api(method, '/admin/beta-testers', { email })).status, 204);
   };
   const added_at_ms = server.clock.now().getTime();
 
@@ -193,15 +192,20 @@ test('an admin adds and removes beta testers', async (t) => {
   await change('DELETE', 'bob@example.test');
   await change('DELETE', 'bob@example.test');
   assert.deepEqual(await testers(), { beta_testers: [ada], next_cursor: null });
-  const wrong = admin.api('PUT', '/admin/beta-testers/nobody');
+  const wrong = admin.api('PUT', '/admin/beta-testers', { email: 'nobody' });
   assert.match(await refusalOf(wrong, 400), /email/);
 
   for (let number = 0; number < 55; number += 1) await change('PUT', `t${number}@example.test`);
   const first = await testers();
   assert.equal(first.beta_testers.length, 50);
-  const second = await testers(`?cursor=${encodeURIComponent(first.next_cursor ?? '')}`);
+  // The cursor travels in an address, so it holds nobody's.
+  assert.equal(first.next_cursor, '50');
+  const second = await testers('?cursor=50');
   assert.equal(second.beta_testers.length, 6);
   assert.equal(second.next_cursor, null);
+  const shown = [...first.beta_testers, ...second.beta_testers].map(({ email }) => email);
+  assert.deepEqual([new Set(shown).size, shown], [56, shown.toSorted()]);
+  assert.match(await refusalOf(admin.api('GET', '/admin/beta-testers?cursor=x'), 400), /^cursor: /);
 });
 
 test('anybody else gets one answer, whoever the address belongs to', async (t) => {
@@ -210,7 +214,7 @@ test('anybody else gets one answer, whoever the address belongs to', async (t) =
   server.database.run("INSERT INTO beta_testers VALUES ('bob@example.test', 1)");
   for (const method of ['PUT', 'DELETE']) {
     for (const email of ['bob@example.test', 'nobody@example.test', 'not-an-address']) {
-      const answer = ada.api(method, `/admin/beta-testers/${email}`);
+      const answer = ada.api(method, '/admin/beta-testers', { email });
       assert.equal(await refusalOf(answer, 403), 'Only an admin can do that.');
     }
   }

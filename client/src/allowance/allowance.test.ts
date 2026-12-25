@@ -52,7 +52,9 @@ test('an admin adds a beta tester and removes one', async () => {
   assert.ok(text().includes('bob@example.test'));
   await type('Beta tester’s email address', 'Dee+1@example.test');
   await press('Add beta tester');
-  assert.ok(server.writes()[0]?.url.endsWith('/api/admin/beta-testers/dee%2B1%40example.test'));
+  const [adding] = server.writes();
+  assert.ok(adding?.url.endsWith('/api/admin/beta-testers'));
+  assert.deepEqual(adding?.body, { email: 'dee+1@example.test' });
   assert.ok(text().includes('dee+1@example.test'));
   await press('Remove bob@example.test');
   assert.deepEqual(server.box.beta_testers, ['cy@example.test', 'dee+1@example.test']);

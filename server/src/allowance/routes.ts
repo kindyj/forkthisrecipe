@@ -1,15 +1,18 @@
-import { emailSchema, type AiAllowance, type BetaTesterList } from '@forkthisrecipe/shared';
+import {
+  betaTesterRequestSchema,
+  type AiAllowance,
+  type BetaTesterList,
+} from '@forkthisrecipe/shared';
 import { Router, type Request, type RequestHandler, type Response } from 'express';
 import { z } from 'zod';
 
 import { signedIn } from '../auth/index.ts';
 import type { Database } from '../ports/index.ts';
 import { PAGE_SIZE, pageOf, sentCursor } from '../pages.ts';
-import { parseAddress, ReplyError } from '../reply-error.ts';
+import { parseBody, ReplyError } from '../reply-error.ts';
 import { isAdmin, readStanding } from './limits.ts';
 import type { AllowanceOptions } from './uses.ts';
 
-const testerAddressSchema = z.object({ email: emailSchema });
 const testerRowsSchema = z.array(z.object({ email: z.string(), added_at_ms: z.int() }));
 
 export function allowanceRoutes(options: AllowanceOptions): Router {
@@ -44,9 +47,9 @@ export function allowanceRoutes(options: AllowanceOptions): Router {
   );
 
   router.put(
-    '/admin/beta-testers/:email',
+    '/admin/beta-testers',
     adminOnly((request, response) => {
-      const { email } = parseAddress(testerAddressSchema, request.params);
+      const { email } = parseBody(betaTesterRequestSchema, request.body);
       database.run(
         'INSERT INTO beta_testers (email, added_at_ms) VALUES (?, ?) ON CONFLICT DO NOTHING',
         ...[email, clock.now().getTime()],
@@ -56,9 +59,9 @@ export function allowanceRoutes(options: AllowanceOptions): Router {
   );
 
   router.delete(
-    '/admin/beta-testers/:email',
+    '/admin/beta-testers',
     adminOnly((request, response) => {
-      const { email } = parseAddress(testerAddressSchema, request.params);
+      const { email } = parseBody(betaTesterRequestSchema, request.body);
       database.run('DELETE FROM beta_testers WHERE email = ?', email);
       response.status(204).end();
     }),
@@ -67,11 +70,18 @@ export function allowanceRoutes(options: AllowanceOptions): Router {
   return router;
 }
 
-function listBetaTesters(database: Database, cursor = ''): BetaTesterList {
+/** The cursor is how many were shown, since an email address does not belong in a URL. */
+function listBetaTesters(database: Database, cursor = '0'): BetaTesterList {
+  if (!/^\d{1,9}$/.test(cursor)) {
+    throw new ReplyError(400, 'cursor: Send back a cursor this list gave.');
+  }
+  const shown = Number(cursor);
   const rows = database.all(
-    'SELECT email, added_at_ms FROM beta_testers WHERE email > ? ORDER BY email LIMIT ?',
-    ...[cursor, PAGE_SIZE + 1],
+    'SELECT email, added_at_ms FROM beta_testers ORDER BY email LIMIT ? OFFSET ?',
+    ...[PAGE_SIZE + 1, shown],
   );
-  const { page, next_cursor } = pageOf(testerRowsSchema.parse(rows), ({ email }) => email);
+  const { page, next_cursor } = pageOf(testerRowsSchema.parse(rows), () =>
+    String(shown + PAGE_SIZE),
+  );
   return { beta_testers: page, next_cursor };
 }

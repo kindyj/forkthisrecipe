@@ -139,10 +139,10 @@ export function recipeCalls({ call, callSignedIn }: Callers): RecipeApi {
     listBetaTesters: (cursor) =>
       read(betaTesterListSchema, callSignedIn('GET', `/admin/beta-testers${pageQuery(cursor)}`)),
     async addBetaTester(email) {
-      await callSignedIn('PUT', betaTesterPath(email));
+      await callSignedIn('PUT', '/admin/beta-testers', { email });
     },
     async removeBetaTester(email) {
-      await callSignedIn('DELETE', betaTesterPath(email));
+      await callSignedIn('DELETE', '/admin/beta-testers', { email });
     },
   };
 }
@@ -150,6 +150,5 @@ export function recipeCalls({ call, callSignedIn }: Callers): RecipeApi {
 // An id may come from the address of a screen, so it is not taken to be one.
 const recipePath = (recipe_id: string) => `/recipes/${encodeURIComponent(recipe_id)}`;
 const cookingPath = (cooking_id: string) => `/cookings/${encodeURIComponent(cooking_id)}`;
-const betaTesterPath = (email: string) => `/admin/beta-testers/${encodeURIComponent(email)}`;
 const pageQuery = (cursor?: string) =>
   cursor === undefined ? '' : `?cursor=${encodeURIComponent(cursor)}`;

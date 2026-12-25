@@ -2,6 +2,7 @@ export {
   aiAllowanceSchema,
   allowanceTierSchema,
   betaTesterListSchema,
+  betaTesterRequestSchema,
   type AiAllowance,
   type AllowanceTier,
   type BetaTesterList,

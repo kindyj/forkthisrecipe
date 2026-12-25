@@ -65,6 +65,7 @@ export async function startTestServer(
     fetch(`http://127.0.0.1:${port}${path}`, init);
 
   return {
+    app,
     database,
     clock,
     mail,

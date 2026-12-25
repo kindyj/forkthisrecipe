@@ -50,6 +50,8 @@ declare module 'express' {
   }
 
   export interface Express extends Router {
+    /** What the app has been given to use, in order. A router in it has a `stack` too. */
+    readonly router: { readonly stack: readonly Record<string, unknown>[] };
     disable(setting: string): this;
     listen(port: number, host: string, callback?: (error?: Error) => void): Server;
   }

@@ -1,6 +1,7 @@
 import {
   addRecipeRequestSchema,
   addVersionRequestSchema,
+  betaTesterRequestSchema,
   currentVersionRequestSchema,
   editCookingRequestSchema,
   importRecipeRequestSchema,
@@ -183,7 +184,7 @@ export function smallRecipeBox() {
     const page = <Item>(items: Item[]) => pageOf(items, searchParams.get('cursor'));
 
     if (kind === 'ai-allowance') return Response.json(box.allowance);
-    if (kind === 'admin') return answerBetaTesters(method, part ?? '');
+    if (kind === 'admin') return answerBetaTesters(method, body);
     if (kind === 'removal-requests') {
       const { address } = removalRequestSchema.parse(body);
       const source = box.sources.find((known) => known.url === address);
@@ -278,11 +279,12 @@ export function smallRecipeBox() {
     return Response.json(cooking);
   }
 
-  function answerBetaTesters(method: string, email: string) {
+  function answerBetaTesters(method: string, body: unknown) {
     if (method === 'GET') {
       const beta_testers = box.beta_testers.map((kept) => ({ email: kept, added_at_ms: 1 }));
       return Response.json({ beta_testers, next_cursor: null });
     }
+    const { email } = betaTesterRequestSchema.parse(body);
     const others = box.beta_testers.filter((kept) => kept !== email);
     box.beta_testers = method === 'PUT' ? [...others, email].sort() : others;
     return noContent();
