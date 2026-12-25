@@ -16,8 +16,9 @@ import {
 } from '@forkthisrecipe/shared';
 
 import { RefusedError, UnreachableError } from './errors.ts';
+import { recipeCalls, type RecipeApi } from './recipe-calls.ts';
 
-export interface Api {
+export interface Api extends RecipeApi {
   getHealth(): Promise<HealthReply>;
   signUp(sign_up: SignUpRequest): Promise<void>;
   confirmSignUp(link_token: string): Promise<void>;
@@ -51,7 +52,10 @@ interface ApiOptions {
   send?: typeof fetch;
 }
 
-/** Calls the server's routes below `base_url`. */
+/**
+ * Calls the server's routes below `base_url`. It sets no time limit, and neither does `fetch` in a
+ * browser or an iPhone app, because the AI can take over a minute to read a video.
+ */
 export function createApi({ base_url, session, onAnswer, send = fetch }: ApiOptions): Api {
   async function call(method: string, path: string, body?: unknown, token?: string) {
     const headers = {
@@ -80,6 +84,7 @@ export function createApi({ base_url, session, onAnswer, send = fetch }: ApiOpti
     call(method, path, body, session.getToken());
 
   return {
+    ...recipeCalls({ call, callSignedIn }),
     async getHealth() {
       return healthReplySchema.parse(await (await call('GET', '/health')).json());
     },

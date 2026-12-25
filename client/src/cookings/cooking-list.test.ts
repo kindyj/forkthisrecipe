@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { createElement } from 'react';
+
+import { OPENED_AT_MS, openScreen, smallServer } from '../testing/index.ts';
+import { CookingListScreen } from './index.ts';
+
+async function openList() {
+  const server = smallServer();
+  const { id: recipe_id } = server.box.seedRecipe();
+  const cooking = server.box.seedCooking(recipe_id, {
+    ...{ verdict: 'fine', change_note: 'Half the sugar', next_time_note: 'Brown butter' },
+    next_time_state: 'dismissed',
+  });
+  const opening = { token: 'token-1', server, params: { recipe_id } };
+  return { server, cooking, ...(await openScreen(createElement(CookingListScreen), opening)) };
+}
+
+test('the history has the day, the verdict, both notes and what became of the second', async () => {
+  const { text } = await openList();
+  for (const words of [
+    ...['It was fine · January 2, 2026', 'Version 1', 'You changed: Half the sugar'],
+    'Next time: Brown butter (dismissed)',
+  ]) {
+    assert.ok(text().includes(words), words);
+  }
+});
+
+test('a cooking is edited in place, and a day left alone keeps its time', async () => {
+  const { text, type, press, server, cooking } = await openList();
+  await press('Edit the cooking of January 2, 2026');
+  assert.ok(text().includes('makes no new version'));
+  await press('Never again');
+  await type('What did you change?', '');
+  await press('Save');
+  assert.deepEqual(server.writes()[0]?.body, {
+    cooked_at_ms: OPENED_AT_MS,
+    utc_offset_mins: 0,
+    verdict: 'never_again',
+    change_note: null,
+    next_time_note: 'Brown butter',
+  });
+  assert.equal(cooking.verdict, 'never_again');
+  assert.ok(text().includes('Never again · January 2, 2026'));
+  assert.ok(!text().includes('You changed'));
+});
+
+test('a cooking is deleted only after a second press', async () => {
+  const { text, press, server } = await openList();
+  await press('Delete the cooking of January 2, 2026');
+  assert.deepEqual(server.writes(), []);
+  await press('Delete it for good');
+  assert.deepEqual(server.box.cookings, []);
+  assert.ok(text().includes('You have not cooked this yet.'));
+});

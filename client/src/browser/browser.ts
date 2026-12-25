@@ -16,4 +16,6 @@ export interface Browser {
   takeQuery(): URLSearchParams;
   /** Leaves the app for another site's page, in this tab. */
   leaveFor(address: string): void;
+  /** Puts a text on the clipboard. A browser may refuse. */
+  copyText(text: string): Promise<void>;
 }

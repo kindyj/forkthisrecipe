@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 
 import { addMember, mailedToken, type TestMember } from '../testing/members.ts';
 import { ADAS_CLAIMS, signInWithGoogle, standInGoogle } from '../testing/google.ts';
+import { PANCAKES } from '../testing/recipe-ports.ts';
+import { importLink, typeRecipe, VIDEO_URL } from '../testing/recipes.ts';
 import { startTestServer, type TestServer } from '../testing/test-server.ts';
 
 interface WriteCase {
@@ -90,6 +93,40 @@ const CASES: WriteCase[] = [
       await server.api('POST', '/password-reset', { body: { email: ada.email } });
       const body = { token: mailedToken(server, ada.email), password: 'new-password' };
       return () => server.api('POST', '/password-reset/confirm', { body });
+    },
+  },
+  {
+    name: 'adding a recipe',
+    failing_write: /^INSERT INTO recipe_versions/,
+    prepare:
+      async ({ ada }) =>
+      () =>
+        ada.api('POST', '/recipes', { id: randomUUID(), content: PANCAKES }),
+  },
+  {
+    name: 'importing a link the site has',
+    failing_write: /^INSERT INTO recipe_versions/,
+    async prepare({ server, ada }) {
+      await importLink(addMember(server, 'eve@example.test'));
+      return () => ada.api('POST', '/recipes/import', { id: randomUUID(), url: VIDEO_URL });
+    },
+  },
+  {
+    name: 'adding a version',
+    failing_write: /^UPDATE recipes SET current_version_id/,
+    async prepare({ ada }) {
+      const { id } = await typeRecipe(ada);
+      const body = { id: randomUUID(), content: PANCAKES, change_summary: 'Less salt' };
+      return () => ada.api('POST', `/recipes/${id}/versions`, body);
+    },
+  },
+  {
+    name: 'asking for a removal',
+    failing_write: /^UPDATE sources SET is_hidden/,
+    async prepare({ server, ada }) {
+      await importLink(ada);
+      const body = { address: VIDEO_URL, reason: 'It is mine.' };
+      return () => server.api('POST', '/removal-requests', { body });
     },
   },
 ];

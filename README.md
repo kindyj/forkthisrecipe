@@ -2,7 +2,15 @@
 
 A recipe box for a household: save a recipe from a video, a blog or your own head, log each time you cook it, and never lose what you changed or whether you liked it. One codebase for the website at forkthisrecipe.com and an iPhone app.
 
-**Recipe features are not built yet.** What works today is the base: accounts, sign-in, households and invitations. The website is not live yet either.
+**The website is not live yet.** What the app does so far:
+
+- Adds a recipe from a YouTube link, a web page, pasted text or by hand.
+- Keeps every version of it. The household cooks from one, "our version", and can go back to any other.
+- Logs each cooking with a verdict, what was changed and what to try next time. With the AI set up, a change becomes a new version. A note for next time stands on top of the recipe until it is done or dismissed.
+- Gives each recipe from a link a public page with credit to its creator, which anybody can save from or ask to have removed.
+- Counts each member's use of the AI against an allowance. An admin chooses the beta testers, who have a larger one.
+
+Links from TikTok and Instagram do not work yet.
 
 ## Stack
 
@@ -30,24 +38,34 @@ Before a change is done, these must be clean: `npm test`, `npm run typecheck`, `
 
 ## Settings
 
-The server reads its settings from the environment, and `npm start` also from `.env`. `server/src/settings.ts` defines them all. These two are for mail:
+The server reads its settings from the environment, and `npm start` also from `.env`. `server/src/settings.ts` defines them all. These are for mail and the AI:
 
-| Setting          | Default                                               | What it is for                                                                                                                                     |
-| ---------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `RESEND_API_KEY` | none                                                  | Secret. With it, mail is sent through [Resend](https://resend.com). Without it, each message is written to a file in `outbox-mail/` in `DATA_DIR`. |
-| `MAIL_FROM`      | `Fork This Recipe <no-reply@mail.forkthisrecipe.com>` | Who mail is from: an address, alone or as `Name <address>`. Its domain must be verified at Resend.                                                 |
+| Setting               | Default                                               | What it is for                                                                                                                                     |
+| --------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RESEND_API_KEY`      | none                                                  | Secret. With it, mail is sent through [Resend](https://resend.com). Without it, each message is written to a file in `outbox-mail/` in `DATA_DIR`. |
+| `MAIL_FROM`           | `Fork This Recipe <no-reply@mail.forkthisrecipe.com>` | Who mail is from: an address, alone or as `Name <address>`. Its domain must be verified at Resend.                                                 |
+| `GEMINI_API_KEY`      | none                                                  | Secret. With it, recipes are read by Google's Gemini, which is paid for by use. Without it, recipes can only be typed in.                          |
+| `GEMINI_MODEL`        | `gemini-3.1-flash-lite`                               | The model that reads them.                                                                                                                         |
+| `ADMIN_EMAILS`        | none                                                  | Addresses of members with no limit on the AI, with commas between them. They choose the beta testers.                                              |
+| `BETA_USES_PER_DAY`   | `20`                                                  | How often a beta tester can use the AI in a UTC day.                                                                                               |
+| `FREE_USES_PER_MONTH` | `5`                                                   | How often anybody else can in a UTC month.                                                                                                         |
+| `SITE_USES_PER_DAY`   | `300`                                                 | How often everybody but admins can together in a UTC day.                                                                                          |
 
-The owner puts the key on the host with PowerShell 7 and the Azure CLI, signed in:
+The owner puts the mail key on the host with PowerShell 7 and the Azure CLI, signed in:
 
 ```sh
 pwsh -NoProfile -File scripts/set-key.ps1 Resend
 ```
+
+The Gemini key goes in the same way, with `Gemini` in place of `Resend`.
 
 It asks for the key at a hidden prompt. Never set a key with a bare `az webapp config appsettings set`: the value lands in the shell's history. Saving the key restarts the app, so do not run it during a deploy or deploy in the 5 minutes after it.
 
 ## Where things are
 
 - How it is built and why: [`docs/decisions/0001-architecture.md`](docs/decisions/0001-architecture.md)
+- The recipe model and the API: [`docs/decisions/0006-recipe-box.md`](docs/decisions/0006-recipe-box.md)
+- The recipe screens: [`docs/decisions/0007-recipe-screens.md`](docs/decisions/0007-recipe-screens.md)
 - Rules for working in this repository: [`CLAUDE.md`](CLAUDE.md)
 - The words it uses: [`GLOSSARY.md`](GLOSSARY.md)
 - Traps already hit: [`GOTCHAS.md`](GOTCHAS.md)

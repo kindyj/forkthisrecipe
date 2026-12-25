@@ -16,6 +16,7 @@ const PRIVACY_HEADINGS = [
   'Who runs Fork This Recipe',
   'What is stored',
   'Recipes read by AI',
+  'Public recipe pages',
   'Signing in with Google',
   'People you invite',
   'On your device',
@@ -134,6 +135,13 @@ test('the privacy policy names everything that is stored', () => {
     'email address of each person you invite, and that you invited them',
     'scrambled code that keeps you signed in',
     'confirmation, password-reset and invitation links',
+    'every version of each, when it was made, how, and which member made it',
+    'the day, your verdict, what you changed, what you want to try next time, and which member logged it',
+    'which member brought it in first',
+    'what kind of use it was, when, which allowance and ai model it was',
+    'counted in tokens. it does not hold the text itself',
+    'a beta tester: your email address and when we added it',
+    'your reason, your email address if you give one, and when you asked',
   ];
   for (const field of fields) assert.ok(list.includes(field), `not named: ${field}`);
 });
@@ -146,6 +154,7 @@ test('the privacy policy names everything kept on the device', () => {
     'between dark and light',
     'the website’s own files (its pages, code and pictures), kept by your browser',
     'they hold nothing you saved',
+    'which recipe it was, until you have signed in and are taken back to it',
     'three random codes, kept in that browser tab only. they are removed when google sends you back to finish signing in, or when you close the tab.',
     'does not keep what your household saves for use without a connection',
   ];
@@ -173,10 +182,44 @@ test('the privacy policy says what Google is asked for and what it learns', () =
   );
 });
 
-test('the privacy policy says what an AI provider may be sent, and names it', () => {
+test('the privacy policy says what an AI provider is sent, and names it', () => {
   const words = privacySection('Recipes read by AI');
-  assert.ok(words.includes('google gemini'));
-  assert.ok(words.includes('link or text'));
+  const said = [
+    'google gemini',
+    'the link of a video, or the text of the web page the link leads to',
+    'when you paste text, gemini is sent that text',
+    'your change note and the recipe it changes',
+    'we do not send it your name or email address',
+  ];
+  for (const phrase of said) assert.ok(words.includes(phrase), `not said: ${phrase}`);
+});
+
+test('the privacy policy says what is public, and what the video player tells YouTube', () => {
+  const words = privacySection('Public recipe pages');
+  const said = [
+    'a page that anybody can open',
+    'does not show who brought it in, your versions, your cookings or your notes',
+    'it is then hidden at once, and nobody can bring the same link in again',
+    'households that saved the recipe keep their copy',
+    'nothing is loaded from youtube until you press the button',
+  ];
+  for (const phrase of said) assert.ok(words.includes(phrase), `not said: ${phrase}`);
+});
+
+test('the privacy policy says what outlives an account', () => {
+  const words = privacySection('Deleting your account');
+  const said = [
+    'the record of each time you used the ai stays too, without its link to you',
+    'your address is taken off that list',
+    'a public recipe page, and a request to remove one, are not part of your account and stay',
+  ];
+  for (const phrase of said) assert.ok(words.includes(phrase), `not said: ${phrase}`);
+});
+
+test('neither page says that recipes are still to come', () => {
+  for (const { words } of PAGES) {
+    assert.doesNotMatch(JSON.stringify(words), /not built yet|when the app can|photos/i);
+  }
 });
 
 test('both pages say when an account’s password may still be asked for', () => {

@@ -11,7 +11,8 @@ test('serves the web export, with its page for every path that is not a file', a
   t.after(server.stop);
 
   assert.equal(await (await server.request('/file.txt')).text(), 'a file\n');
-  for (const path of ['/', '/some/screen']) {
+  const public_page = '/r/00000000-0000-4000-8000-000000000001';
+  for (const path of ['/', '/some/screen', public_page]) {
     const response = await server.request(path);
     assert.equal(response.status, 200);
     assert.match(response.headers.get('content-type') ?? '', /^text\/html/);
@@ -105,3 +106,31 @@ test('says of each part of the website how long it may be kept', async (t) => {
     assert.equal(response.headers.get('cache-control'), rule, path);
   }
 });
+
+for (const [public_url, strict_transport] of [
+  ['https://site.example.test', 'max-age=31536000'],
+  ['http://127.0.0.1:3000', null],
+] as const) {
+  test(`every answer has the security headers of ${public_url}`, async (t) => {
+    const server = await startTestServer({}, { public_url });
+    t.after(server.stop);
+
+    for (const [path, status, referrer_policy = 'strict-origin-when-cross-origin'] of [
+      ['/', 200],
+      ['/file.txt', 200],
+      ['/missing.js', 404],
+      ['/%E0%A4%A', 400],
+      [GOOGLE_RETURN_PATH, 200, 'no-referrer'],
+      ['/api/health', 200],
+      ['/api/household', 401],
+      ['/api/nothing-here', 404],
+    ] as const) {
+      const { status: answered, headers } = await server.request(path);
+      assert.equal(answered, status, path);
+      assert.equal(headers.get('x-content-type-options'), 'nosniff', path);
+      assert.equal(headers.get('x-frame-options'), 'DENY', path);
+      assert.equal(headers.get('referrer-policy'), referrer_policy, path);
+      assert.equal(headers.get('strict-transport-security'), strict_transport, path);
+    }
+  });
+}

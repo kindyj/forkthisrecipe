@@ -3,6 +3,7 @@
 #
 #     pwsh -NoProfile -File scripts/set-key.ps1 Resend
 #     pwsh -NoProfile -File scripts/set-key.ps1 Google
+#     pwsh -NoProfile -File scripts/set-key.ps1 Gemini
 #
 # The key is typed or pasted at a hidden prompt. It reaches the Azure CLI through a pipe, so it is
 # never on screen, on disk, in a command line or in shell history. Saving it restarts the app: do
@@ -10,7 +11,7 @@
 
 param(
     [Parameter(Mandatory = $true, Position = 0)]
-    [ValidateSet('Resend', 'Google')]
+    [ValidateSet('Resend', 'Google', 'Gemini')]
     [string]$Provider
 )
 
@@ -20,10 +21,11 @@ $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 
 $group = 'forkthisrecipe'
 $app = 'forkthisrecipe'
-# Google documents no form for its secret, so any 20 or more of these characters are taken.
+# Google documents no form for its secret or its Gemini key, so any 20 or more of these are taken.
 $providers = @{
     Resend = @{ setting = 'RESEND_API_KEY'; what = 'Resend API key'; shape = '\Are_[A-Za-z0-9_]+\z'; form = 'which starts with re_' }
     Google = @{ setting = 'GOOGLE_CLIENT_SECRET'; what = 'Google client secret'; shape = '\A[A-Za-z0-9_-]{20,}\z'; form = 'which is 20 or more letters, digits, - and _' }
+    Gemini = @{ setting = 'GEMINI_API_KEY'; what = 'Gemini API key'; shape = '\A[A-Za-z0-9_.-]{20,}\z'; form = 'which is 20 or more letters, digits, -, _ and .' }
 }
 $setting = $providers[$Provider].setting
 $what = $providers[$Provider].what

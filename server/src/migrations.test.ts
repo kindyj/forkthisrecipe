@@ -118,7 +118,7 @@ test('adding Google identities to a database in use keeps every row as it was', 
     database.close();
     await rm(folder, { recursive: true });
   });
-  migrate(database);
+  migrate(database, MIGRATIONS.slice(0, MIGRATIONS_BEFORE_GOOGLE + 1));
 
   assert.deepEqual(everyRow(database), before);
   database.run("INSERT INTO google_identities VALUES ('g', 'c')");
@@ -137,6 +137,59 @@ test('a Google account belongs to one member, and a member has one at most', () 
   assert.throws(() => add('g', 'd'), /UNIQUE/);
   assert.throws(() => add('another', 'c'), /UNIQUE/);
   assert.throws(() => add('another', 'nobody'), /FOREIGN KEY/);
+});
+
+/** One row in each table of the recipe box, in the household of members `c` and `d`. */
+const RECIPE_BOX_ROWS = `
+  INSERT INTO members VALUES ('d', 'h', 'bob@example.test', 'hash', 2);
+  INSERT INTO sources VALUES ('s', 'web', 'https://example.com/', 'T', NULL, NULL, '{}', 0, 1, 'c');
+  INSERT INTO removal_requests VALUES ('q', 's', 'mine', NULL, 1);
+  INSERT INTO beta_testers VALUES ('ada@example.test', 1);
+  INSERT INTO ai_uses VALUES ('u', 'c', 'beta', 'link', 1, 'model', 1, 1);
+  BEGIN;
+  INSERT INTO recipes VALUES ('h', 'r', 's', 'v', 1, 'c');
+  INSERT INTO recipe_versions VALUES ('h', 'v', 'r', 1, '{}', NULL, 'import', 1, 'c');
+  INSERT INTO cookings VALUES ('h', 'k', 'r', 'v', 1, 0, 'fine', 'a', 'b', 'open', 'v', 'c');
+  COMMIT;`;
+
+test("deleting a member keeps the household's recipes and the site's rows, without the name", () => {
+  const database = databaseWithMember();
+  database.exec(RECIPE_BOX_ROWS);
+
+  database.run("DELETE FROM members WHERE id = 'c'");
+
+  for (const [table, column] of [
+    ['sources', 'imported_by_member_id'],
+    ['ai_uses', 'member_id'],
+    ['recipes', 'added_by_member_id'],
+    ['recipe_versions', 'made_by_member_id'],
+    ['cookings', 'logged_by_member_id'],
+  ]) {
+    assert.deepEqual(database.all(`SELECT ${column} AS member FROM ${table}`), [
+      Object.assign(Object.create(null), { member: null }),
+    ]);
+  }
+});
+
+test("deleting a household deletes its recipes, and the site's rows stay", () => {
+  const database = databaseWithMember();
+  database.exec(RECIPE_BOX_ROWS);
+
+  database.run('DELETE FROM households');
+
+  const rowCount = (table: string) => database.all(`SELECT 1 FROM ${table}`).length;
+  assert.deepEqual(['recipes', 'recipe_versions', 'cookings'].map(rowCount), [0, 0, 0]);
+  const site_tables = ['sources', 'removal_requests', 'beta_testers', 'ai_uses'];
+  assert.deepEqual(site_tables.map(rowCount), [1, 1, 1, 1]);
+});
+
+test('a recipe always has a current version, and it is one of its own', () => {
+  const database = databaseWithMember();
+  database.exec(RECIPE_BOX_ROWS);
+  const change = (sql: string) => () => database.transaction(() => database.run(sql));
+
+  assert.throws(change("INSERT INTO recipes VALUES ('h', 'x', NULL, 'v', 1, NULL)"), /FOREIGN KEY/);
+  assert.throws(change("UPDATE recipes SET current_version_id = 'none'"), /FOREIGN KEY/);
 });
 
 test('every table holding household data is deleted with its household', () => {

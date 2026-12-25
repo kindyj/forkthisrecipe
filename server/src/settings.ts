@@ -1,5 +1,6 @@
 import { posix } from 'node:path';
 
+import { emailSchema } from '@forkthisrecipe/shared';
 import { z } from 'zod';
 
 const PORT_RULE = 'PORT must be a whole number, 0 to 65535';
@@ -12,7 +13,20 @@ const GOOGLE_CLIENT_ID_RULE =
   'GOOGLE_CLIENT_ID must be a Google client id, which ends with .apps.googleusercontent.com';
 const GOOGLE_CLIENT_SECRET_RULE =
   'GOOGLE_CLIENT_SECRET must be a Google client secret: 20 or more letters, digits, - and _';
+const GEMINI_API_KEY_RULE =
+  'GEMINI_API_KEY must be a Gemini API key: 20 or more letters, digits, -, _ and .';
+const GEMINI_MODEL_RULE = 'GEMINI_MODEL must be the id of a Gemini model';
+const ADMIN_EMAILS_RULE = 'ADMIN_EMAILS must be email addresses with commas between them';
 const GOOGLE_PAIR_RULE = 'GOOGLE_CLIENT_SECRET must be set before GOOGLE_CLIENT_ID is';
+
+/** A limit on uses of the AI, as a whole number. 0 allows none. */
+function usesSetting(name: string, default_uses: number) {
+  return z
+    .string()
+    .regex(/^\d{1,6}$/, `${name} must be a whole number, 0 to 999999`)
+    .transform(Number)
+    .default(default_uses);
+}
 
 const settingsSchema = z.object({
   HOST: z.string().min(1).default('127.0.0.1'),
@@ -60,6 +74,26 @@ const settingsSchema = z.object({
     .string()
     .regex(/^[\w-]{20,}$/, GOOGLE_CLIENT_SECRET_RULE)
     .optional(),
+  /** Secret. With it recipes are read by AI, which is paid for by use. */
+  GEMINI_API_KEY: z
+    .string()
+    .regex(/^[\w.-]{20,}$/, GEMINI_API_KEY_RULE)
+    .optional(),
+  GEMINI_MODEL: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9.-]*$/, GEMINI_MODEL_RULE)
+    .default('gemini-3.1-flash-lite'),
+  /** Members with these addresses use the AI without limit and choose the beta testers. */
+  ADMIN_EMAILS: z
+    .string()
+    .transform((list) => list.split(',').filter((email) => email.trim()))
+    .refine((list) => z.array(emailSchema).safeParse(list).success, ADMIN_EMAILS_RULE)
+    .pipe(z.array(emailSchema))
+    .default([]),
+  BETA_USES_PER_DAY: usesSetting('BETA_USES_PER_DAY', 20),
+  FREE_USES_PER_MONTH: usesSetting('FREE_USES_PER_MONTH', 5),
+  /** For everybody but admins together. */
+  SITE_USES_PER_DAY: usesSetting('SITE_USES_PER_DAY', 300),
 });
 
 /** Reads the settings `.env.example` lists, and throws naming any that is not usable. */
@@ -84,6 +118,12 @@ export function parseSettings(environment: Record<string, string | undefined>) {
     MAIL_FROM,
     GOOGLE_CLIENT_ID,
     GOOGLE_CLIENT_SECRET,
+    GEMINI_API_KEY,
+    GEMINI_MODEL,
+    ADMIN_EMAILS,
+    BETA_USES_PER_DAY,
+    FREE_USES_PER_MONTH,
+    SITE_USES_PER_DAY,
   } = parsed.data;
   return {
     host: HOST,
@@ -98,5 +138,13 @@ export function parseSettings(environment: Record<string, string | undefined>) {
       GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET
         ? { client_id: GOOGLE_CLIENT_ID, client_secret: GOOGLE_CLIENT_SECRET }
         : undefined,
+    gemini_api_key: GEMINI_API_KEY,
+    gemini_model: GEMINI_MODEL,
+    allowance_limits: {
+      admin_emails: ADMIN_EMAILS,
+      beta_uses_per_day: BETA_USES_PER_DAY,
+      free_uses_per_month: FREE_USES_PER_MONTH,
+      site_uses_per_day: SITE_USES_PER_DAY,
+    },
   };
 }

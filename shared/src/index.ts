@@ -1,4 +1,13 @@
 export {
+  aiAllowanceSchema,
+  allowanceTierSchema,
+  betaTesterListSchema,
+  betaTesterRequestSchema,
+  type AiAllowance,
+  type AllowanceTier,
+  type BetaTesterList,
+} from './allowance.ts';
+export {
   confirmSignUpRequestSchema,
   credentialsSchema,
   emailSchema,
@@ -17,6 +26,28 @@ export {
   type SessionReply,
   type SignUpRequest,
 } from './auth.ts';
+export {
+  cookingListSchema,
+  cookingSchema,
+  editCookingRequestSchema,
+  logCookingReplySchema,
+  logCookingRequestSchema,
+  nextTimeStateRequestSchema,
+  nextTimeStateSchema,
+  openNextTimeNoteSchema,
+  verdictSchema,
+  versionOutcomeSchema,
+  type Cooking,
+  type CookingList,
+  type EditCookingRequest,
+  type LogCookingReply,
+  type LogCookingRequest,
+  type NextTimeState,
+  type NextTimeStateRequest,
+  type OpenNextTimeNote,
+  type Verdict,
+  type VersionOutcome,
+} from './cookings.ts';
 export { errorReplySchema } from './error.ts';
 export { healthReplySchema, type HealthReply } from './health.ts';
 export {
@@ -26,3 +57,46 @@ export {
   type AcceptInvitationRequest,
   type Household,
 } from './households.ts';
+export {
+  cursorSchema,
+  ingredientSchema,
+  pageRequestSchema,
+  recipeContentSchema,
+  type Ingredient,
+  type RecipeContent,
+  type RecipeContentInput,
+} from './recipe-content.ts';
+export {
+  addRecipeRequestSchema,
+  addVersionRequestSchema,
+  currentVersionRequestSchema,
+  importRecipeRequestSchema,
+  madeBySchema,
+  pasteRecipeRequestSchema,
+  recipeListSchema,
+  recipeSchema,
+  recipeSummarySchema,
+  versionListSchema,
+  versionSchema,
+  versionSummarySchema,
+  type AddRecipeRequest,
+  type AddVersionRequest,
+  type CurrentVersionRequest,
+  type ImportRecipeRequest,
+  type MadeBy,
+  type PasteRecipeRequest,
+  type Recipe,
+  type RecipeList,
+  type RecipeSummary,
+  type Version,
+  type VersionList,
+  type VersionSummary,
+} from './recipes.ts';
+export {
+  creditSchema,
+  removalRequestSchema,
+  sourceSchema,
+  type Credit,
+  type RemovalRequest,
+  type Source,
+} from './sources.ts';

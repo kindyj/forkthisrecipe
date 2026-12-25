@@ -12,5 +12,20 @@ One word for each concept, the same in the schema, the API, the code and the scr
 | **sign-up**         | An email address and password waiting for the mailed link. There is no member until it is opened.        | registration, pending user   |
 | **session**         | One signed-in device. Its bearer token is shown once, at sign-in.                                        | login, device                |
 | **invitation**      | A mailed link that moves the member with that address into the household.                                | invite, request              |
-| **build**           | One finished export of the website, known by when it was made. The screens say "version".                | release, bundle              |
+| **build**           | One finished export of the website, known by when it was made. The screens say "version" of the website. | release, bundle              |
 | **app shell**       | The website's own page, scripts, fonts and icons, which the browser keeps so that the app opens.         | offline copy                 |
+| **recipe**          | A dish in a household's box: a line of versions, and the cookings of them.                               | dish, card, entry            |
+| **source**          | A video or web page a recipe came from, read once for the whole site, with its credit.                   | original, import, link       |
+| **credit**          | Who a source is by and where it is.                                                                      | attribution                  |
+| **public page**     | A source's own page, open to everybody. It shows nothing a household saved.                              | share page, landing page     |
+| **version**         | What a recipe says at one point, numbered from 1. It never changes; a change makes a new one.            | revision, edit, fork         |
+| **current version** | The one version the household cooks from now. The screens may say "our version".                         | latest, active, default      |
+| **cooking**         | One time the household cooked a version.                                                                 | cook, log entry, attempt     |
+| **verdict**         | How a cooking went: make again, fine, or never again.                                                    | rating, score, stars         |
+| **change note**     | What was done differently in a cooking. The AI makes a version of it.                                    | tweak, feedback              |
+| **next-time note**  | What to try at a later cooking. Open until it is done or dismissed.                                      | suggestion, reminder, to-do  |
+| **use**             | One paid question to the AI on a member's behalf. The screens say "import".                              | credit, request, call        |
+| **allowance**       | How many uses a member has in a day or month, by their tier: admin, beta or free.                        | quota, plan, balance         |
+| **beta tester**     | An email address an admin has given the larger allowance.                                                | tester, early user           |
+| **admin**           | A member whose address the server's settings name. No limit on uses; chooses the beta testers.           | owner, superuser, staff      |
+| **removal request** | Somebody asking for a source to be taken off the site. It is hidden at once.                             | takedown, report             |

@@ -1,12 +1,17 @@
 import { GOOGLE_RETURN_PATH } from '@forkthisrecipe/shared';
-import express, { type ErrorRequestHandler, type Express } from 'express';
+import express, { type ErrorRequestHandler, type Express, type RequestHandler } from 'express';
 
+import type { AllowanceLimits } from './allowance/index.ts';
+import { allowanceRoutes } from './allowance/routes.ts';
 import { attemptCounter } from './auth/index.ts';
 import { authRoutes } from './auth/routes.ts';
+import { cookingRoutes } from './cookings/routes.ts';
 import { healthRoutes } from './health/routes.ts';
 import { householdRoutes } from './households/routes.ts';
 import type { Ports } from './ports/index.ts';
+import { recipeRoutes } from './recipes/routes.ts';
 import { ReplyError } from './reply-error.ts';
+import { sourceRoutes } from './sources/routes.ts';
 import { webExportRoutes } from './web-export.ts';
 
 interface AppOptions {
@@ -17,6 +22,7 @@ interface AppOptions {
   public_url: string;
   /** The header holding the visitor's address. Without one it is the connection's. */
   visitor_header?: string | undefined;
+  allowance_limits: AllowanceLimits;
   log_error: (error: unknown) => void;
 }
 
@@ -25,13 +31,15 @@ export function createApp({
   web_dir,
   public_url,
   visitor_header,
+  allowance_limits,
   log_error,
 }: AppOptions): Express {
   const app = express();
   app.disable('x-powered-by');
 
   const countAttempt = attemptCounter({ clock: ports.clock, visitor_header });
-  // First, so that a refusal or an error from anything below carries it too.
+  // These two first, so that a refusal or an error from anything below carries them too.
+  app.use(securityHeaders(public_url));
   app.use('/api', (_request, response, next) => {
     response.set('Cache-Control', 'no-store');
     next();
@@ -40,6 +48,11 @@ export function createApp({
   app.use('/api', healthRoutes(ports));
   app.use('/api', authRoutes({ ...ports, public_url, countAttempt, log_error }));
   app.use('/api', householdRoutes({ ...ports, public_url, countAttempt }));
+  const recipe_options = { ...ports, public_url, countAttempt, allowance_limits, log_error };
+  app.use('/api', allowanceRoutes(recipe_options));
+  app.use('/api', sourceRoutes(recipe_options));
+  app.use('/api', recipeRoutes(recipe_options));
+  app.use('/api', cookingRoutes(recipe_options));
   app.use('/api', (_request, response) => {
     response.status(404).json({ error: 'Not found.' });
   });
@@ -53,6 +66,19 @@ export function createApp({
 
   app.use(replyToError(log_error));
   return app;
+}
+
+/** What tells a browser to be strict with every answer. A route may be stricter still. */
+function securityHeaders(public_url: string): RequestHandler {
+  const has_https = public_url.startsWith('https://');
+  return (_request, response, next) => {
+    response.set('X-Content-Type-Options', 'nosniff');
+    response.set('X-Frame-Options', 'DENY');
+    response.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+    // A browser that was told this refuses to open the site without HTTPS.
+    if (has_https) response.set('Strict-Transport-Security', 'max-age=31536000');
+    next();
+  };
 }
 
 /** Express finds an error handler by its four parameters, and its own one shows the stack. */
@@ -72,9 +98,14 @@ function replyToError(log_error: AppOptions['log_error']): ErrorRequestHandler {
     if (status === undefined) log_error(error);
     response
       .status(status ?? 500)
-      .json({ error: status === 404 ? 'Not found.' : 'Something went wrong. Try again.' });
+      .json({ error: CLIENT_ERRORS.get(status) ?? 'Something went wrong. Try again.' });
   };
 }
+
+const CLIENT_ERRORS = new Map<number | undefined, string>([
+  [404, 'Not found.'],
+  [413, 'That is too long to save.'],
+]);
 
 /** The 4xx express puts on an error the request caused, such as a malformed path. */
 function clientErrorStatus(error: unknown): number | undefined {

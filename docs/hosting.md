@@ -19,6 +19,7 @@
 | CNAME   | `rsend.mail`             | Resend                                                                               | no      |
 
 - **Every answer under `/api` carries `Cache-Control: no-store`,** set in one place in `server/src/app.ts`. Of the website's own files only the service worker gets it (`server/src/web-export.ts`).
+- **Every answer carries the security headers set in `server/src/app.ts`.** `Strict-Transport-Security` is among them only while `PUBLIC_URL` is https.
 - **Never give Cloudflare a rule that caches `/api`.**
 - **Only Cloudflare can reach the app.** The access restrictions in `azure/origin-access.json` allow Cloudflare's published ranges and deny everything else. Test the live site through https://forkthisrecipe.com.
 - **After any change to the app's networking**, this must print 403: `curl -s -o /dev/null -w "%{http_code}" https://forkthisrecipe.azurewebsites.net/`
@@ -63,6 +64,19 @@ Signing in with Google needs these two. Neither is set yet, and `scripts/deploy.
 - **The owner enters the secret:** `pwsh -NoProfile -File scripts/set-key.ps1 Google`, which asks for it at a hidden prompt. How Google shows and replaces a secret: https://support.google.com/cloud/answer/15549257, read 2026-12-22.
 - **Before the id is set, the website's client at Google must have `https://forkthisrecipe.com/google-sign-in` as an authorised redirect URI.** The server names that address from `PUBLIC_URL`, and it must match exactly.
 
+Reading recipes with AI needs these. None is set yet, and `scripts/deploy.sh` does not check them.
+
+| Setting               | What it is                                                                                                                                       |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GEMINI_API_KEY`      | Secret. The key for Google's Gemini API. It turns the AI on; without it, recipes can only be typed in. Set it with `scripts/set-key.ps1 Gemini`. |
+| `GEMINI_MODEL`        | The model's id. `gemini-3.1-flash-lite` unless set.                                                                                              |
+| `ADMIN_EMAILS`        | The admins' addresses, with commas between them. Personal data: never write the value in this repository.                                        |
+| `BETA_USES_PER_DAY`   | 20 unless set.                                                                                                                                   |
+| `FREE_USES_PER_MONTH` | 5 unless set.                                                                                                                                    |
+| `SITE_USES_PER_DAY`   | 300 unless set. For everybody but admins together.                                                                                               |
+
+**The owner enters the key:** `pwsh -NoProfile -File scripts/set-key.ps1 Gemini`, which asks for it at a hidden prompt.
+
 Azure sets `PORT` itself.
 
 - **Never turn on SQLite's WAL mode here.** `/home` is a network disk, and WAL needs shared memory that a network disk cannot give. The server sets no journal mode, so SQLite uses its default, a rollback journal. That has not been observed on the host yet.
@@ -103,5 +117,6 @@ A package the running server imports belongs in `dependencies` in `server/packag
 - Mail: the sending domain at Resend, and its key on the host.
 - The first deploy. `scripts/deploy.sh` has never been run against this app, only against stand-ins in `tooling/`.
 - The client at Google for signing in with Google.
+- The key for Gemini, and the admins' addresses.
 - The server reading `SQLITE_JOURNAL`.
 - Database backups.

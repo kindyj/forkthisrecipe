@@ -11,5 +11,6 @@ export function deleteAccount(database: Database, member: SignedInMember): void 
     // These hold the address without belonging to the member.
     database.run('DELETE FROM invitations WHERE email = ?', email);
     database.run('DELETE FROM sign_ups WHERE email = ?', email);
+    database.run('DELETE FROM beta_testers WHERE email = ?', email);
   });
 }

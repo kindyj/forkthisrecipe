@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 
 import type { Database } from '../ports/index.ts';
+import { ReplyError } from '../reply-error.ts';
 
 interface MemberInHousehold {
   id: string;
@@ -48,6 +49,26 @@ export function moveMember(
     ...[household_id, now_ms, id],
   );
   deleteHouseholdIfEmpty(database, old_household_id);
+}
+
+/** Answers 409 to a member who left the household, or whose account went, during a wait. */
+export class LeftHouseholdError extends ReplyError {
+  constructor() {
+    super(409, 'You left the household before this was saved. Try again.');
+  }
+}
+
+/**
+ * Answers 409 if the member has left the household, or their account is gone. For a write that
+ * follows a wait: call it in the same transaction.
+ */
+export function checkStillInHousehold(database: Database, member: MemberInHousehold): void {
+  const { id, household_id } = member;
+  const row = database.get(
+    'SELECT id FROM members WHERE id = ? AND household_id = ?',
+    ...[id, household_id],
+  );
+  if (!row) throw new LeftHouseholdError();
 }
 
 /** Deletes a household nobody can reach any more. What it recorded cascades. */

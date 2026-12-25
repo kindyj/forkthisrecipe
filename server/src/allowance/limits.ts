@@ -1,0 +1,83 @@
+import type { AiAllowance, AllowanceTier } from '@forkthisrecipe/shared';
+import { z } from 'zod';
+
+import type { SignedInMember } from '../auth/index.ts';
+import type { Database } from '../ports/index.ts';
+
+export interface AllowanceLimits {
+  /** Lower-cased. */
+  admin_emails: string[];
+  beta_uses_per_day: number;
+  free_uses_per_month: number;
+  /** For everybody but admins together. */
+  site_uses_per_day: number;
+}
+
+interface Window {
+  starts_at_ms: number;
+  ends_at_ms: number;
+}
+
+export type Standing = AiAllowance & {
+  tier: AllowanceTier;
+  /** What stands in the way when there are no uses left. */
+  spent: 'own' | 'site' | null;
+};
+
+const countRowSchema = z.object({ uses: z.int() });
+
+export function isAdmin(limits: AllowanceLimits, { email }: SignedInMember): boolean {
+  return limits.admin_emails.includes(email);
+}
+
+/** What a member may still use at this moment. Days and months are UTC. */
+export function readStanding(
+  database: Database,
+  limits: AllowanceLimits,
+  { member, now_ms }: { member: SignedInMember; now_ms: number },
+): Standing {
+  if (isAdmin(limits, member)) {
+    return { tier: 'admin', uses_allowed: null, uses_left: null, renews_at_ms: null, spent: null };
+  }
+  const is_beta = database.get('SELECT email FROM beta_testers WHERE email = ?', member.email);
+  const day = utcDay(now_ms);
+  const { tier, uses_allowed, window } = is_beta
+    ? { tier: 'beta' as const, uses_allowed: limits.beta_uses_per_day, window: day }
+    : { tier: 'free' as const, uses_allowed: limits.free_uses_per_month, window: utcMonth(now_ms) };
+
+  const own_uses = countUses(database, window, 'member_id = ? AND tier = ?', member.id, tier);
+  const uses_left = Math.max(0, uses_allowed - own_uses);
+  if (uses_left === 0) {
+    return { tier, uses_allowed, uses_left, renews_at_ms: window.ends_at_ms, spent: 'own' };
+  }
+  if (countUses(database, day, "tier <> 'admin'") >= limits.site_uses_per_day) {
+    return { tier, uses_allowed, uses_left: 0, renews_at_ms: day.ends_at_ms, spent: 'site' };
+  }
+  return { tier, uses_allowed, uses_left, renews_at_ms: window.ends_at_ms, spent: null };
+}
+
+function countUses(
+  database: Database,
+  { starts_at_ms, ends_at_ms }: Window,
+  condition: string,
+  ...values: string[]
+): number {
+  const row = database.get(
+    `SELECT count(*) AS uses FROM ai_uses
+     WHERE used_at_ms >= ? AND used_at_ms < ? AND ${condition}`,
+    ...[starts_at_ms, ends_at_ms, ...values],
+  );
+  return countRowSchema.parse(row).uses;
+}
+
+function utcDay(now_ms: number): Window {
+  const now = new Date(now_ms);
+  const [year, month, day] = [now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()];
+  return { starts_at_ms: Date.UTC(year, month, day), ends_at_ms: Date.UTC(year, month, day + 1) };
+}
+
+function utcMonth(now_ms: number): Window {
+  const now = new Date(now_ms);
+  const [year, month] = [now.getUTCFullYear(), now.getUTCMonth()];
+  return { starts_at_ms: Date.UTC(year, month), ends_at_ms: Date.UTC(year, month + 1) };
+}

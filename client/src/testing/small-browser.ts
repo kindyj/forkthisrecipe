@@ -12,6 +12,7 @@ export function smallBrowser(path = '/', kept = new Map<string, string>()) {
     tab_storage: memoryStorage(kept),
     address: `${origin}${path}`,
     left_for: [] as string[],
+    copied: [] as string[],
     randomBytes: (count: number) => crypto.getRandomValues(new Uint8Array(count)),
     // Not `crypto.subtle`, whose answer comes from another thread, later than a test waits.
     sha256: async (text: string) => new Uint8Array(createHash('sha256').update(text).digest()),
@@ -21,6 +22,7 @@ export function smallBrowser(path = '/', kept = new Map<string, string>()) {
       return searchParams;
     },
     leaveFor: (address: string) => void browser.left_for.push(address),
+    copyText: async (text: string) => void browser.copied.push(text),
   };
   return browser satisfies Browser;
 }

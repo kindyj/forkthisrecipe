@@ -37,8 +37,8 @@ export default function RootLayout() {
   // The router paints its own background behind the screens, pale unless told otherwise.
   const router_theme = theme_name === 'dark' ? DarkTheme : DefaultTheme;
 
-  // A screen not named here, such as a mailed link's, the one Google sends the browser back to or
-  // the privacy policy, is open to everybody.
+  // A screen outside both guards is open to everybody: a source's public page, and those not named
+  // here, such as a mailed link's, the one Google sends the browser back to or the privacy policy.
   return (
     <ThemeProvider
       value={{ ...router_theme, colors: { ...router_theme.colors, background: theme.ground } }}
@@ -50,6 +50,16 @@ export default function RootLayout() {
       >
         <Stack.Protected guard={is_signed_in} redirectTo="sign-in">
           <Stack.Screen name="index" options={{ title: 'Fork This Recipe' }} />
+          <Stack.Screen name="add-recipe" options={{ title: 'Add a recipe' }} />
+          <Stack.Screen name="recipes/[recipe_id]/index" options={{ title: 'Recipe' }} />
+          <Stack.Screen name="recipes/[recipe_id]/cook" options={{ title: 'I cooked this' }} />
+          <Stack.Screen name="recipes/[recipe_id]/cookings" options={{ title: 'Cookings' }} />
+          <Stack.Screen name="recipes/[recipe_id]/edit" options={{ title: 'Your own version' }} />
+          <Stack.Screen name="recipes/[recipe_id]/versions/index" options={{ title: 'Versions' }} />
+          <Stack.Screen
+            name="recipes/[recipe_id]/versions/[version_id]"
+            options={{ title: 'Version' }}
+          />
           <Stack.Screen name="settings" />
         </Stack.Protected>
         <Stack.Protected guard={!is_signed_in} redirectTo="index">
@@ -58,6 +68,7 @@ export default function RootLayout() {
           <Stack.Screen name="forgot-password" />
           <Stack.Screen name="check-your-email" />
         </Stack.Protected>
+        <Stack.Screen name="r/[source_id]" options={{ title: 'Recipe' }} />
       </Stack>
     </ThemeProvider>
   );

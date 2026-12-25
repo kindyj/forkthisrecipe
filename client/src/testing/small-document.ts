@@ -43,6 +43,12 @@ class SmallNode {
     return this.childNodes.flatMap(({ links }) => links);
   }
 
+  /** The address of every frame in it. */
+  get frames(): (string | undefined)[] {
+    if (this.nodeName === 'IFRAME') return [this.attributes.get('src')];
+    return this.childNodes.flatMap(({ frames }) => frames);
+  }
+
   appendChild(child: SmallNode) {
     return this.insertBefore(child, null);
   }

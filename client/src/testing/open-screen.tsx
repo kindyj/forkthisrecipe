@@ -21,6 +21,8 @@ import { smallContainer } from './small-document';
 interface Opening {
   /** What follows the `#` in the address. */
   fragment?: string;
+  /** The parts of the screen's own path, such as `recipe_id`. */
+  params?: Record<string, string>;
   /** Signs the device in with this token first. */
   token?: string;
   /** What the server answers, in order. */
@@ -44,6 +46,7 @@ export async function openScreen(
   screen: ReactElement,
   {
     fragment,
+    params,
     token,
     replies = [],
     server = recordedServer(...replies),
@@ -71,6 +74,7 @@ export async function openScreen(
   if (!is_app_start) await loadKept(services);
   router_stub.visited.length = 0;
   router_stub.setParams({
+    ...params,
     ...(browser && Object.fromEntries(new URL(browser.address).searchParams)),
     ...(fragment !== undefined && { '#': fragment }),
   });
@@ -88,6 +92,8 @@ export async function openScreen(
     text: () => container.textContent,
     /** The links on the page now, and where they lead. */
     links: () => container.links,
+    /** The addresses of the pages shown in frames now. */
+    frames: () => container.frames,
     requests,
     services,
     session: services.session,
@@ -107,18 +113,27 @@ export async function openScreen(
     changeAppState: (state: AppStateStatus) =>
       settle(() => app_state_listeners.forEach((listener) => listener(state))),
     field: findField,
+    /** Whether a button with this label is on the page. */
+    hasButton: (label: string) => findButton(label) !== undefined,
     type(label: string, text: string) {
       const { onChangeText } = findField(label);
       assert.ok(onChangeText, `a field to type in labelled ${label}`);
       return settle(() => onChangeText(text));
     },
     press(label: string) {
-      const button = [...shown_buttons].find(({ children }) => isLabelled(children, label));
+      const button = findButton(label);
       assert.ok(button?.onPress, `a button labelled ${label}`);
       // A form's button takes nothing from the press.
       return settle(button.onPress as () => void);
     },
   };
+}
+
+function findButton(label: string) {
+  return [...shown_buttons].find(
+    ({ accessibilityLabel, children }) =>
+      accessibilityLabel === label || isLabelled(children, label),
+  );
 }
 
 /** What a field on the page was given. */

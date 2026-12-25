@@ -1,8 +1,8 @@
 # Fork This Recipe
 
-A recipe box where a household saves recipes, logs each time it cooks one, and keeps versions, for the website forkthisrecipe.com and an iPhone app. Recipe features are not built yet: what is here is accounts and households. A public product with open sign-up. The repository is public: nothing secret or personal goes in a file, a commit message, a branch name or an issue.
+A recipe box where a household saves recipes, logs each time it cooks one, and keeps versions, for the website forkthisrecipe.com and an iPhone app. It has accounts, households, recipes with versions, cookings, sources and the AI allowance, on the server and on the screens. A public product with open sign-up. The repository is public: nothing secret or personal goes in a file, a commit message, a branch name or an issue.
 
-The architecture and the owner's decisions are in `docs/decisions/0001-architecture.md`. Read it before designing anything. A new decision gets its own numbered file beside it. Read `GOTCHAS.md` before acting: it lists traps already hit here. The places a new feature touches are in `docs/examples/README.md`.
+The architecture and the owner's decisions are in `docs/decisions/0001-architecture.md`. The recipe model and every recipe route are in `docs/decisions/0006-recipe-box.md`, and the recipe screens in `docs/decisions/0007-recipe-screens.md`. Read them before designing anything. A new decision gets its own numbered file beside it. Read `GOTCHAS.md` before acting: it lists traps already hit here. The places a new feature touches are in `docs/examples/README.md`.
 
 ## Stack
 
@@ -13,9 +13,9 @@ The architecture and the owner's decisions are in `docs/decisions/0001-architect
 
 ## Conventions
 
-- **Organised by feature.** `households/` and `auth/` on both sides, and one for each new feature. A feature folder owns its routes, queries, tests and screens. No `controllers/`, `services/`, `models/` or `utils/` folders.
+- **Organised by feature.** `households/`, `auth/`, `recipes/`, `cookings/`, `sources/` and `allowance/` on both sides, and one for each new feature. A feature folder owns its routes, queries, tests and screens. No `controllers/`, `services/`, `models/` or `utils/` folders.
 - **Files stay short:** aim for 200 lines, never past 400.
-- **All I/O sits behind an interface:** the database, the clock, mail, and the client's one `api` module. Business logic takes these as arguments and never calls `fetch`, `Date.now()` or SQLite directly.
+- **All I/O sits behind an interface:** the database, the clock, mail, and the client's one `api` module. The server's AI, page reader and video facts are ports too. Business logic takes these as arguments and never calls `fetch`, `Date.now()` or SQLite directly.
 - **One word per concept,** the same in the schema, the API and the screens. The words are in `GLOSSARY.md`.
 - **A number carries its unit in its name:** `duration_secs`, `expires_at_ms`.
 - **A boolean is an unnegated predicate:** `is_deleted`, `has_ended`.
@@ -23,6 +23,8 @@ The architecture and the owner's decisions are in `docs/decisions/0001-architect
 - **A table of what a household saves cascades on delete from `households`, never from `members`.** A column saying which member did something is nullable with `ON DELETE SET NULL`. Deleting an account (Apple requires it in the app) deletes the account's own rows, such as sessions, which cascade from `members`; what the household saved stays, unless the household itself is deleted with its last member.
 - **Sign-in is a bearer token, never a cookie.** Only the token's hash is stored. A route that needs a member is wrapped in `signedIn` from `server/src/auth/index.ts`.
 - **The schema changes only by adding to the end of `MIGRATIONS`** in `server/src/migrations.ts`. A migration that has reached the live site is never edited: the server counts the ones a database has had.
+- **A household's rows have the key `(household_id, id)`,** and a reference to one names both. The device makes the id, so the same id in two households is two rows, and a request sent twice must add one.
+- **Every question to the AI goes through `useAi`** in `server/src/allowance/`, which counts it.
 - **Check a row again after an `await`.** What was read before it may be gone, so the write that follows re-reads it inside `database.transaction`, which is synchronous and never waits.
 - **Tests come before the implementation,** and a change is one feature slice.
 

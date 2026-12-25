@@ -9,17 +9,20 @@ interface PageProps {
   title: string;
   /** Puts the way home above the title. */
   has_home_link?: boolean;
+  /** Puts the way back to a screen above the title. */
+  way_back?: { href: Href; label: string };
   children: ReactNode;
 }
 
 /** One narrow column below a title, which scrolls clear of the keyboard. */
-export function Page({ title, has_home_link = false, children }: PageProps) {
+export function Page({ title, has_home_link = false, way_back, children }: PageProps) {
   const theme = useTheme();
+  const back = way_back ?? (has_home_link ? { href: '/' as const, label: 'Home' } : undefined);
   return (
     <Column>
-      {has_home_link && (
-        <Link href="/" dismissTo style={[styles.link, { color: theme.link }]}>
-          Home
+      {back && (
+        <Link href={back.href} dismissTo style={[styles.link, { color: theme.link }]}>
+          {back.label}
         </Link>
       )}
       <Text accessibilityRole="header" aria-level={1} style={[styles.title, { color: theme.text }]}>
@@ -58,9 +61,29 @@ export function Heading({ children }: { children: string }) {
   );
 }
 
+/** The name of one thing in a list. */
+export function Subheading({ children }: { children: string }) {
+  const theme = useTheme();
+  return (
+    <Text
+      accessibilityRole="header"
+      aria-level={2}
+      style={[styles.subheading, { color: theme.text }]}
+    >
+      {children}
+    </Text>
+  );
+}
+
 export function Paragraph({ children }: { children: ReactNode }) {
   const theme = useTheme();
   return <Text style={[styles.paragraph, { color: theme.text }]}>{children}</Text>;
+}
+
+/** Something said beside what matters more. */
+export function Quiet({ children }: { children: ReactNode }) {
+  const theme = useTheme();
+  return <Text style={[styles.quiet, { color: theme.quiet }]}>{children}</Text>;
 }
 
 export function TextLink({ href, children }: { href: Href; children: string }) {
@@ -77,6 +100,8 @@ const styles = StyleSheet.create({
   column: { flexGrow: 1, width: '100%', maxWidth: 440, gap: 16 },
   title: { fontSize: 30, fontWeight: '700' },
   heading: { fontSize: 21, fontWeight: '600', marginTop: 16 },
+  subheading: { fontSize: 19, lineHeight: 26, fontWeight: '600' },
   paragraph: { fontSize: 17, lineHeight: 25 },
+  quiet: { fontSize: 16, lineHeight: 23 },
   link: { fontSize: 17, paddingVertical: 12 },
 });

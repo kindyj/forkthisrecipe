@@ -1,6 +1,7 @@
 import type { Household } from '@forkthisrecipe/shared';
 
 import { noContent, type RecordedRequest } from './recorded-server';
+import { smallRecipeBox } from './small-recipe-box';
 
 export const MEMBER_ID = '7d3f0c52-6a0e-4a53-9a55-0f6a4a0f7b11';
 
@@ -11,14 +12,15 @@ const HOUSEHOLD: Household = {
 };
 
 /**
- * Stands in for `fetch` where a screen reads again: it keeps a household and answers as the server
- * does, without its checks.
+ * Stands in for `fetch` where a screen reads again: it keeps a household and its recipe
+ * box, and answers as the server does, without its checks.
  */
 export function smallServer() {
   const requests: RecordedRequest[] = [];
   const server = {
     requests,
     household: structuredClone(HOUSEHOLD),
+    box: smallRecipeBox(),
     /** While set, every request fails with it: an error for no answer, or a response. */
     failure: undefined as (() => Response | Error) | undefined,
     send: (async (url, init) => {
@@ -29,7 +31,10 @@ export function smallServer() {
         body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
       };
       requests.push(request);
-      const reply = server.failure?.() ?? answer(server.household, request);
+      const reply =
+        server.failure?.() ??
+        (await server.box.answer(request)) ??
+        answer(server.household, request);
       if (reply instanceof Error) throw reply;
       return reply;
     }) as typeof fetch,
