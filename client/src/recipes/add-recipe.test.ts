@@ -33,6 +33,11 @@ test('a link is imported, and its recipe opens in place of the form', async () =
   assert.deepEqual(visited, [`replace /recipes/${id}`]);
 });
 
+test('the link field says what kinds of link work', async () => {
+  const { text } = await openAdding();
+  assert.ok(text().includes('A YouTube video, a Facebook reel or a web page with a recipe.'));
+});
+
 test('while a link is read it says so, with no percentage, and cannot be sent twice', async () => {
   const server = smallServer();
   let finish = () => {};
@@ -51,7 +56,7 @@ test('while a link is read it says so, with no percentage, and cannot be sent tw
 });
 
 for (const [status, words] of [
-  [400, 'Links from TikTok and Instagram do not work yet. So far only YouTube and web pages do.'],
+  [400, 'Links from TikTok and Instagram do not work yet.'],
   [422, 'No recipe was found there. You can type it in instead.'],
   [422, 'That page could not be read. Check the link, or paste the recipe as text instead.'],
   [429, 'You have used your 5 AI uses for this month. More are available from 2027-01-01.'],

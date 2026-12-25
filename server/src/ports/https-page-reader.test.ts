@@ -8,6 +8,8 @@ import type { ResolveHost, SendPageRequest } from './public-request.ts';
 const HOSTS: Record<string, string[]> = {
   'blog.example.com': ['1.1.1.1', '2606:4700:4700::1111'],
   'other.example.com': ['8.8.8.8'],
+  'www.facebook.com': ['8.8.4.4'],
+  'fb.watch': ['8.8.4.4'],
   'inside.example.com': ['10.0.0.5'],
   'mixed.example.com': ['1.1.1.1', '127.0.0.1'],
   'nowhere.example.com': [],
@@ -174,3 +176,40 @@ test('a host that does not answer is a page that cannot be read', async () => {
   });
   await assert.rejects(reader.readPage('https://blog.example.com/'), PageError);
 });
+
+const REEL_URL = 'https://www.facebook.com/reel/100200300400500';
+const REEL_HTML = `<title>Facebook</title><p>Log in</p>
+  <meta property="og:title" content="12 views | Toast some bread. | Cook Example" />
+  <meta property="og:description" content="Toast some..." />`;
+
+for (const start of ['https://fb.watch/abc', 'https://blog.example.com/abc']) {
+  test(`reads the caption of the reel that ${start} leads to`, async () => {
+    const { page, requests } = reading(start, redirect(`${REEL_URL}/?fs=e`), html(REEL_HTML));
+    const { url, text, author_name } = await page;
+    assert.deepEqual(
+      [url, text, author_name],
+      [`${REEL_URL}/?fs=e`, 'Toast some bread.', 'Cook Example'],
+    );
+    assert.equal(requests[1]?.init.headers['user-agent'], 'forkthisrecipe');
+  });
+}
+
+for (const target of [
+  'https://blog.example.com/',
+  'https://notfacebook.com/reel/1',
+  'https://www.facebook.com.example.com/reel/1',
+]) {
+  test(`does not follow Facebook to ${target}`, async () => {
+    const { page, requests } = reading(REEL_URL, redirect(target));
+    await assert.rejects(page, { message: 'it leaves its site' });
+    assert.equal(requests.length, 1);
+  });
+}
+
+for (const [name, response] of [
+  ['without a caption', html('<title>Facebook</title><p>Log in to continue.</p>')],
+  ['that is not a web page', new Response('Hi', { headers: { 'content-type': 'text/plain' } })],
+] as [string, Response][]) {
+  test(`refuses an answer from Facebook ${name}`, () =>
+    assert.rejects(reading(REEL_URL, response).page, PageError));
+}
