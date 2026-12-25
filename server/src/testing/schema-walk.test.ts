@@ -66,6 +66,52 @@ const BAD_REFERENCES: Record<string, AddedReference> = {
     reference: `${MADE_FROM_COLUMNS}
       REFERENCES recipe_versions (household_id, shared_to_recipe_id, id)`,
   },
+  'from a version to another by a different household column': {
+    ...{ table: 'recipe_versions', column: 'from_household_id' },
+    reference: `(from_household_id, recipe_id, made_from_version_id)
+      REFERENCES recipe_versions (household_id, recipe_id, id)`,
+  },
+  'from a version to another by a different recipe column': {
+    ...{ table: 'recipe_versions', column: 'from_recipe_id' },
+    reference: `(household_id, from_recipe_id, made_from_version_id)
+      REFERENCES recipe_versions (household_id, recipe_id, id)`,
+  },
+  'from a version to another by the same columns in another order': {
+    ...{ table: 'recipe_versions', column: 'made_from_version_id' },
+    reference: `(recipe_id, household_id, made_from_version_id)
+      REFERENCES recipe_versions (household_id, recipe_id, id)`,
+  },
+  'from a version to another without the recipe': {
+    ...{ table: 'recipe_versions', column: 'made_from_version_id' },
+    reference: `(household_id, made_from_version_id)
+      REFERENCES recipe_versions (household_id, id)`,
+  },
+  'from a version to another without the household': {
+    ...{ table: 'recipe_versions', column: 'made_from_version_id' },
+    unique_key: '(recipe_id, id)',
+    reference: `(recipe_id, made_from_version_id)
+      REFERENCES recipe_versions (recipe_id, id)`,
+  },
+  'from what a version was made from to the same columns in another order': {
+    ...{ table: 'recipe_versions', column: 'made_from_version_id' },
+    reference: `${MADE_FROM_COLUMNS}
+      REFERENCES recipe_versions (recipe_id, household_id, id)`,
+  },
+  'from what a version was made from to a different last column': {
+    ...{ table: 'recipe_versions', column: 'made_from_version_id' },
+    reference: `${MADE_FROM_COLUMNS}
+      REFERENCES recipe_versions (household_id, recipe_id, version_number)`,
+  },
+  'from a version to another by the same columns, the recipe last': {
+    ...{ table: 'recipe_versions', column: 'made_from_version_id' },
+    reference: `(household_id, made_from_version_id, recipe_id)
+      REFERENCES recipe_versions (household_id, recipe_id, id)`,
+  },
+  'from what a version was made from to the same columns, the recipe last': {
+    ...{ table: 'recipe_versions', column: 'made_from_version_id' },
+    reference: `${MADE_FROM_COLUMNS}
+      REFERENCES recipe_versions (household_id, id, recipe_id)`,
+  },
   'from another table to a version by the same columns': {
     ...{ table: 'version_checks', column: 'made_from_version_id' },
     reference: `${MADE_FROM_COLUMNS} REFERENCES recipe_versions (household_id, recipe_id, id)`,
