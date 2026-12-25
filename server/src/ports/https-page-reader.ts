@@ -3,39 +3,40 @@ import { lookup } from 'node:dns/promises';
 import { readBoundedBody } from './bounded-body.ts';
 import { PageError, type Page, type PageReader } from './page-reader.ts';
 import { pageFromHtml, pageFromPlainText } from './page-text.ts';
-import { isPublicAddress } from './public-address.ts';
-import { failureName, type SendRequest } from './send-request.ts';
+import {
+  publicRequest,
+  resolvePublicHost,
+  type ResolveHost,
+  type SendPageRequest,
+} from './public-request.ts';
+import { failureName } from './send-request.ts';
 
 const MAX_REDIRECTS = 3;
 const MAX_BYTES = 1024 * 1024;
 const TIMEOUT_MS = 10_000;
 const REDIRECT_STATUSES = [301, 302, 303, 307, 308];
 
-/** Gives every IP address a host name leads to. */
-export type ResolveHost = (host: string) => Promise<string[]>;
-
 const resolveWithSystem: ResolveHost = async (host) =>
   (await lookup(host, { all: true })).map(({ address }) => address);
 
 interface PageReaderOptions {
-  sendRequest?: SendRequest;
+  sendRequest?: SendPageRequest;
   resolveHost?: ResolveHost;
   timeout_ms?: number;
 }
 
 /** Reads pages at addresses strangers type, so it goes only to public machines, over HTTPS. */
 export function httpsPageReader({
-  sendRequest = fetch,
   resolveHost = resolveWithSystem,
+  sendRequest = publicRequest(resolveHost),
   timeout_ms = TIMEOUT_MS,
 }: PageReaderOptions = {}): PageReader {
   async function follow(first_url: string, signal: AbortSignal): Promise<Page> {
     let url = checkUrl(first_url);
     for (let redirects = 0; redirects <= MAX_REDIRECTS; redirects += 1) {
-      await checkHost(url, resolveHost);
+      // The connection checks again, but not an address in place of a name.
+      await resolvePublicHost(url.hostname.replace(/^\[|\]$/g, ''), resolveHost);
       const response = await sendRequest(url.href, {
-        redirect: 'manual',
-        credentials: 'omit',
         headers: {
           accept: 'text/html, text/plain;q=0.9',
           'user-agent': 'forkthisrecipe',
@@ -70,13 +71,6 @@ function checkUrl(address: string, base?: URL): URL {
   if (url.username || url.password) throw new PageError('the address holds a name or password');
   if (url.port) throw new PageError('it is on an unusual port');
   return url;
-}
-
-async function checkHost(url: URL, resolveHost: ResolveHost): Promise<void> {
-  const addresses = await resolveHost(url.hostname.replace(/^\[|\]$/g, ''));
-  if (addresses.length === 0 || !addresses.every(isPublicAddress)) {
-    throw new PageError('it is not on the public internet');
-  }
 }
 
 async function readAnswer(response: Response): Promise<Page> {

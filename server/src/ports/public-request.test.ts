@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict';
+import { createServer, request as httpRequest, type RequestListener } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { test, type TestContext } from 'node:test';
+
+import { httpsPageReader } from './https-page-reader.ts';
+import { PageError } from './page-reader.ts';
+import { publicRequest, type ResolveHost } from './public-request.ts';
+
+/** A server on this machine that counts who connects to it. */
+async function startServer(t: TestContext, answer: RequestListener) {
+  const server = createServer(answer);
+  let connections = 0;
+  server.on('connection', () => (connections += 1));
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => {
+    server.closeAllConnections();
+    server.close();
+  });
+  const { port } = server.address() as AddressInfo;
+  return { port, connections: () => connections };
+}
+
+/** Sends over plain HTTP, since a test has no certificate for a server of its own. */
+const plain = httpRequest as typeof import('node:https').request;
+const sending = () => ({ headers: { accept: 'text/html' }, signal: AbortSignal.timeout(5000) });
+
+test('a name that leads to this machine at connect time is never connected to', async (t) => {
+  const { port, connections } = await startServer(t, (_request, response) =>
+    response.end('secret'),
+  );
+  const send = publicRequest(async () => ['127.0.0.1'], plain);
+
+  await assert.rejects(send(`http://rebind.example.com:${port}/`, sending()), PageError);
+
+  assert.equal(connections(), 0);
+});
+
+test('one private address among public ones is enough to refuse', async () => {
+  const send = publicRequest(async () => ['1.1.1.1', '10.0.0.5'], plain);
+  await assert.rejects(send('http://mixed.example.com/', sending()), {
+    message: 'it is not on the public internet',
+  });
+});
+
+/** Answers a public address when the reader checks, and a private one when it connects. */
+function rebindingHost() {
+  const answers: string[] = [];
+  const resolveHost: ResolveHost = async () => {
+    const address = answers.length % 2 === 0 ? '1.1.1.1' : '127.0.0.1';
+    answers.push(address);
+    return [address];
+  };
+  return { answers, resolveHost };
+}
+
+test('the page reader checks a name again as it connects', async () => {
+  const { answers, resolveHost } = rebindingHost();
+  const reader = httpsPageReader({ resolveHost });
+  await assert.rejects(reader.readPage('https://rebind.example.com/'), {
+    message: 'it is not on the public internet',
+  });
+  assert.deepEqual(answers, ['1.1.1.1', '127.0.0.1']);
+});
+
+test('and so it does for the name a redirect leads to', async () => {
+  const { answers, resolveHost } = rebindingHost();
+  const sendPublicly = publicRequest(resolveHost);
+  const reader = httpsPageReader({
+    resolveHost: async (host) => (host === 'blog.example.com' ? ['1.1.1.1'] : resolveHost(host)),
+    sendRequest: async (url, init) =>
+      url === 'https://blog.example.com/'
+        ? new Response(null, { status: 302, headers: { location: 'https://rebind.example.com/' } })
+        : sendPublicly(url, init),
+  });
+  await assert.rejects(reader.readPage('https://blog.example.com/'), {
+    message: 'it is not on the public internet',
+  });
+  assert.deepEqual(answers, ['1.1.1.1', '127.0.0.1']);
+});
+
+/**
+ * Reaches the test's server by its address, which is not looked up, to see how answers are read.
+ */
+async function answerOf(t: TestContext, answer: RequestListener) {
+  const { port } = await startServer(t, answer);
+  return publicRequest(() => assert.fail('looked up'), plain)(
+    `http://127.0.0.1:${port}/a?b=c`,
+    sending(),
+  );
+}
+
+test('sends the headers it is given and gives the answer back', async (t) => {
+  const response = await answerOf(t, ({ method, url, headers }, answer) => {
+    answer.setHeader('content-type', 'text/plain');
+    const { accept, cookie, 'accept-encoding': encoding } = headers;
+    answer.end(JSON.stringify({ method, url, accept, cookie, encoding }));
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'text/plain');
+  assert.deepEqual(await response.json(), {
+    method: 'GET',
+    url: '/a?b=c',
+    accept: 'text/html',
+    encoding: 'identity',
+  });
+});
+
+test('gives a redirect back without following it', async (t) => {
+  const response = await answerOf(t, (_request, answer) =>
+    answer.writeHead(302, { location: '/elsewhere' }).end(),
+  );
+  assert.deepEqual([response.status, response.headers.get('location')], [302, '/elsewhere']);
+});
+
+test('reads an answer that has no body', async (t) => {
+  const response = await answerOf(t, (_request, answer) => answer.writeHead(204).end());
+  assert.deepEqual([response.status, response.body], [204, null]);
+});
+
+for (const [name, answer] of Object.entries<RequestListener>({
+  'is compressed': (_request, answer) =>
+    answer.writeHead(200, { 'content-encoding': 'gzip' }).end('x'),
+  'has a status no answer may have': (_request, answer) => answer.writeHead(999).end('x'),
+  'never comes': ({ socket }) => socket.destroy(),
+})) {
+  test(`an answer that ${name} is a failure`, (t) => assert.rejects(answerOf(t, answer)));
+}
+
+test('stops waiting when it is told to', async (t) => {
+  const { port } = await startServer(t, () => {});
+  const send = publicRequest(async () => [], plain);
+  const signal = AbortSignal.timeout(50);
+  const waiting = send(`http://127.0.0.1:${port}/`, { headers: {}, signal });
+  await assert.rejects(waiting, { name: 'TimeoutError' });
+});

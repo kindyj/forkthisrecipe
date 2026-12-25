@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { httpsPageReader, type ResolveHost } from './https-page-reader.ts';
+import { httpsPageReader } from './https-page-reader.ts';
 import { PageError } from './page-reader.ts';
-import type { SendRequest } from './send-request.ts';
+import type { ResolveHost, SendPageRequest } from './public-request.ts';
 
 const HOSTS: Record<string, string[]> = {
   'blog.example.com': ['1.1.1.1', '2606:4700:4700::1111'],
@@ -21,8 +21,8 @@ const redirect = (location: string) => new Response(null, { status: 302, headers
 
 /** Reads an address with `answers` in place of the network, one for each request in turn. */
 function reading(url: string, ...answers: Response[]) {
-  const requests: { url: string; init: RequestInit }[] = [];
-  const sendRequest: SendRequest = async (sent_url, init) => {
+  const requests: { url: string; init: Parameters<SendPageRequest>[1] }[] = [];
+  const sendRequest: SendPageRequest = async (sent_url, init) => {
     requests.push({ url: sent_url, init });
     return answers.shift() ?? assert.fail(`nothing answers ${sent_url}`);
   };
@@ -43,8 +43,6 @@ test('reads a public page, sending nothing about anybody', async () => {
     author_url: null,
   });
   const [{ init } = assert.fail()] = requests;
-  assert.equal(init.redirect, 'manual');
-  assert.equal(init.credentials, 'omit');
   assert.deepEqual(init.headers, {
     accept: 'text/html, text/plain;q=0.9',
     'user-agent': 'forkthisrecipe',

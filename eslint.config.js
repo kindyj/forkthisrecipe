@@ -131,9 +131,11 @@ export default defineConfig(
     files: [
       'server/src/ports/gemini-recipe-ai.ts',
       'server/src/ports/google-http.ts',
-      'server/src/ports/https-page-reader.ts',
       // It asks node:net only what an address means.
       'server/src/ports/public-address.ts',
+      'server/src/ports/public-request.ts',
+      // It connects to a server of its own on this machine.
+      'server/src/ports/public-request.test.ts',
       'server/src/ports/resend-mail.ts',
       'server/src/ports/youtube-video-facts.ts',
     ],
