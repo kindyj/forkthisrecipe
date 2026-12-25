@@ -125,7 +125,7 @@ test('a note that changes nothing says so', async () => {
   });
 });
 
-const FAILURES: { name: string; answer: SendRequest; message: string }[] = [
+const REFUSALS: { name: string; answer: SendRequest; message: string }[] = [
   {
     name: 'a refusal',
     answer: async () =>
@@ -140,6 +140,21 @@ const FAILURES: { name: string; answer: SendRequest; message: string }[] = [
     answer: async () => new Response(`<p>${API_KEY}</p>`, { status: 502 }),
     message: 'Gemini could not be used: it answered 502 (no reason given).',
   },
+];
+
+for (const { name, answer, message } of REFUSALS) {
+  test(`${name} is thrown as work not done, without the key`, async () => {
+    await assert.rejects(gemini(answer).recipe_ai.readText('text'), (error: Error) => {
+      assert.ok(!(error instanceof AiSentError));
+      assert.equal(error.message, message);
+      assert.ok(!('status' in error));
+      assert.ok(!inspect(error, { depth: null, showHidden: true }).includes(API_KEY));
+      return true;
+    });
+  });
+}
+
+const FAILURES: { name: string; answer: SendRequest; message: string }[] = [
   {
     name: 'a network error',
     answer: async () => {

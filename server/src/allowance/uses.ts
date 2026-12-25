@@ -39,7 +39,7 @@ export class AiFailedError extends ReplyError {
 
 /**
  * Asks the AI on a member's behalf and counts it as one use. The use is taken before asking, so that
- * requests sent together cannot pass the limit, and given back if it was never sent.
+ * requests sent together cannot pass the limit, and given back unless the AI may have been paid.
  */
 export async function useAi<Outcome extends { spend: AiSpend }>(
   { database, clock, allowance_limits, log_error }: AllowanceOptions,

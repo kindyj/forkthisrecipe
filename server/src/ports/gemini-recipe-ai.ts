@@ -87,7 +87,9 @@ export function geminiRecipeAi({
   ): Promise<{ answer: z.output<Schema>; spend: AiSpend }> {
     const response = await send(geminiBody(parts, json_schema), timeout_ms);
     if (!response.ok) {
-      throw sentFailure(`it answered ${response.status} (${await refusalStatus(response)})`);
+      // An error status says that the work was not done.
+      const reason = `it answered ${response.status} (${await refusalStatus(response)})`;
+      throw new Error(failureMessage(reason));
     }
     const reply = answerSchema.safeParse(
       await readBoundedJson(response, MAX_ANSWER_BYTES).catch((error: unknown) => {

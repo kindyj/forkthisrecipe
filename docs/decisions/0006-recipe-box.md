@@ -136,7 +136,7 @@ A **use** is one paid question to the AI: a link the site had not read, pasted t
 
 - **The site has a limit too:** `SITE_USES_PER_DAY`, 300 unless set, for everybody but admins together, each UTC day.
 - Uses are counted for each tier apart, so a new beta tester starts with none used.
-- A use is taken before the AI is asked, so requests sent together cannot pass the limit. It is given back only if nothing was sent to the AI, such as when the page could not be read or no connection was made. Once it was sent it may have been paid for, so it counts: also when the AI refuses, times out, loses the connection, or answers something of no use or "not a recipe".
+- A use is taken before the AI is asked, so requests sent together cannot pass the limit. It is given back if the AI did no work: the page could not be read, no connection was made, or the AI answered with an error status such as 429 or 500. Otherwise it may have been paid for, so it counts: also when the AI times out, loses the connection, or answers something of no use or "not a recipe".
 - Each use is a row in `ai_uses`: the member (null once deleted), tier, kind, time, model, and input and output tokens. Output includes the model's thinking, which is billed as output.
 - 429 `You have used your 5 AI uses for this month. More are available from 2027-01-01 at 00:00 UTC. You can still type recipes in.` For a beta tester it says `today`.
 - 429 `Everybody together has used up what the site can read with AI today. More are available from … UTC. You can still type recipes in.`

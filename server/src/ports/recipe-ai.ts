@@ -27,8 +27,8 @@ export interface RecipeAi {
 }
 
 /**
- * The question was sent, so it may have been paid for, but no answer of any use came. A failure
- * before that is any other error.
+ * The question was sent and may have been paid for, but no answer of any use came. When it was not
+ * sent, or the provider answered that it did not do the work, any other error is thrown.
  */
 export class AiSentError extends Error {
   readonly spend: AiSpend;

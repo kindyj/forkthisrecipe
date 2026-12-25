@@ -134,7 +134,7 @@ test('a use is kept with what it cost, and outlives the account without its name
   assert.deepEqual(usesIn(server), [{ ...use, member_id: null }]);
 });
 
-test('a use that was never sent to the AI is not counted, and the failure is logged', async (t) => {
+test('a use the AI cannot have been paid for is not counted, and the failure is logged', async (t) => {
   const server = await start(t);
   const ada = addMember(server, 'ada@example.test');
   server.recipe_ai.read = async () => {
