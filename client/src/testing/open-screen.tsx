@@ -1,0 +1,141 @@
+import assert from 'node:assert/strict';
+import { setImmediate } from 'node:timers/promises';
+
+import { act, type ReactElement, type ReactNode } from 'react';
+import type { AppStateStatus } from 'react-native';
+import { createRoot } from 'react-dom/client';
+import { renderToStaticMarkup } from 'react-dom/server';
+
+import { createSession } from '@/auth';
+import { createServices, loadKept, ServicesContext } from '@/services';
+import type { Browser } from '@/browser';
+import type { NewBuild } from '@/install';
+import type { TextStorage } from '@/storage';
+import { memoryStorage } from './memory-storage';
+import { app_state_listeners, shown_buttons, shown_inputs } from './react-native';
+import { recordedServer } from './recorded-server';
+import { stillDevice } from './still-device';
+import { router_stub } from './screen-stubs';
+import { smallContainer } from './small-document';
+
+interface Opening {
+  /** What follows the `#` in the address. */
+  fragment?: string;
+  /** Signs the device in with this token first. */
+  token?: string;
+  /** What the server answers, in order. */
+  replies?: (Response | Error)[];
+  /** What answers in place of `replies`. */
+  server?: Pick<ReturnType<typeof recordedServer>, 'requests' | 'send'>;
+  storage?: TextStorage;
+  new_build?: NewBuild;
+  /** The browser tab, whose address gives the screen its parameters. Without one it is the iPhone app. */
+  browser?: Browser & { address: string };
+  /** Leaves loading the session to the screen, as when the app has just been opened. */
+  is_app_start?: boolean;
+  /** Shows the screen as the router does when a sign-in opens the guard in front of it. */
+  is_brought_by_guard?: boolean;
+}
+
+let closeLastScreen = () => {};
+
+/** Puts a screen on a page, works its controls, and shows what came of it. */
+export async function openScreen(
+  screen: ReactElement,
+  {
+    fragment,
+    token,
+    replies = [],
+    server = recordedServer(...replies),
+    storage = memoryStorage(),
+    new_build,
+    browser,
+    is_app_start = false,
+    is_brought_by_guard = false,
+  }: Opening = {},
+) {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  await settle(closeLastScreen);
+
+  if (token !== undefined) await createSession(storage).start(token);
+  const { requests, send } = server;
+  const device = stillDevice();
+  const services = createServices({
+    base_url: 'https://example.test',
+    storage,
+    device,
+    browser,
+    send,
+    ...(new_build && { new_build }),
+  });
+  if (!is_app_start) await loadKept(services);
+  router_stub.visited.length = 0;
+  router_stub.setParams({
+    ...(browser && Object.fromEntries(new URL(browser.address).searchParams)),
+    ...(fragment !== undefined && { '#': fragment }),
+  });
+  router_stub.setFocused(true, is_brought_by_guard);
+
+  const container = smallContainer();
+  const root = createRoot(container);
+  closeLastScreen = () => root.unmount();
+  await settle(() =>
+    root.render(<ServicesContext.Provider value={services}>{screen}</ServicesContext.Provider>),
+  );
+
+  return {
+    /** The words on the page now. */
+    text: () => container.textContent,
+    /** The links on the page now, and where they lead. */
+    links: () => container.links,
+    requests,
+    services,
+    session: services.session,
+    /** Moves the device's clock on, and lets what waits for it happen. */
+    passTime: (duration_ms: number) => settle(() => device.passTime(duration_ms)),
+    visited: router_stub.visited,
+    /** Puts another screen in front of this one, or takes it away again. */
+    setFocused: (is_focused: boolean) => settle(() => router_stub.setFocused(is_focused)),
+    /** Waits for what was let go, such as a held answer. */
+    catchUp: () => settle(() => {}),
+    /** The parameters the router holds now, and would write into the address. */
+    params: () => Object.entries(router_stub.params).filter(([, held]) => held !== undefined),
+    /** What follows the `#` in the address now. */
+    fragment: () => router_stub.params['#'],
+    openFragment: (new_fragment: string) =>
+      settle(() => router_stub.setParams({ '#': new_fragment })),
+    changeAppState: (state: AppStateStatus) =>
+      settle(() => app_state_listeners.forEach((listener) => listener(state))),
+    field: findField,
+    type(label: string, text: string) {
+      const { onChangeText } = findField(label);
+      assert.ok(onChangeText, `a field to type in labelled ${label}`);
+      return settle(() => onChangeText(text));
+    },
+    press(label: string) {
+      const button = [...shown_buttons].find(({ children }) => isLabelled(children, label));
+      assert.ok(button?.onPress, `a button labelled ${label}`);
+      // A form's button takes nothing from the press.
+      return settle(button.onPress as () => void);
+    },
+  };
+}
+
+/** What a field on the page was given. */
+function findField(label: string) {
+  const input = [...shown_inputs].find((shown) => shown.accessibilityLabel === label);
+  assert.ok(input, `a field labelled ${label}`);
+  return input;
+}
+
+/** Does something, and waits until the page and the server have caught up with it. */
+async function settle(step: () => void) {
+  await act(async () => {
+    step();
+    await setImmediate();
+  });
+}
+
+function isLabelled(children: unknown, label: string): boolean {
+  return renderToStaticMarkup(<>{children as ReactNode}</>).includes(`>${label}<`);
+}

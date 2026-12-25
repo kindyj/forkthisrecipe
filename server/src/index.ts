@@ -1,0 +1,35 @@
+import { join, resolve } from 'node:path';
+
+import { createApp } from './app.ts';
+import { migrate } from './migrations.ts';
+import { chooseMail } from './ports/choose-mail.ts';
+import { googleHttp } from './ports/google-http.ts';
+import { openSqliteDatabase } from './ports/sqlite-database.ts';
+import { systemClock } from './ports/system-clock.ts';
+import { parseSettings } from './settings.ts';
+
+const repository_root = join(import.meta.dirname, '..', '..');
+const settings = parseSettings(process.env);
+const { host, port, data_dir, database_path, public_url, visitor_header, google } = settings;
+
+const database = openSqliteDatabase(resolve(repository_root, database_path));
+migrate(database);
+const { mail, description } = chooseMail({
+  ...settings,
+  mail_folder: resolve(repository_root, data_dir, 'outbox-mail'),
+  clock: systemClock,
+});
+console.log(description);
+
+const app = createApp({
+  ports: { database, clock: systemClock, mail, google: google && googleHttp(google) },
+  web_dir: join(repository_root, 'client', 'dist'),
+  public_url,
+  visitor_header,
+  log_error: console.error,
+});
+
+const server = app.listen(port, host, (error) => {
+  if (error) throw error;
+  console.log('Fork This Recipe is listening on', server.address());
+});

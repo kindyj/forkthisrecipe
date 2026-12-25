@@ -1,0 +1,84 @@
+import { GOOGLE_RETURN_PATH } from '@forkthisrecipe/shared';
+import express, { type ErrorRequestHandler, type Express } from 'express';
+
+import { attemptCounter } from './auth/index.ts';
+import { authRoutes } from './auth/routes.ts';
+import { healthRoutes } from './health/routes.ts';
+import { householdRoutes } from './households/routes.ts';
+import type { Ports } from './ports/index.ts';
+import { ReplyError } from './reply-error.ts';
+import { webExportRoutes } from './web-export.ts';
+
+interface AppOptions {
+  ports: Ports;
+  /** The folder holding the client's web export. Its page is read once, here. */
+  web_dir: string;
+  /** Where people open the site, with no slash at the end. Links in mail start with it. */
+  public_url: string;
+  /** The header holding the visitor's address. Without one it is the connection's. */
+  visitor_header?: string | undefined;
+  log_error: (error: unknown) => void;
+}
+
+export function createApp({
+  ports,
+  web_dir,
+  public_url,
+  visitor_header,
+  log_error,
+}: AppOptions): Express {
+  const app = express();
+  app.disable('x-powered-by');
+
+  const countAttempt = attemptCounter({ clock: ports.clock, visitor_header });
+  // First, so that a refusal or an error from anything below carries it too.
+  app.use('/api', (_request, response, next) => {
+    response.set('Cache-Control', 'no-store');
+    next();
+  });
+  app.use('/api', express.json());
+  app.use('/api', healthRoutes(ports));
+  app.use('/api', authRoutes({ ...ports, public_url, countAttempt, log_error }));
+  app.use('/api', householdRoutes({ ...ports, public_url, countAttempt }));
+  app.use('/api', (_request, response) => {
+    response.status(404).json({ error: 'Not found.' });
+  });
+
+  // The address of this page arrives holding a sign-in, which is for no other request to name.
+  app.get(GOOGLE_RETURN_PATH, (_request, response, next) => {
+    response.set('Referrer-Policy', 'no-referrer');
+    next();
+  });
+  app.use(webExportRoutes(web_dir));
+
+  app.use(replyToError(log_error));
+  return app;
+}
+
+/** Express finds an error handler by its four parameters, and its own one shows the stack. */
+function replyToError(log_error: AppOptions['log_error']): ErrorRequestHandler {
+  return (error, _request, response, next) => {
+    if (response.headersSent) {
+      next(error);
+      return;
+    }
+    if (error instanceof ReplyError) {
+      const { status, message, retry_after_secs } = error;
+      if (retry_after_secs !== undefined) response.set('Retry-After', String(retry_after_secs));
+      response.status(status).json({ error: message });
+      return;
+    }
+    const status = clientErrorStatus(error);
+    if (status === undefined) log_error(error);
+    response
+      .status(status ?? 500)
+      .json({ error: status === 404 ? 'Not found.' : 'Something went wrong. Try again.' });
+  };
+}
+
+/** The 4xx express puts on an error the request caused, such as a malformed path. */
+function clientErrorStatus(error: unknown): number | undefined {
+  if (!(error instanceof Error) || !('status' in error)) return undefined;
+  const { status } = error;
+  return typeof status === 'number' && status >= 400 && status < 500 ? status : undefined;
+}

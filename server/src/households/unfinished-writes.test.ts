@@ -1,0 +1,119 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { addMember, mailedToken, type TestMember } from '../testing/members.ts';
+import { ADAS_CLAIMS, signInWithGoogle, standInGoogle } from '../testing/google.ts';
+import { startTestServer, type TestServer } from '../testing/test-server.ts';
+
+interface WriteCase {
+  name: string;
+  /** The write that fails, after others have been made. */
+  failing_write: RegExp;
+  /** Makes what the request needs, and returns the request. */
+  prepare(members: {
+    server: TestServer;
+    ada: TestMember;
+    bob: TestMember;
+  }): Promise<() => Promise<Response>>;
+}
+
+const CASES: WriteCase[] = [
+  {
+    name: 'accepting an invitation',
+    failing_write: /^DELETE FROM invitations WHERE token_hash/,
+    async prepare({ server, ada }) {
+      const eve = addMember(server, 'eve@example.test');
+      await ada.api('POST', '/household/invitations', { email: eve.email });
+      const body = {
+        token: mailedToken(server, eve.email),
+        is_household_deletion_confirmed: true,
+      };
+      return () => eve.api('POST', '/invitations/accept', body);
+    },
+  },
+  {
+    name: 'leaving a household',
+    failing_write: /^DELETE FROM households/,
+    prepare:
+      async ({ bob }) =>
+      () =>
+        bob.api('POST', '/household/leave'),
+  },
+  {
+    name: 'removing a member',
+    failing_write: /^DELETE FROM households/,
+    prepare:
+      async ({ ada, bob }) =>
+      () =>
+        ada.api('DELETE', `/household/members/${bob.id}`),
+  },
+  {
+    name: 'deleting an account',
+    failing_write: /^DELETE FROM sign_ups WHERE email/,
+    prepare:
+      async ({ bob }) =>
+      () =>
+        bob.api('DELETE', '/account'),
+  },
+  {
+    name: 'confirming a sign-up',
+    failing_write: /^DELETE FROM sign_ups WHERE email/,
+    async prepare({ server }) {
+      const email = 'eve@example.test';
+      const body = { email, password: 'eve-password-1' };
+      await server.api('POST', '/sign-up', { body });
+      const token = mailedToken(server, email);
+      return () => server.api('POST', '/sign-up/confirm', { body: { token } });
+    },
+  },
+  {
+    name: 'signing up with Google',
+    failing_write: /^INSERT INTO sessions/,
+    async prepare({ server }) {
+      const [{ email }, password] = [ADAS_CLAIMS, 'ada-password-1'];
+      await server.api('POST', '/sign-up', { body: { email, password } });
+      return () => signInWithGoogle(server);
+    },
+  },
+  {
+    name: 'joining an account with Google',
+    failing_write: /^INSERT INTO sessions/,
+    async prepare({ server }) {
+      addMember(server, ADAS_CLAIMS.email);
+      return () => signInWithGoogle(server);
+    },
+  },
+  {
+    name: 'resetting a password',
+    failing_write: /^DELETE FROM sessions WHERE member_id/,
+    async prepare({ server, ada }) {
+      await server.api('POST', '/password-reset', { body: { email: ada.email } });
+      const body = { token: mailedToken(server, ada.email), password: 'new-password' };
+      return () => server.api('POST', '/password-reset/confirm', { body });
+    },
+  },
+];
+
+function everyRow({ database }: TestServer) {
+  const tables = database.all("SELECT name FROM sqlite_schema WHERE type = 'table'");
+  return tables.map(({ name }) => [name, database.all(`SELECT * FROM ${String(name)}`)]);
+}
+
+for (const { name, failing_write, prepare } of CASES) {
+  test(`${name} leaves nothing half-done when a write fails`, async (t) => {
+    const server = await startTestServer({ google: standInGoogle() });
+    t.after(server.stop);
+    const ada = addMember(server, 'ada@example.test');
+    const bob = addMember(server, 'bob@example.test', ada.household_id);
+    const send = await prepare({ server, ada, bob });
+    const before = everyRow(server);
+    server.database.interrupt(failing_write, () => {
+      throw new Error('the disk is full');
+    });
+
+    assert.equal((await send()).status, 500);
+
+    assert.match(String(server.logged_errors[0]), /the disk is full/);
+    assert.deepEqual(everyRow(server), before);
+  });
+}

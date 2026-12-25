@@ -1,0 +1,47 @@
+import type { Household } from '@forkthisrecipe/shared';
+
+import { noContent, type RecordedRequest } from './recorded-server';
+
+export const MEMBER_ID = '7d3f0c52-6a0e-4a53-9a55-0f6a4a0f7b11';
+
+const HOUSEHOLD: Household = {
+  id: '0b9d4f0e-55c1-4c36-8f5e-6a1d5d0a2c22',
+  members: [{ id: MEMBER_ID, email: 'ada@example.test', joined_at_ms: 1 }],
+  signed_in_member_id: MEMBER_ID,
+};
+
+/**
+ * Stands in for `fetch` where a screen reads again: it keeps a household and answers as the server
+ * does, without its checks.
+ */
+export function smallServer() {
+  const requests: RecordedRequest[] = [];
+  const server = {
+    requests,
+    household: structuredClone(HOUSEHOLD),
+    /** While set, every request fails with it: an error for no answer, or a response. */
+    failure: undefined as (() => Response | Error) | undefined,
+    send: (async (url, init) => {
+      const request: RecordedRequest = {
+        method: init?.method ?? 'GET',
+        url: String(url),
+        token: new Headers(init?.headers).get('authorization'),
+        body: typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+      };
+      requests.push(request);
+      const reply = server.failure?.() ?? answer(server.household, request);
+      if (reply instanceof Error) throw reply;
+      return reply;
+    }) as typeof fetch,
+    /** The changes sent, without the reads. */
+    writes: () => requests.filter(({ method }) => method !== 'GET'),
+  };
+  return server;
+}
+
+export const offline = () => new TypeError('Failed to fetch');
+
+function answer(household: Household, { method, url }: RecordedRequest): Response {
+  const is_household_read = method === 'GET' && new URL(url).pathname === '/api/household';
+  return is_household_read ? Response.json(household) : noContent();
+}
