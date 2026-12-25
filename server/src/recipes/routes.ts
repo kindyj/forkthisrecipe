@@ -127,8 +127,12 @@ export function recipeRoutes(options: RecipeOptions): Router {
         if (!hasRecipe(database, key)) throw recipeNotFound();
         const is_new = !hasVersion(database, key, sent.id);
         if (is_new) {
-          const version = { ...sent, made_by: 'member' as const, member_id: member.id, now_ms };
-          addCurrentVersion(database, key, version);
+          const { made_from_version_id = null } = sent;
+          if (made_from_version_id !== null) getVersion(database, key, made_from_version_id);
+          addCurrentVersion(database, key, {
+            ...{ ...sent, made_from_version_id, made_by: 'member' },
+            ...{ member_id: member.id, now_ms },
+          });
         }
         return { recipe: getRecipe(database, key), is_new };
       });

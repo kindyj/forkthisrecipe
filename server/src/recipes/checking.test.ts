@@ -102,7 +102,7 @@ test('the AI is given the version and the one it was made from', async (t) => {
     ['Pancakes', undefined],
     ['Thin', 'Pancakes'],
     ['Pancakes', 'Pancakes'],
-    ['Pancakes', 'Thin'],
+    ['Pancakes', 'Pancakes'],
   ]);
 });
 

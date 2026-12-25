@@ -12,10 +12,21 @@ const TABLES_OUTSIDE_HOUSEHOLDS = [
   'ai_uses',
 ];
 
+/**
+ * The one reference with no action on delete that a table of a household's may have. It is checked
+ * once the statement ends, and nothing deletes a version except deleting its recipe, which deletes
+ * all the recipe's versions in that statement.
+ */
+const VERSION_MADE_FROM =
+  'recipe_versions (household_id, recipe_id, made_from_version_id) ' +
+  'to recipe_versions (household_id, recipe_id, id), NO ACTION';
+
 interface Reference {
   to: string;
   on_delete: string;
   is_required: boolean;
+  /** Both tables, the columns on both sides and the action, written as `VERSION_MADE_FROM` is. */
+  described: string;
 }
 
 export function householdTables(database: Database): string[] {
@@ -28,6 +39,7 @@ export function householdTables(database: Database): string[] {
 /**
  * The tables whose rows would outlive their household or keep it from being deleted. A table passes
  * when a required column cascades from a table that passes, and no other reference blocks a delete.
+ * `VERSION_MADE_FROM` blocks none.
  */
 export function tablesNotDeletedWithHousehold(database: Database): string[] {
   const deleted = new Set(['households']);
@@ -35,7 +47,9 @@ export function tablesNotDeletedWithHousehold(database: Database): string[] {
 
   for (;;) {
     const reached = waiting.filter((table) => {
-      const references = referencesOf(database, table);
+      const references = referencesOf(database, table).filter(
+        ({ described }) => described !== VERSION_MADE_FROM,
+      );
       return (
         references.every(
           ({ on_delete, is_required }) =>
@@ -57,11 +71,22 @@ function referencesOf(database: Database, table: string): Reference[] {
   const required_columns = database
     .all('SELECT name FROM pragma_table_info(?) WHERE "notnull" = 1', table)
     .map(({ name }) => name);
-  return database
-    .all('SELECT "from", "table", on_delete FROM pragma_foreign_key_list(?)', table)
-    .map((row) => ({
-      to: String(row.table),
-      on_delete: String(row.on_delete),
-      is_required: required_columns.includes(row.from),
-    }));
+  const rows = database.all(
+    'SELECT id, "from", "to", "table", on_delete FROM pragma_foreign_key_list(?) ORDER BY id, seq',
+    table,
+  );
+  // A reference of several columns has a row for each, under one id.
+  const columnsOf = (id: unknown, side: 'from' | 'to') =>
+    rows
+      .filter((row) => row.id === id)
+      .map((row) => row[side])
+      .join(', ');
+  return rows.map((row) => ({
+    to: String(row.table),
+    on_delete: String(row.on_delete),
+    is_required: required_columns.includes(row.from),
+    described:
+      `${table} (${columnsOf(row.id, 'from')}) ` +
+      `to ${row.table} (${columnsOf(row.id, 'to')}), ${row.on_delete}`,
+  }));
 }

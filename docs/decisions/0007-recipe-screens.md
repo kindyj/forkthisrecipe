@@ -22,6 +22,7 @@ Settings has the allowance and, for an admin, the beta testers (`allowance/`). W
 - **An id belongs to what is sent.** The same words sent again keep their id, so a lost answer adds nothing twice. Changed words get a new id: under the old one the server would answer with what it kept, and the change would be lost.
 - **Text that is too long is refused with words, never cut,** so that nothing pasted disappears.
 - **The version logged with a cooking is the one the screen opened with,** even if another member makes another one current meanwhile.
+- **"Fork it" names the version it starts from,** which is the one that was ours as the screen opened, also if another becomes ours before it is saved.
 - **A cooking is logged now unless the day is changed.** Another day is taken at noon.
 - **No request has a time limit in the client.** A video can take the AI over a minute. The screen says so in words and shows no percentage, because it knows none.
 - **The video player is loaded only on a press.** Until then YouTube is not told which recipe a household looks at. It plays from `youtube-nocookie.com`, on the website only.

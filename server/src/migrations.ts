@@ -202,8 +202,50 @@ const VERSION_CHECKS = `
   CREATE INDEX ai_uses_by_time ON ai_uses (used_at_ms);
 `;
 
+/**
+ * `recipe_versions` is made again, as it was but for `made_from_version_id`, because a column cannot
+ * be added together with a reference of several columns. That reference has no action on delete: a
+ * recipe's versions all go in one statement, and SQLite follows a chain of cascades only 1000 deep.
+ */
+const VERSIONS_MADE_FROM = `
+  CREATE TABLE new_recipe_versions (
+    household_id TEXT NOT NULL,
+    id TEXT NOT NULL,
+    recipe_id TEXT NOT NULL,
+    version_number INTEGER NOT NULL,
+    content TEXT NOT NULL,
+    change_summary TEXT,
+    made_by TEXT NOT NULL CHECK (made_by IN ('import', 'member', 'ai')),
+    created_at_ms INTEGER NOT NULL,
+    made_by_member_id TEXT REFERENCES members (id) ON DELETE SET NULL,
+    made_from_version_id TEXT,
+    PRIMARY KEY (household_id, id),
+    UNIQUE (household_id, recipe_id, id),
+    UNIQUE (household_id, recipe_id, version_number),
+    FOREIGN KEY (household_id, recipe_id) REFERENCES recipes (household_id, id) ON DELETE CASCADE,
+    FOREIGN KEY (household_id, recipe_id, made_from_version_id)
+      REFERENCES recipe_versions (household_id, recipe_id, id)
+  ) STRICT;
+  INSERT INTO new_recipe_versions (household_id, id, recipe_id, version_number, content,
+      change_summary, made_by, created_at_ms, made_by_member_id)
+    SELECT household_id, id, recipe_id, version_number, content,
+      change_summary, made_by, created_at_ms, made_by_member_id
+    FROM recipe_versions;
+  DROP TABLE recipe_versions;
+  ALTER TABLE new_recipe_versions RENAME TO recipe_versions;
+  CREATE INDEX recipe_versions_by_member ON recipe_versions (made_by_member_id);
+  CREATE INDEX recipe_versions_by_made_from
+    ON recipe_versions (household_id, recipe_id, made_from_version_id);
+`;
+
 /** Add to the end. A migration that has reached the live site is never edited or moved. */
-export const MIGRATIONS = [ACCOUNTS_AND_HOUSEHOLDS, GOOGLE_IDENTITIES, RECIPE_BOX, VERSION_CHECKS];
+export const MIGRATIONS = [
+  ACCOUNTS_AND_HOUSEHOLDS,
+  GOOGLE_IDENTITIES,
+  RECIPE_BOX,
+  VERSION_CHECKS,
+  VERSIONS_MADE_FROM,
+];
 
 const versionRowSchema = z.object({ user_version: z.int() });
 

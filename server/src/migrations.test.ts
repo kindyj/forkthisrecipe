@@ -148,7 +148,7 @@ const RECIPE_BOX_ROWS = `
   INSERT INTO ai_uses VALUES ('u', 'c', 'beta', 'link', 1, 'model', 1, 1);
   BEGIN;
   INSERT INTO recipes VALUES ('h', 'r', 's', 'v', 1, 'c');
-  INSERT INTO recipe_versions VALUES ('h', 'v', 'r', 1, '{}', NULL, 'import', 1, 'c');
+  INSERT INTO recipe_versions VALUES ('h', 'v', 'r', 1, '{}', NULL, 'import', 1, 'c', NULL);
   INSERT INTO cookings VALUES ('h', 'k', 'r', 'v', 1, 0, 'fine', 'a', 'b', 'open', 'v', 'c');
   INSERT INTO version_checks VALUES ('h', 'v', 'r', '{}', 1);
   COMMIT;`;
@@ -214,6 +214,92 @@ test('adding checks keeps every use of the AI, its rules and its indexes', () =>
   assert.ok(uses().every(({ member_id }) => member_id === null));
 });
 
+const MIGRATIONS_BEFORE_MADE_FROM = 4;
+
+test('recording what a version was made from keeps every row, rule and index', () => {
+  const database = openSqliteDatabase(':memory:');
+  migrate(database, MIGRATIONS.slice(0, MIGRATIONS_BEFORE_MADE_FROM));
+  database.exec(`
+    INSERT INTO households VALUES ('h', 1);
+    INSERT INTO members VALUES ('c', 'h', 'ada@example.test', 'hash', 1);
+    BEGIN;
+    INSERT INTO recipes VALUES ('h', 'r', NULL, 'w', 1, 'c');
+    INSERT INTO recipe_versions VALUES ('h', 'v', 'r', 1, '{"a":1}', NULL, 'import', 1, 'c');
+    INSERT INTO recipe_versions VALUES ('h', 'w', 'r', 2, '{"a":2}', 'Less', 'ai', 2, NULL);
+    INSERT INTO cookings VALUES ('h', 'k', 'r', 'v', 1, 0, 'fine', 'a', 'b', 'open', 'w', 'c');
+    INSERT INTO version_checks VALUES ('h', 'v', 'r', '{}', 1);
+    COMMIT;`);
+  const box = () =>
+    ['recipes', 'cookings', 'version_checks'].map((table) =>
+      database.all(`SELECT * FROM ${table}`),
+    );
+  const versions = () => database.all('SELECT * FROM recipe_versions ORDER BY id');
+  const [box_before, versions_before] = [box(), versions()];
+
+  migrate(database, MIGRATIONS.slice(0, MIGRATIONS_BEFORE_MADE_FROM + 1));
+
+  assert.deepEqual(box(), box_before);
+  const unrecorded = { made_from_version_id: null };
+  assert.deepEqual(
+    versions().map((row) => ({ ...row })),
+    versions_before.map((row) => ({ ...row, ...unrecorded })),
+  );
+  const indexes = database.all(
+    "SELECT name FROM sqlite_schema WHERE type = 'index' AND name LIKE 'recipe_versions_by_%'",
+  );
+  assert.deepEqual(indexes.map(({ name }) => name).sort(), [
+    'recipe_versions_by_made_from',
+    'recipe_versions_by_member',
+  ]);
+  assert.throws(() => database.run("UPDATE recipe_versions SET made_by = 'x'"), /CHECK/);
+  assert.throws(() => database.run('UPDATE recipe_versions SET version_number = 1'), /UNIQUE/);
+  database.run("DELETE FROM members WHERE id = 'c'");
+  assert.ok(versions().every(({ made_by_member_id }) => made_by_member_id === null));
+  database.run('DELETE FROM recipes');
+  assert.deepEqual([...box(), versions()], [[], [], [], []]);
+});
+
+test('a version is made from one of its own recipe and household', () => {
+  const database = databaseWithMember();
+  database.exec(RECIPE_BOX_ROWS);
+  database.exec(`
+    INSERT INTO households VALUES ('i', 1);
+    BEGIN;
+    INSERT INTO recipes VALUES ('h', 'other', NULL, 'x', 1, NULL);
+    INSERT INTO recipe_versions VALUES ('h', 'x', 'other', 1, '{}', NULL, 'member', 1, NULL, NULL);
+    INSERT INTO recipes VALUES ('i', 'r', NULL, 'y', 1, NULL);
+    INSERT INTO recipe_versions VALUES ('i', 'y', 'r', 1, '{}', NULL, 'member', 1, NULL, NULL);
+    COMMIT;`);
+  const add = (made_from_version_id: string) =>
+    database.run(
+      "INSERT INTO recipe_versions VALUES ('h', 'w', 'r', 2, '{}', 'a', 'member', 1, NULL, ?)",
+      made_from_version_id,
+    );
+
+  for (const version_id of ['x', 'y', 'none']) assert.throws(() => add(version_id), /FOREIGN KEY/);
+  add('v');
+});
+
+for (const [name, sql] of [
+  ['recipe', 'DELETE FROM recipes'],
+  ['household', 'DELETE FROM households'],
+] as const) {
+  // SQLite follows a chain of cascades only 1000 rows deep.
+  test(`a ${name} is deleted with a long line of versions, each made from the last`, () => {
+    const database = databaseWithMember();
+    database.exec(RECIPE_BOX_ROWS);
+    database.exec(`
+      WITH RECURSIVE numbers (n) AS (SELECT 2 UNION ALL SELECT n + 1 FROM numbers WHERE n < 1500)
+      INSERT INTO recipe_versions
+      SELECT 'h', 'v' || n, 'r', n, '{}', 'a', 'member', 1, 'c', iif(n = 2, 'v', 'v' || (n - 1))
+      FROM numbers;`);
+
+    database.run(sql);
+
+    assert.deepEqual(database.all('SELECT id FROM recipe_versions'), []);
+  });
+}
+
 test('a recipe always has a current version, and it is one of its own', () => {
   const database = databaseWithMember();
   database.exec(RECIPE_BOX_ROWS);
@@ -234,6 +320,33 @@ const BAD_TABLES = {
   'blocks the deletion of a member': `
     household_id TEXT NOT NULL REFERENCES households (id) ON DELETE CASCADE,
     member_id TEXT REFERENCES members (id)`,
+  'refers to its own rows without naming the household': `
+    household_id TEXT NOT NULL REFERENCES households (id) ON DELETE CASCADE,
+    id TEXT PRIMARY KEY,
+    earlier_id TEXT REFERENCES bad (id)`,
+  'stops the deletion of its own rows at once': `
+    household_id TEXT NOT NULL REFERENCES households (id) ON DELETE CASCADE,
+    id TEXT NOT NULL,
+    earlier_id TEXT,
+    PRIMARY KEY (household_id, id),
+    FOREIGN KEY (household_id, earlier_id) REFERENCES bad (household_id, id) ON DELETE RESTRICT`,
+  'keeps a member from being deleted before another': `
+    household_id TEXT NOT NULL REFERENCES households (id) ON DELETE CASCADE,
+    id TEXT NOT NULL,
+    invited_by_id TEXT,
+    PRIMARY KEY (household_id, id),
+    FOREIGN KEY (household_id, invited_by_id) REFERENCES bad (household_id, id)`,
+  'keeps a recipe from being deleted before its copy': `
+    household_id TEXT NOT NULL REFERENCES households (id) ON DELETE CASCADE,
+    id TEXT NOT NULL,
+    copied_from_id TEXT,
+    added_by_member_id TEXT REFERENCES members (id) ON DELETE SET NULL,
+    PRIMARY KEY (household_id, id),
+    FOREIGN KEY (household_id, copied_from_id) REFERENCES bad (household_id, id)`,
+  'keeps a row of another table from being deleted': `
+    household_id TEXT NOT NULL REFERENCES households (id) ON DELETE CASCADE,
+    recipe_id TEXT,
+    FOREIGN KEY (household_id, recipe_id) REFERENCES recipes (household_id, id)`,
   'needs a member it would lose': `
     household_id TEXT NOT NULL REFERENCES households (id) ON DELETE CASCADE,
     member_id TEXT NOT NULL REFERENCES members (id) ON DELETE SET NULL`,
