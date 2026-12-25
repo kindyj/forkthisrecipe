@@ -13,6 +13,7 @@ export const ATTEMPT_LIMITS = {
   invitation: { max_attempts: 10, window_secs: HOUR_SECS },
   recipe_import: { max_attempts: 30, window_secs: HOUR_SECS },
   cooking_rewrite: { max_attempts: 30, window_secs: HOUR_SECS },
+  version_check: { max_attempts: 30, window_secs: HOUR_SECS },
   source: { max_attempts: 300, window_secs: 15 * MINUTE_SECS },
   removal_request: { max_attempts: 5, window_secs: HOUR_SECS },
 };

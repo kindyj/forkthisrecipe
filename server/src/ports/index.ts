@@ -3,7 +3,7 @@ import type { Database, Row } from './database.ts';
 import type { Google, GoogleKey } from './google.ts';
 import type { Mail } from './mail.ts';
 import type { Page, PageReader } from './page-reader.ts';
-import type { AiSpend, ReadOutcome, RecipeAi } from './recipe-ai.ts';
+import type { AiSpend, CheckOutcome, ReadOutcome, RecipeAi } from './recipe-ai.ts';
 import type { VideoFacts, VideoFactsReader } from './video-facts.ts';
 
 /** Everything the server reaches outside itself for. `index.ts` picks the real ones, a test its own. */
@@ -22,6 +22,7 @@ export { PageError } from './page-reader.ts';
 export { AiNotSetUpError, AiSentError } from './recipe-ai.ts';
 export type {
   AiSpend,
+  CheckOutcome,
   Clock,
   Database,
   Google,

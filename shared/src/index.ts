@@ -27,6 +27,17 @@ export {
   type SignUpRequest,
 } from './auth.ts';
 export {
+  findingKindSchema,
+  findingSchema,
+  MAX_FINDINGS,
+  versionCheckSchema,
+  versionFindingsSchema,
+  type Finding,
+  type FindingKind,
+  type VersionCheck,
+  type VersionFindings,
+} from './checks.ts';
+export {
   cookingListSchema,
   cookingSchema,
   editCookingRequestSchema,

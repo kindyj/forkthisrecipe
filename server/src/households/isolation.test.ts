@@ -6,7 +6,7 @@ import type { Recipe } from '@forkthisrecipe/shared';
 
 import { apiRoutes } from '../testing/app-routes.ts';
 import { addMember, mailedToken, type TestMember } from '../testing/members.ts';
-import { PANCAKES } from '../testing/recipe-ports.ts';
+import { FINDINGS, PANCAKES } from '../testing/recipe-ports.ts';
 import { cook, PAGE_URL, typeRecipe } from '../testing/recipes.ts';
 import { householdTables } from '../testing/schema-walk.ts';
 import { startTestServer, type TestServer } from '../testing/test-server.ts';
@@ -31,6 +31,7 @@ const SEEDED_TEXTS = [
   'Ada family pancakes',
   'Ada used less salt',
   'Ada wants more milk',
+  FINDINGS.summary,
 ];
 
 /** Puts at least one row of the neighbours' into a table. */
@@ -48,6 +49,8 @@ const SEEDS: Record<string, (neighbours: Neighbours) => Promise<unknown>> = {
   recipes: async ({ recipe }) => recipe.id,
   recipe_versions: async ({ recipe }) => recipe.current_version.id,
   cookings: async ({ cooking_id }) => cooking_id,
+  version_checks: ({ ada, recipe }) =>
+    ada.api('POST', `/recipes/${recipe.id}/versions/${recipe.current_version.id}/check`),
 };
 
 /** What somebody who knows every id of the neighbours' sends, to see whether it reaches theirs. */
@@ -107,6 +110,7 @@ const ROUTES: RouteCase[] = [
   { method: 'DELETE', path: '/recipes/:recipe_id', status: 404 },
   { method: 'GET', path: '/recipes/:recipe_id/versions', status: 404 },
   { method: 'GET', path: '/recipes/:recipe_id/versions/:version_id', status: 404 },
+  { method: 'POST', path: '/recipes/:recipe_id/versions/:version_id/check', status: 404 },
   {
     method: 'POST',
     path: '/recipes/:recipe_id/versions',

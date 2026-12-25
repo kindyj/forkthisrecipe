@@ -167,8 +167,44 @@ const RECIPE_BOX = `
   CREATE INDEX ai_uses_by_time ON ai_uses (used_at_ms);
 `;
 
+/**
+ * A version has one check at most, the latest. `ai_uses` is made again, as it was but for one more
+ * kind, because the rule on a column cannot be changed in place.
+ */
+const VERSION_CHECKS = `
+  CREATE TABLE version_checks (
+    household_id TEXT NOT NULL,
+    version_id TEXT NOT NULL,
+    recipe_id TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    findings TEXT NOT NULL,
+    checked_at_ms INTEGER NOT NULL,
+    PRIMARY KEY (household_id, version_id),
+    FOREIGN KEY (household_id, recipe_id, version_id)
+      REFERENCES recipe_versions (household_id, recipe_id, id) ON DELETE CASCADE
+  ) STRICT;
+
+  CREATE TABLE new_ai_uses (
+    id TEXT PRIMARY KEY,
+    member_id TEXT REFERENCES members (id) ON DELETE SET NULL,
+    tier TEXT NOT NULL CHECK (tier IN ('admin', 'beta', 'free')),
+    kind TEXT NOT NULL CHECK (kind IN ('link', 'text', 'cooking', 'check')),
+    used_at_ms INTEGER NOT NULL,
+    model_id TEXT,
+    input_tokens INTEGER,
+    output_tokens INTEGER
+  ) STRICT;
+  INSERT INTO new_ai_uses
+    SELECT id, member_id, tier, kind, used_at_ms, model_id, input_tokens, output_tokens
+    FROM ai_uses;
+  DROP TABLE ai_uses;
+  ALTER TABLE new_ai_uses RENAME TO ai_uses;
+  CREATE INDEX ai_uses_by_member ON ai_uses (member_id, used_at_ms);
+  CREATE INDEX ai_uses_by_time ON ai_uses (used_at_ms);
+`;
+
 /** Add to the end. A migration that has reached the live site is never edited or moved. */
-export const MIGRATIONS = [ACCOUNTS_AND_HOUSEHOLDS, GOOGLE_IDENTITIES, RECIPE_BOX];
+export const MIGRATIONS = [ACCOUNTS_AND_HOUSEHOLDS, GOOGLE_IDENTITIES, RECIPE_BOX, VERSION_CHECKS];
 
 const versionRowSchema = z.object({ user_version: z.int() });
 

@@ -17,6 +17,7 @@ import {
   type RecipeContentInput,
   type Source,
   type Version,
+  type VersionFindings,
 } from '@forkthisrecipe/shared';
 
 import { noContent, refusal, type RecordedRequest } from './recorded-server';
@@ -89,6 +90,11 @@ export function smallRecipeBox() {
       content: { ...PANCAKES, notes: `Rewritten: ${change_note}` },
     }),
 
+    check: async (): Promise<VersionFindings | Response> => ({
+      summary: 'It holds together.',
+      findings: [],
+    }),
+
     /** Puts a recipe in the box, typed unless it has a source. */
     seedRecipe(content: RecipeContentInput = PANCAKES, source: Source | null = null) {
       const kept = add(makeId(), recipeContentSchema.parse(content), source);
@@ -141,7 +147,7 @@ export function smallRecipeBox() {
     version: Pick<Version, 'id' | 'content' | 'change_summary' | 'made_by'>,
   ) {
     const version_number = recipe.versions.length + 1;
-    const made = { made_by_member_id: null, created_at_ms: OPENED_AT_MS };
+    const made = { made_by_member_id: null, created_at_ms: OPENED_AT_MS, check: null };
     recipe.versions.push({ ...version, ...made, version_number });
     recipe.current_version_id = version.id;
     return version.id;
@@ -180,7 +186,7 @@ export function smallRecipeBox() {
   async function answer({ method, url, body }: RecordedRequest): Promise<Response | undefined> {
     const { pathname, searchParams } = new URL(url);
     const [, , ...parts] = pathname.split('/').map(decodeURIComponent);
-    const [kind, id = '', part, part_id] = parts;
+    const [kind, id = '', part, part_id, action] = parts;
     const page = <Item>(items: Item[]) => pageOf(items, searchParams.get('cursor'));
 
     if (kind === 'ai-allowance') return Response.json(box.allowance);
@@ -212,6 +218,7 @@ export function smallRecipeBox() {
       const { items, next_cursor } = page(box.cookings.filter(({ recipe_id }) => recipe_id === id));
       return Response.json({ cookings: items, next_cursor });
     }
+    if (part === 'versions' && action === 'check') return checkSent(recipe, part_id);
     if (part === 'versions' && method === 'POST') {
       addVersion(recipe, { ...addVersionRequestSchema.parse(body), made_by: 'member' });
     } else if (part === 'versions') {
@@ -260,6 +267,15 @@ export function smallRecipeBox() {
     cooking.new_version_id = addVersion(recipe, { ...made, id: makeId(), made_by: 'ai' });
     cooking.new_version_number = recipe.versions.length;
     return Response.json({ cooking, version_outcome: 'made', message: null });
+  }
+
+  async function checkSent(recipe: KeptRecipe, version_id: string | undefined) {
+    const version = recipe.versions.find((kept) => kept.id === version_id);
+    if (!version) return refusal(404, 'That version is not in your recipe box.');
+    const found = await box.check();
+    if (found instanceof Response) return found;
+    version.check = { ...found, checked_at_ms: OPENED_AT_MS };
+    return Response.json({ ...version, is_current: version.id === recipe.current_version_id });
   }
 
   function answerCooking(method: string, id: string, body: unknown) {

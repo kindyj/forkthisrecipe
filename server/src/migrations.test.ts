@@ -150,6 +150,7 @@ const RECIPE_BOX_ROWS = `
   INSERT INTO recipes VALUES ('h', 'r', 's', 'v', 1, 'c');
   INSERT INTO recipe_versions VALUES ('h', 'v', 'r', 1, '{}', NULL, 'import', 1, 'c');
   INSERT INTO cookings VALUES ('h', 'k', 'r', 'v', 1, 0, 'fine', 'a', 'b', 'open', 'v', 'c');
+  INSERT INTO version_checks VALUES ('h', 'v', 'r', 'fine', '[]', 1);
   COMMIT;`;
 
 test("deleting a member keeps the household's recipes and the site's rows, without the name", () => {
@@ -178,9 +179,39 @@ test("deleting a household deletes its recipes, and the site's rows stay", () =>
   database.run('DELETE FROM households');
 
   const rowCount = (table: string) => database.all(`SELECT 1 FROM ${table}`).length;
-  assert.deepEqual(['recipes', 'recipe_versions', 'cookings'].map(rowCount), [0, 0, 0]);
+  const box_tables = ['recipes', 'recipe_versions', 'cookings', 'version_checks'];
+  assert.deepEqual(box_tables.map(rowCount), [0, 0, 0, 0]);
   const site_tables = ['sources', 'removal_requests', 'beta_testers', 'ai_uses'];
   assert.deepEqual(site_tables.map(rowCount), [1, 1, 1, 1]);
+});
+
+const MIGRATIONS_BEFORE_CHECKS = 3;
+
+test('adding checks keeps every use of the AI, its rules and its indexes', () => {
+  const database = openSqliteDatabase(':memory:');
+  migrate(database, MIGRATIONS.slice(0, MIGRATIONS_BEFORE_CHECKS));
+  database.exec(`
+    INSERT INTO households VALUES ('h', 1);
+    INSERT INTO members VALUES ('c', 'h', 'ada@example.test', 'hash', 1);
+    INSERT INTO ai_uses VALUES ('u', 'c', 'beta', 'link', 1, 'model', 2, 3);
+    INSERT INTO ai_uses VALUES ('w', NULL, 'free', 'cooking', 4, NULL, NULL, NULL);`);
+  const uses = () => database.all('SELECT * FROM ai_uses ORDER BY id');
+  const indexes = () =>
+    database.all("SELECT name, sql FROM sqlite_schema WHERE type = 'index' AND name LIKE 'ai_%'");
+  const [uses_before, indexes_before] = [uses(), indexes()];
+  const add = (id: string, kind: string) => () =>
+    database.run("INSERT INTO ai_uses VALUES (?, 'c', 'free', ?, 5, NULL, NULL, NULL)", id, kind);
+  assert.throws(add('x', 'check'), /CHECK/);
+
+  migrate(database, MIGRATIONS.slice(0, MIGRATIONS_BEFORE_CHECKS + 1));
+
+  assert.deepEqual(uses(), uses_before);
+  assert.equal(indexes_before.length, 2);
+  assert.deepEqual(indexes(), indexes_before);
+  add('x', 'check')();
+  assert.throws(add('y', 'taste'), /CHECK/);
+  database.run("DELETE FROM members WHERE id = 'c'");
+  assert.ok(uses().every(({ member_id }) => member_id === null));
 });
 
 test('a recipe always has a current version, and it is one of its own', () => {

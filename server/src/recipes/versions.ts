@@ -12,6 +12,7 @@ import { z } from 'zod';
 import type { Database } from '../ports/index.ts';
 import { PAGE_SIZE, pageOf } from '../pages.ts';
 import { ReplyError } from '../reply-error.ts';
+import { findCheck } from './checks.ts';
 
 /** Names one recipe. An id alone names nothing: two households may have the same one. */
 export interface RecipeKey {
@@ -31,13 +32,13 @@ const summaryColumnsSchema = z.object({
 const summaryRowSchema = summaryColumnsSchema.transform(
   ({ is_current, ...columns }): VersionSummary => ({ ...columns, is_current: is_current === 1 }),
 );
+const storedContentSchema = z
+  .string()
+  .transform((content) => recipeContentSchema.parse(JSON.parse(content)));
+const contentRowSchema = z.object({ content: storedContentSchema });
 const versionRowSchema = summaryColumnsSchema
-  .extend({ content: z.string() })
-  .transform(({ is_current, content, ...columns }): Version => ({
-    ...columns,
-    is_current: is_current === 1,
-    content: recipeContentSchema.parse(JSON.parse(content)),
-  }));
+  .extend({ content: storedContentSchema })
+  .transform(({ is_current, ...columns }) => ({ ...columns, is_current: is_current === 1 }));
 
 const SUMMARY_COLUMNS = `versions.id, versions.version_number, versions.change_summary,
   versions.made_by, versions.made_by_member_id, versions.created_at_ms,
@@ -46,18 +47,37 @@ const FROM_VERSIONS = `FROM recipe_versions AS versions
   JOIN recipes ON recipes.household_id = versions.household_id AND recipes.id = versions.recipe_id
   WHERE versions.household_id = ? AND versions.recipe_id = ?`;
 
-/** A version with its content, or a 404 if the household's recipe has none by that id. */
-export function getVersion(
-  database: Database,
-  { household_id, recipe_id }: RecipeKey,
-  version_id: string,
-): Version {
+/** A version with its content and check, or a 404 if the household's recipe has none by that id. */
+export function getVersion(database: Database, key: RecipeKey, version_id: string): Version {
+  const { household_id, recipe_id } = key;
   const row = database.get(
     `SELECT ${SUMMARY_COLUMNS}, versions.content ${FROM_VERSIONS} AND versions.id = ?`,
     ...[household_id, recipe_id, version_id],
   );
   if (!row) throw new ReplyError(404, 'That version is not in your recipe box.');
-  return versionRowSchema.parse(row);
+  return { ...versionRowSchema.parse(row), check: findCheck(database, key, version_id) };
+}
+
+/**
+ * What the recipe said before a version was made: the version that was cooked, if a cooking made
+ * this one and is still there, or else the one numbered before it. Null for a recipe's first.
+ */
+export function findEarlierContent(
+  database: Database,
+  { household_id, recipe_id }: RecipeKey,
+  { id, version_number }: Pick<Version, 'id' | 'version_number'>,
+): RecipeContent | null {
+  const row = database.get(
+    `SELECT content FROM recipe_versions
+     WHERE household_id = ? AND recipe_id = ? AND id = coalesce(
+       (SELECT version_id FROM cookings
+        WHERE household_id = ? AND recipe_id = ? AND new_version_id = ?),
+       (SELECT id FROM recipe_versions
+        WHERE household_id = ? AND recipe_id = ? AND version_number = ?))`,
+    ...[household_id, recipe_id, household_id, recipe_id, id],
+    ...[household_id, recipe_id, version_number - 1],
+  );
+  return row ? contentRowSchema.parse(row).content : null;
 }
 
 /**

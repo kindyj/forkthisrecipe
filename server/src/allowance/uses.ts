@@ -6,7 +6,7 @@ import { AiSentError, type AiSpend, type Database, type Ports } from '../ports/i
 import { ReplyError } from '../reply-error.ts';
 import { readStanding, type AllowanceLimits, type Standing } from './limits.ts';
 
-export type UseKind = 'link' | 'text' | 'cooking';
+export type UseKind = 'link' | 'text' | 'cooking' | 'check';
 
 export interface AllowanceOptions extends Pick<Ports, 'database' | 'clock'> {
   allowance_limits: AllowanceLimits;
