@@ -75,3 +75,14 @@ test('makes new random bytes each time, and the SHA-256 of a text', async () => 
     createHash('sha256').update('a text').digest(),
   );
 });
+
+test('copies a text to the clipboard, and fails where the browser has none', async (context) => {
+  const copied: string[] = [];
+  standIn(context, 'navigator', {
+    clipboard: { writeText: async (text: string) => void copied.push(text) },
+  });
+  await webBrowser.copyText('a text');
+  assert.deepEqual(copied, ['a text']);
+  standIn(context, 'navigator', {});
+  await assert.rejects(webBrowser.copyText('a text'));
+});

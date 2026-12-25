@@ -18,8 +18,15 @@ export interface Services {
   new_build: NewBuild;
   /** The browser the website runs in. The iPhone app has none. */
   browser: Browser | undefined;
+  /** Where people open the website, with no slash at the end. Addresses to share start with it. */
+  site_url: string;
   /** What the member chose on this device. */
   theme_name: KeptChoice<ThemeName>;
+  /**
+   * The id of the source somebody wanted to save before they had an account, or '' for none. It is
+   * kept on the device because the link in the sign-up mail opens another tab.
+   */
+  wanted_source_id: KeptChoice<string>;
 }
 
 // The website calls the origin it was loaded from. The iPhone app has no origin.
@@ -52,19 +59,30 @@ export function createServices({
     device,
     new_build,
     browser,
+    // Asked for on each use: the browser's globals are not there while the site is being built.
+    get site_url() {
+      return browser?.origin ?? options.base_url;
+    },
     theme_name: createKeptChoice<ThemeName>({
       storage,
       key: 'theme',
       first_value: 'dark',
       read: readThemeName,
     }),
+    wanted_source_id: createKeptChoice<string>({
+      storage,
+      key: 'wanted_source_id',
+      first_value: '',
+      read: (text) => (/^[0-9a-f-]{36}$/.test(text) ? text : undefined),
+    }),
   };
 }
 
 /** Reads what this device kept: the choices first, since the session decides when to show a screen. */
 export async function loadKept(services: Services): Promise<void> {
-  const { theme_name, session } = services;
+  const { theme_name, wanted_source_id, session } = services;
   await theme_name.load();
+  await wanted_source_id.load();
   await session.load();
 }
 

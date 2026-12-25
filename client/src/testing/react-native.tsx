@@ -37,6 +37,17 @@ export function Image() {
   return null;
 }
 
+/** What an iPhone app handed to the system: the texts to share, and the addresses to open. */
+export const handed_over = { shared: [] as string[], opened: [] as string[] };
+
+export const Share = {
+  share: async ({ url }: { url: string }) => void handed_over.shared.push(url),
+};
+
+export const Linking = {
+  openURL: async (address: string) => void handed_over.opened.push(address),
+};
+
 export const AppState = {
   currentState: 'active' as AppStateStatus,
   addEventListener(_event: 'change', listener: (state: AppStateStatus) => void) {

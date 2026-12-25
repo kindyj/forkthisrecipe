@@ -20,4 +20,5 @@ export const webBrowser: Browser = {
     return new URLSearchParams(search);
   },
   leaveFor: (address) => window.location.assign(address),
+  copyText: async (text) => navigator.clipboard.writeText(text),
 };
