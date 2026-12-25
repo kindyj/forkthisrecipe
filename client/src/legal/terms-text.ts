@@ -21,7 +21,7 @@ export const TERMS_OF_USE: LegalDocument = {
     {
       heading: 'The service',
       paragraphs: [
-        'Fork This Recipe is a free recipe box for a household. Saving recipes is not built yet: today you can make an account and share a household. It may change or be shut down.',
+        'Fork This Recipe is a free recipe box for a household. It reads recipes from links and text with AI, and keeps your versions of them and your cookings. How often you can use the AI is limited, and the limit can change. The service may change or be shut down.',
         'It can have faults or be unavailable, and we cannot promise that what you save will never be lost. If a recipe matters to you, keep a copy somewhere else too.',
       ],
     },
@@ -49,7 +49,7 @@ export const TERMS_OF_USE: LegalDocument = {
     {
       heading: 'Cooking and food safety',
       paragraphs: [
-        'A recipe can be wrong or incomplete, whoever wrote it and however it was saved. When recipes can be extracted by AI, that can add mistakes of its own. Check ingredients, allergens, amounts, temperatures and times yourself before you cook or serve anything.',
+        'A recipe can be wrong or incomplete, whoever wrote it and however it was saved. Recipes read or rewritten by AI can have mistakes of their own. Check ingredients, allergens, amounts, temperatures and times yourself before you cook or serve anything.',
         'Nothing here is medical or dietary advice.',
       ],
     },
@@ -57,7 +57,9 @@ export const TERMS_OF_USE: LegalDocument = {
       heading: 'What you save and privacy',
       paragraphs: [
         'We do not claim ownership of what you save. It is shared with the household: every member in it can see it. If others remain in the household when you leave, are removed or delete your account, it stays with them and you lose access. If you are its only member, it is deleted when you delete your account, and when you accept an invitation to join another household; the app asks you to confirm first.',
-        'You allow us to store what you save, copy it and show it to your household as needed to run the service. When the app can extract recipes, that includes sending the link or text you submit to an AI provider. The privacy policy at forkthisrecipe.com/privacy says how information is handled.',
+        'You allow us to store what you save, copy it and show it to your household as needed to run the service. That includes sending the links, pasted text and change notes you submit, and the recipe a change note is about, to an AI provider.',
+        'A recipe you bring in from a link also gets a public page, in our own wording and with credit to the original. Your versions, cookings and notes are not on it. If a page shows your work and you want it gone, use the button on the page: it is hidden at once.',
+        'The privacy policy at forkthisrecipe.com/privacy says how information is handled.',
       ],
     },
     {
