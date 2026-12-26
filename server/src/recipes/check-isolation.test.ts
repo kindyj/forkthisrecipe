@@ -119,3 +119,18 @@ test('two versions of one recipe, checked at once, each get their own check', as
 
   assert.deepEqual(told, ['Ada 2', 'Ada 3']);
 });
+
+test('two members of one household, checking at once, each get a check of their own', async (t) => {
+  const server = await startTestServer();
+  t.after(server.stop);
+  const ada = addMember(server, 'ada@example.test');
+  const bob = addMember(server, 'bob@example.test', ada.household_id);
+  await fillBox(ada, 'Ada');
+
+  const told = await checkAtOnce(server, [ada, second_id], [bob, second_id]);
+
+  assert.deepEqual(told, ['Ada 2', 'Ada 2']);
+  assert.equal(server.recipe_ai.asked.length, 2);
+  const uses = server.database.all('SELECT member_id FROM ai_uses');
+  assert.deepEqual(uses.map((use) => use.member_id).sort(), [ada.id, bob.id].sort());
+});
