@@ -1,1 +1,1 @@
-export { RecipeBoxScreen as default } from '@/recipes';
+export { HomeScreen as default } from '@/landing';

@@ -1,3 +1,4 @@
+import { LEGAL_LINK_WORDS } from '@forkthisrecipe/shared';
 import { Link } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 
@@ -9,10 +10,10 @@ export function LegalLinks() {
   return (
     <View style={styles.row}>
       <Link href="/privacy" style={link}>
-        Privacy policy
+        {LEGAL_LINK_WORDS.privacy}
       </Link>
       <Link href="/terms" style={link}>
-        Terms of use
+        {LEGAL_LINK_WORDS.terms}
       </Link>
     </View>
   );

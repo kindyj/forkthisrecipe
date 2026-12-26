@@ -13,7 +13,7 @@ The architecture and the owner's decisions are in `docs/decisions/0001-architect
 
 ## Conventions
 
-- **Organised by feature.** `households/`, `auth/`, `recipes/`, `cookings/`, `sources/` and `allowance/` on both sides, and one for each new feature. A feature folder owns its routes, queries, tests and screens. No `controllers/`, `services/`, `models/` or `utils/` folders.
+- **Organised by feature.** `households/`, `auth/`, `recipes/`, `cookings/`, `sources/`, `allowance/` and `landing/` on both sides, and one for each new feature. A feature folder owns its routes, queries, tests and screens. No `controllers/`, `services/`, `models/` or `utils/` folders.
 - **Files stay short:** aim for 200 lines, never past 400.
 - **All I/O sits behind an interface:** the database, the clock, mail, and the client's one `api` module. The server's AI, page reader and video facts are ports too. Business logic takes these as arguments and never calls `fetch`, `Date.now()` or SQLite directly.
 - **One word per concept,** the same in the schema, the API and the screens. The words are in `GLOSSARY.md`.
