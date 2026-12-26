@@ -93,6 +93,23 @@ test('a fork names the version it was made from, whatever is ours by the time it
   assert.deepEqual(visited, [`dismissTo /recipes/${recipe_id}`]);
 });
 
+test('a fork of a version that the recipe does not have is refused, and adds none', async () => {
+  const { text, type, press, field, visited, server } = await openWriting();
+  const [recipe] = server.box.recipes;
+  assert.ok(recipe);
+  // No route deletes one version, so the test takes ours out of the box itself.
+  recipe.versions.pop();
+  recipe.current_version_id = recipe.versions[0]?.id ?? '';
+  await press('Next: check the ingredients');
+  await type('What is different?', 'A lower heat');
+  await press('Save as our version');
+
+  assert.ok(text().includes('That version is not in your recipe box.'));
+  assert.equal(recipe.versions.length, 1);
+  assert.equal(field('What is different?').value, 'A lower heat');
+  assert.deepEqual(visited, []);
+});
+
 test('what is typed outlives a failure, and what another member saves meanwhile', async () => {
   const { text, type, press, field, passTime, server, recipe_id } = await openWriting();
   await type('Title', 'Our pancakes');

@@ -49,6 +49,7 @@ A reply called **Recipe** is `recipeSchema`: the recipe's place in the box, its 
 
 - `versions_next_cursor` in a Recipe is the cursor for `GET …/versions`.
 - `made_by` is `import` for what the AI read from a link or pasted text, `member` for what was written by hand, and `ai` for a rewrite after a cooking.
+- `made_from_version_id` in `addVersionRequestSchema` is the version of this recipe that the new one was written from. It is optional. A version added by hand, which is what "Fork it" does, sends the version that was ours as the screen opened. An older app leaves it out, and then none is recorded.
 - `check` is null until the version is checked. It is the latest one: `summary`, `findings` and `checked_at_ms`. An empty `findings` means that the AI found nothing. The lists of versions do not have it.
 - `last_cooking` is the one with the latest `cooked_at_ms`, not the last one logged.
 - `source.title` is the YouTube video's or page's own title. Where the original gave none, as with every Facebook reel and Instagram post, it is the title the AI gave the recipe when the source was read. The screens leave it out of the credit of those. The recipe's title is `current_version.content.title`, repeated as `title`.
@@ -62,7 +63,7 @@ A reply called **Recipe** is `recipeSchema`: the recipe's place in the box, its 
 | 400    | `That Facebook link does not lead to one reel or video. Paste the link of the reel.`                                               | Import: a profile, a post, a group. Also when a link leads to one                                                                           |
 | 400    | `That Instagram link does not lead to one post or reel. Paste the link of the post.`                                               | Import: a profile, a story, a tag. Also when a link leads to one                                                                            |
 | 404    | `That recipe is not in your recipe box.`                                                                                           | Any `:recipe_id`                                                                                                                            |
-| 404    | `That version is not in your recipe box.`                                                                                          | Any `:version_id`, and a `version_id` in a request                                                                                          |
+| 404    | `That version is not in your recipe box.`                                                                                          | Any `:version_id`, a `version_id` in a request, and a `made_from_version_id` that is not a version of the same recipe                       |
 | 409    | `That id belongs to a version of another recipe.`                                                                                  | Adding a version                                                                                                                            |
 | 409    | `You left the household before this was saved. Try again.`                                                                         | The member moved during the wait for a page or the AI                                                                                       |
 | 410    | `This recipe was taken off the site on request, so it cannot be added.`                                                            | Import of a hidden source the household does not have                                                                                       |
@@ -106,30 +107,30 @@ Both kinds of 429, and the 503 about too many videos, carry a `Retry-After` head
 
 Logging a cooking answers `{ cooking, version_outcome, message }`. **The cooking is saved whatever the outcome.** `message` is a sentence to show, and null for the first two. After `made`, read the recipe again: its current version has changed.
 
-| `version_outcome`   | What happened                                                                                         |
-| ------------------- | ----------------------------------------------------------------------------------------------------- |
-| `made`              | A version was made and is current: `cooking.new_version_id` and `new_version_number`. One use         |
-| `no_change_note`    | There was no change note, so the AI was not asked                                                     |
-| `no_change_found`   | The note does not say what to change, such as "everybody liked it". One use                           |
-| `ai_not_set_up`     | The server has no key for the AI                                                                      |
-| `out_of_allowance`  | The member or the site has no uses left. The message says when there are more                         |
-| `too_many_attempts` | Over 30 change notes an hour from one network address, so the AI was not asked                        |
-| `ai_failed`         | The AI did not answer, or its answer was no use                                                       |
-| `already_logged`    | The same cooking was sent before and no version has come of it, or not yet. The AI is not asked again |
+| `version_outcome`   | What happened                                                                                                                                                     |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `made`              | A version was made and is current: `cooking.new_version_id` and `new_version_number`. It records the version that was cooked as the one it was made from. One use |
+| `no_change_note`    | There was no change note, so the AI was not asked                                                                                                                 |
+| `no_change_found`   | The note does not say what to change, such as "everybody liked it". One use                                                                                       |
+| `ai_not_set_up`     | The server has no key for the AI                                                                                                                                  |
+| `out_of_allowance`  | The member or the site has no uses left. The message says when there are more                                                                                     |
+| `too_many_attempts` | Over 30 change notes an hour from one network address, so the AI was not asked                                                                                    |
+| `ai_failed`         | The AI did not answer, or its answer was no use                                                                                                                   |
+| `already_logged`    | The same cooking was sent before and no version has come of it, or not yet. The AI is not asked again                                                             |
 
 - **Editing a cooking never makes a version,** even when the change note is new. To record the change, add a version by hand.
 - In an edit, a field left out stays as it is, and null or `""` removes a note.
 - `next_time_state` is `none` without a next-time note and `open` with a new one. An edit that changes the note's words opens it again. The route for the state takes `open`, `done` or `dismissed`, so a tap can be undone.
 - `cooked_at_ms` is the moment and `utc_offset_mins` is how far the cook's clock was ahead of UTC (`-new Date().getTimezoneOffset()`), so the day can be shown as it was for them.
 
-| Status | Message                                                    | When                                                                      |
-| ------ | ---------------------------------------------------------- | ------------------------------------------------------------------------- |
-| 404    | `That recipe is not in your recipe box.`                   | Listing                                                                   |
-| 404    | `That version is not in your recipe box.`                  | Logging: no such recipe, or the version is not one of its own             |
-| 404    | `That cooking is not in your recipe box.`                  | Editing and deleting. Also logging, if it was deleted while the AI worked |
-| 409    | `That id belongs to a cooking of another recipe.`          | Logging                                                                   |
-| 409    | `That cooking has no note for next time.`                  | Setting the state                                                         |
-| 409    | `You left the household before this was saved. Try again.` | Logging: the cooking is saved in the household that was left, no version  |
+| Status | Message                                                    | When                                                                                                                                        |
+| ------ | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| 404    | `That recipe is not in your recipe box.`                   | Listing                                                                                                                                     |
+| 404    | `That version is not in your recipe box.`                  | Logging: no such recipe, or the version is not one of its own                                                                               |
+| 404    | `That cooking is not in your recipe box.`                  | Editing and deleting. Also logging, if it was deleted while the AI worked, or deleted and put back with another version: no version is made |
+| 409    | `That id belongs to a cooking of another recipe.`          | Logging                                                                                                                                     |
+| 409    | `That cooking has no note for next time.`                  | Setting the state                                                                                                                           |
+| 409    | `You left the household before this was saved. Try again.` | Logging: the cooking is saved in the household that was left, no version                                                                    |
 
 ## Sources, open to everybody
 

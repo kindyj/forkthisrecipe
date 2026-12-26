@@ -112,6 +112,11 @@ const BAD_REFERENCES: Record<string, AddedReference> = {
     reference: `${MADE_FROM_COLUMNS}
       REFERENCES recipe_versions (household_id, id, recipe_id)`,
   },
+  'from what a version was made from that changes with what it refers to': {
+    ...{ table: 'recipe_versions', column: 'made_from_version_id' },
+    reference: `${MADE_FROM_COLUMNS}
+      REFERENCES recipe_versions (household_id, recipe_id, id) ON UPDATE CASCADE`,
+  },
   'from another table to a version by the same columns': {
     ...{ table: 'version_checks', column: 'made_from_version_id' },
     reference: `${MADE_FROM_COLUMNS} REFERENCES recipe_versions (household_id, recipe_id, id)`,
@@ -129,3 +134,16 @@ for (const [name, added] of Object.entries(BAD_REFERENCES)) {
     assert.ok(tablesNotDeletedWithHousehold(database).includes(added.table));
   });
 }
+
+test('the schema walk reports a reference from what a version was made from with another match', () => {
+  const database = openSqliteDatabase(':memory:');
+  migrate(database);
+  // SQLite reports NONE whatever a table says, so the report is changed on its way to the walk.
+  const reporting_full: Database = {
+    ...database,
+    all: (sql, ...params) =>
+      database.all(sql, ...params).map((row) => ('match' in row ? { ...row, match: 'FULL' } : row)),
+  };
+
+  assert.ok(tablesNotDeletedWithHousehold(reporting_full).includes('recipe_versions'));
+});
