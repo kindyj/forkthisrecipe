@@ -54,9 +54,9 @@ export function useWindowDimensions() {
   return useSyncExternalStore(subscribeToWindow, getSize, getSize);
 }
 
-/** Draws nothing: react-native-web fetches a picture through the browser's `Image`. */
-export function Image() {
-  return null;
+/** Only says which picture it is: react-native-web fetches one through the browser's `Image`. */
+export function Image({ source, alt }: { source: { uri: string }; alt: string }) {
+  return <img src={source.uri} alt={alt} />;
 }
 
 /** What an iPhone app handed to the system: the texts to share, and the addresses to open. */

@@ -19,6 +19,8 @@ interface PageProps {
   way_back?: { href: Href; label: string };
   /** On a narrow window every page is one strip. */
   wide_width?: WideWidth;
+  /** For the first page a visitor sees: the site's name above a larger title. */
+  is_first_page?: boolean;
   children: ReactNode;
 }
 
@@ -28,6 +30,7 @@ export function Page({
   has_home_link = false,
   way_back,
   wide_width = 'strip',
+  is_first_page = false,
   children,
 }: PageProps) {
   const theme = useTheme();
@@ -35,13 +38,22 @@ export function Page({
   const back = way_back ?? (has_home_link ? { href: '/' as const, label: 'Home' } : undefined);
   return (
     <Column max_width={is_wide ? MAX_WIDTHS[wide_width] : MAX_WIDTHS.strip}>
-      {/* The bar across the top of a wide window has the way home. */}
+      {/* The bar across the top of a wide window has the way home, and the site's name. */}
       {back && !(is_wide && back.href === '/') && (
         <Link href={back.href} dismissTo style={[styles.link, { color: theme.link }]}>
           {back.label}
         </Link>
       )}
-      <Text accessibilityRole="header" aria-level={1} style={[styles.title, { color: theme.text }]}>
+      {is_first_page && !is_wide && <Quiet>Fork This Recipe</Quiet>}
+      <Text
+        accessibilityRole="header"
+        aria-level={1}
+        style={[
+          styles.title,
+          is_first_page && (is_wide ? styles.wideFirstTitle : styles.firstTitle),
+          { color: theme.text },
+        ]}
+      >
         {title}
       </Text>
       {children}
@@ -115,6 +127,8 @@ const styles = StyleSheet.create({
   page: { flexGrow: 1, alignItems: 'center', paddingHorizontal: 20 },
   column: { flexGrow: 1, width: '100%', gap: 16 },
   title: { fontSize: 30, fontWeight: '700' },
+  firstTitle: { fontSize: 36, lineHeight: 44 },
+  wideFirstTitle: { fontSize: 52, lineHeight: 62, maxWidth: 900, marginVertical: 24 },
   heading: { fontSize: 21, fontWeight: '600', marginTop: 16 },
   subheading: { fontSize: 19, lineHeight: 26, fontWeight: '600' },
   paragraph: { fontSize: 17, lineHeight: 25 },
