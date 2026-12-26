@@ -4,7 +4,7 @@ import { StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-nat
 /** The width of the window from which the screens use their wide arrangement. */
 export const WIDE_FROM_PX = 900;
 
-/** The bar across the top of a wide window, which the space below it is measured from. */
+/** The bar across the top of a wide window. */
 export const TOP_BAR_HEIGHT_PX = 64;
 
 /** What stays in view stops this far from the bar and from the bottom of the window. */
@@ -35,17 +35,14 @@ interface PartProps {
 
 /** One of the parts in `Beside`. */
 export function Part({ width = 'shared', is_kept_in_view = false, children }: PartProps) {
-  const { height } = useWindowDimensions();
   const is_wide = useIsWide();
   if (!is_wide) return <View style={styles.absent}>{children}</View>;
-  // Taller than the window, it scrolls by itself, or its end would be out of reach.
-  const max_height_px = height - TOP_BAR_HEIGHT_PX - 2 * KEPT_MARGIN_PX;
   return (
     <View
       style={[
         styles.part,
         width === 'side' ? styles.side : styles.shared,
-        is_kept_in_view && [styles.kept, { maxHeight: max_height_px }],
+        is_kept_in_view && styles.kept,
       ]}
     >
       {children}
@@ -91,13 +88,26 @@ export function Prose({ children }: { children: ReactNode }) {
  */
 const STICKY = { position: 'sticky', overflowY: 'auto' } as object as ViewStyle;
 
+/** What is in an area with this style can take its height from it, as `100cqh`. */
+export const { area: MEASURED_AREA } = StyleSheet.create({
+  area: { containerType: 'size' } as object as ViewStyle,
+});
+
+/**
+ * Taller than the page it is in, what stays in view scrolls by itself, or its end would be out of
+ * reach. The page is measured, not the window: the bar and any notice stand above it.
+ */
+const FITS_THE_PAGE = {
+  maxHeight: `calc(100cqh - ${2 * KEPT_MARGIN_PX}px)`,
+} as object as ViewStyle;
+
 const styles = StyleSheet.create({
   absent: { display: 'contents' },
   beside: { flexDirection: 'row', alignItems: 'flex-start', gap: 32 },
   part: { gap: 16, minWidth: 0 },
   shared: { flex: 1 },
   side: { flexShrink: 0, width: '24%', minWidth: 240, maxWidth: 300 },
-  kept: { ...STICKY, top: KEPT_MARGIN_PX },
+  kept: { ...STICKY, ...FITS_THE_PAGE, top: KEPT_MARGIN_PX },
   // The cells' own margins make the gaps, so that a scroll bar's width never breaks a row.
   grid: { flexDirection: 'row', flexWrap: 'wrap', margin: -8 },
   cell: { padding: 8 },

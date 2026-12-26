@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '@/theme';
-import { useIsWide } from './wide';
+import { MEASURED_AREA, useIsWide } from './wide';
 
 /** How much of a wide window a page takes: a slim strip, room for a form in pairs, or all there is. */
 export type WideWidth = keyof typeof MAX_WIDTHS;
@@ -65,11 +65,12 @@ export function Page({
 function Column({ max_width, children }: { max_width: number; children: ReactNode }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const is_wide = useIsWide();
   return (
     <ScrollView
       automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
-      style={{ backgroundColor: theme.ground }}
+      style={[{ backgroundColor: theme.ground }, is_wide && MEASURED_AREA]}
       contentContainerStyle={[
         styles.page,
         { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 },

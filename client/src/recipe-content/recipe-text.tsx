@@ -79,6 +79,7 @@ const styles = StyleSheet.create({
   list: { gap: 10 },
   item: { flexDirection: 'row', gap: 10 },
   words: { fontSize: 18, lineHeight: 27 },
-  rest: { flex: 1 },
+  // Or it is as wide as its longest word, which is then never broken.
+  rest: { flex: 1, minWidth: 0 },
   strong: { fontWeight: '600' },
 });
