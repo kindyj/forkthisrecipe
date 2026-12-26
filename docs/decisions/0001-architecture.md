@@ -20,7 +20,7 @@ The base of this repository, accounts and households included, was carried over 
 ## Checks
 
 - A 400-line cap and banned placeholder names are lint errors. `GLOSSARY.md` holds one word per concept, from schema to screen.
-- Tests are written before the implementation, one slice per change. A new dependency needs the owner's approval.
+- Tests are written before the implementation, one slice per change. A new dependency needs the owner's approval, with the exception and its conditions in `CLAUDE.md`, "Prohibited".
 - CI: tests, types, lint, dependency-cruiser boundaries, the web build, gitleaks (also before each commit), CodeQL and dependency review. Every action is pinned by SHA.
 - `CLAUDE.md` names the parts that need a second review: auth, personal data and infrastructure. Test and seed data is synthetic only.
 
