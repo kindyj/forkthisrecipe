@@ -20,10 +20,15 @@ export interface RecipeKey {
   recipe_id: string;
 }
 
+/** Text selected as a blob, which keeps what follows a NUL: SQLite reads text only up to one. */
+const wholeTextSchema = z
+  .instanceof(Uint8Array)
+  .transform((bytes) => Buffer.from(bytes).toString('utf8'));
+
 const summaryColumnsSchema = z.object({
   id: z.string(),
   version_number: z.int(),
-  change_summary: z.string().nullable(),
+  change_summary: wholeTextSchema.nullable(),
   made_by: madeBySchema,
   made_by_member_id: z.string().nullable(),
   created_at_ms: z.int(),
@@ -40,7 +45,8 @@ const versionRowSchema = summaryColumnsSchema
   .extend({ content: storedContentSchema })
   .transform(({ is_current, ...columns }) => ({ ...columns, is_current: is_current === 1 }));
 
-const SUMMARY_COLUMNS = `versions.id, versions.version_number, versions.change_summary,
+const SUMMARY_COLUMNS = `versions.id, versions.version_number,
+  CAST(versions.change_summary AS BLOB) AS change_summary,
   versions.made_by, versions.made_by_member_id, versions.created_at_ms,
   versions.id = recipes.current_version_id AS is_current`;
 const FROM_VERSIONS = `FROM recipe_versions AS versions
