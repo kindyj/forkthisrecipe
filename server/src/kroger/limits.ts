@@ -8,7 +8,7 @@ const HOUR_MS = 60 * 60 * 1000;
 const MEMBER_SEARCHES_PER_HOUR = 10;
 /** How many trips an hour a member may start, and so how many codes are traded for them. */
 const MEMBER_TRIP_STARTS_PER_HOUR = 10;
-/** More than may be started, since one that got no answer is sent again. */
+/** Each trip is finished once, so the limit on starts is reached first. */
 const MEMBER_TRIP_FINISHES_PER_HOUR = 20;
 /**
  * How many terms the whole site looks for in a UTC day. Kroger allows 10,000 a day and does not say
@@ -19,7 +19,7 @@ const SITE_TERMS_PER_DAY = 4500;
 const SITE_CART_CALLS_PER_DAY = 2000;
 
 /** Counts something each member may do so often in an hour, whatever address they come from. */
-interface MemberHour {
+export interface MemberHour {
   /** Answers 429 when the member has none left, and counts nothing. */
   check(member_id: string): void;
   /** Counts one, or answers 429 as `check` does. */

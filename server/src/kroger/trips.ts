@@ -67,6 +67,8 @@ interface TakenTrip {
   member_id: string;
   household_id: string;
   now_ms: number;
+  /** Called when there is such a trip. The trip stays open if this throws. */
+  countFinish: () => void;
 }
 
 /**
@@ -75,7 +77,7 @@ interface TakenTrip {
  */
 export function takeTrip(
   database: Database,
-  { state, member_id, household_id, now_ms }: TakenTrip,
+  { state, member_id, household_id, now_ms, countFinish }: TakenTrip,
 ): Trip | undefined {
   return database.transaction(() => {
     const row = database.get(
@@ -83,6 +85,7 @@ export function takeTrip(
        RETURNING code_verifier, items, recipe_id, expires_at_ms`,
       ...[hashToken(state), member_id, household_id],
     );
+    if (row) countFinish();
     database.run('DELETE FROM kroger_trips WHERE expires_at_ms <= ?', now_ms);
     return row && tripRowSchema.parse(row);
   });
