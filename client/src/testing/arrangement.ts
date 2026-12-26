@@ -34,13 +34,14 @@ export const measuredAreas = (page: SmallNode): string[] =>
     .filter((node) => hasStyle(node, 'container-type', 'size'))
     .map(({ textContent }) => textContent.trim());
 
-/** Whether each element that stays on the page is given the style. */
-export const isKeptInViewStyled = (page: SmallNode, property: string, value: string) =>
-  page.all
-    .filter((node) => hasStyle(node, 'position', 'sticky'))
-    .every((node) => hasStyle(node, property, value));
+const elementsKeptInView = (page: SmallNode) =>
+  page.all.filter((node) => hasStyle(node, 'position', 'sticky'));
+
+/** Whether something stays on the page and each element that does is given the style. */
+export const isKeptInViewStyled = (page: SmallNode, property: string, value: string) => {
+  const kept = elementsKeptInView(page);
+  return kept.length > 0 && kept.every((node) => hasStyle(node, property, value));
+};
 
 export const keptInView = (page: SmallNode): string[] =>
-  page.all
-    .filter((node) => hasStyle(node, 'position', 'sticky'))
-    .map(({ textContent }) => textContent.trim());
+  elementsKeptInView(page).map(({ textContent }) => textContent.trim());

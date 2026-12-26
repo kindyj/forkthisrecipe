@@ -28,3 +28,12 @@ test('a column kept in view fits the room below the new-build notice', async () 
   assert.deepEqual(measuredAreas(), ['Pancakes Flour']);
   assert.ok(isKeptInViewStyled('max-height', 'calc(100cqh - 32px)'));
 });
+
+test('a screen with nothing kept in view does not pass as having a kept column styled', async () => {
+  const unkept = createElement(Page, { title: 'Pancakes', children: createElement(Quiet, null) });
+  const { keptInView, isKeptInViewStyled } = await openScreen(unkept, {
+    window_width: DESKTOP_WIDTH,
+  });
+  assert.deepEqual(keptInView(), []);
+  assert.equal(isKeptInViewStyled('max-height', 'calc(100cqh - 32px)'), false);
+});
