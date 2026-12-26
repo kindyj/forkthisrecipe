@@ -8,9 +8,9 @@ import { DESKTOP_WIDTH, openScreen, PHONE_WIDTH } from '../testing/index.ts';
 import { RecipeText } from './index.ts';
 
 /** A made-up address with no space in it. An ingredient's name holds no more than 200 characters. */
-const long_word = (length: number) => 'https://example.com/'.padEnd(length, 'pancakes');
-const long_name = long_word(200);
-const long_step = long_word(300);
+const longWord = (length: number) => 'https://example.com/'.padEnd(length, 'pancakes');
+const long_name = longWord(200);
+const long_step = longWord(300);
 const content = recipeContentSchema.parse({
   title: 'Pancakes',
   ingredients: [{ name: long_name }],
