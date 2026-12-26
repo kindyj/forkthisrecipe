@@ -11,7 +11,7 @@ Carried over with the base of this repository. The website can be added to a pho
 
 - **Only the app shell of a build:** its page, scripts and pictures. The list is made with the build, and the service worker stores files at one moment only, when it is installed. Nothing that is asked for later is ever stored.
 - **A request to `/api/`, or one with an `Authorization` header, never passes through the worker.**
-- **The worker does not answer the address Google returns to,** `/google-sign-in`. That page always comes from the server.
+- **The worker does not answer the addresses Google and Kroger return to,** `/google-sign-in` and `/kroger-return`. Those pages always come from the server.
 
 ## How a new build replaces the old one
 

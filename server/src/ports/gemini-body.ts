@@ -48,7 +48,8 @@ export const CHECK_SCHEMA = objectSchema({
   summary: TEXT,
 });
 
-export type GeminiPart = { text: string } | { file_data: { file_uri: string } };
+/** A video on YouTube has only an address, and one lent through the Files API a type too. */
+export type GeminiPart = { text: string } | { file_data: { file_uri: string; mime_type?: string } };
 
 const MAX_OUTPUT_TOKENS = 16_384;
 

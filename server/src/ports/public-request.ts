@@ -73,7 +73,12 @@ export function publicRequest(
             const status = message.statusCode ?? 0;
             const has_body = !STATUSES_WITHOUT_BODY.includes(status);
             const { location, 'content-type': content_type } = message.headers;
-            const kept = Object.entries({ location, 'content-type': content_type });
+            const kept = Object.entries({
+              location,
+              'content-type': content_type,
+              // The length of what comes is known only when nothing has to be undone.
+              'content-length': isEncoded(message) ? undefined : message.headers['content-length'],
+            });
             resolve(
               new Response(has_body ? (Readable.toWeb(decoded(message)) as ReadableStream) : null, {
                 status,
@@ -96,10 +101,17 @@ export function publicRequest(
 
 /** The body as it was before it was compressed. It is undone only as fast as it is read. */
 function decoded(message: IncomingMessage): Readable {
-  const encoding = message.headers['content-encoding']?.trim().toLowerCase() ?? 'identity';
-  if (encoding === 'identity') return message;
-  const decoder = DECODERS.get(encoding)?.();
+  if (!isEncoded(message)) return message;
+  const decoder = DECODERS.get(encodingOf(message))?.();
   if (!decoder) throw new PageError('it is in an encoding that was not asked for');
   // Whoever reads the decoder is told of a failure, and one that stops early ends the connection.
   return pipeline(message, decoder, () => {});
+}
+
+function encodingOf({ headers }: IncomingMessage): string {
+  return headers['content-encoding']?.trim().toLowerCase() ?? 'identity';
+}
+
+function isEncoded(message: IncomingMessage): boolean {
+  return encodingOf(message) !== 'identity';
 }

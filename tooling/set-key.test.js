@@ -14,7 +14,7 @@ const code = lines.join('\n');
 test('takes the name of the provider and no key', () => {
   const parameters = /^param\(\n([\s\S]*?)\n\)$/m.exec(code)?.[1];
   assert.deepEqual(parameters?.match(/\$\w+/g), ['$true', '$Provider']);
-  assert.match(parameters, /\[ValidateSet\('Resend', 'Google', 'Gemini'\)\]/);
+  assert.match(parameters, /\[ValidateSet\('Resend', 'Google', 'Gemini', 'Kroger'\)\]/);
   assert.doesNotMatch(code, /\$args\b|\$input\b|\$env:(?!AZ_INSTALLER\b)/i);
 });
 
@@ -28,13 +28,14 @@ test('knows one setting for each provider, by the name the server reads', () => 
     ['Resend', 'RESEND_API_KEY'],
     ['Google', 'GOOGLE_CLIENT_SECRET'],
     ['Gemini', 'GEMINI_API_KEY'],
+    ['Kroger', 'KROGER_CLIENT_SECRET'],
   ]);
   for (const [, setting] of named) assert.ok(settings.includes(`${setting}: z`), setting);
 });
 
 test('a key it accepts can end neither the text nor the line az reads', () => {
   const shapes = [...code.matchAll(/shape = '([^']+)'/g)].map(([, shape]) => shape);
-  assert.equal(shapes.length, 3);
+  assert.equal(shapes.length, 4);
   for (const shape of shapes)
     assert.match(shape, /^\\A(?:re_)?\[A-Za-z0-9_\.?-?\](?:\+|\{20,\})\\z$/);
 });

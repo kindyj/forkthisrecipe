@@ -128,14 +128,9 @@ for (const link of [
   'https://www.tiktok.com/@cook/video/123',
   'https://vm.tiktok.com/abc/',
   'https://tiktok.com./x',
-  'https://www.instagram.com/reel/abc/',
-  'https://instagr.am/p/abc',
 ]) {
   test(`${link} does not work yet`, () => {
-    assert.match(
-      JSON.stringify(readLink(link)),
-      /Links from TikTok and Instagram do not work yet\./,
-    );
+    assert.match(JSON.stringify(readLink(link)), /Links from TikTok do not work yet\./);
   });
 }
 

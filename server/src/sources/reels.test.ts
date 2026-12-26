@@ -4,7 +4,7 @@ import { test, type TestContext } from 'node:test';
 
 import { PageError } from '../ports/index.ts';
 import { addMember, type TestMember } from '../testing/members.ts';
-import { PANCAKES, SPEND } from '../testing/recipe-ports.ts';
+import { PANCAKES } from '../testing/recipe-ports.ts';
 import { importLink, refusalOf } from '../testing/recipes.ts';
 import { startTestServer } from '../testing/test-server.ts';
 
@@ -12,6 +12,7 @@ const REEL_URL = 'https://www.facebook.com/reel/100200300400500';
 const SHARE_URLS = ['1AbCdEfGhI', '1ZyXwVuTsR'].map(
   (code) => `https://www.facebook.com/share/r/${code}`,
 );
+const VIDEO_URL = 'https://video-abc1-1.xx.fbcdn.net/reel-sd.mp4';
 const CAPTION = 'Pancakes! 200 g flour, 2 eggs. 1. Mix. 2. Fry.';
 
 async function start(t: TestContext) {
@@ -22,6 +23,7 @@ async function start(t: TestContext) {
     title: null,
     author_name: 'Cook Example',
     author_url: 'https://www.facebook.com/cook.example',
+    video: { url: VIDEO_URL, duration_secs: 61.25 },
   };
   for (const [index, url] of SHARE_URLS.entries()) {
     server.page_reader.redirects[url] = `${REEL_URL}/?fs=e&rdid=${index}`;
@@ -34,7 +36,7 @@ async function start(t: TestContext) {
 const send = (member: TestMember, url: string) =>
   member.api('POST', '/recipes/import', { id: randomUUID(), url });
 
-test('a reel is read from its caption, and credits its creator and its own address', async (t) => {
+test('a recipe in the caption is read from it, and the video is left alone', async (t) => {
   const { server, ada } = await start(t);
   const { source, current_version } = await importLink(ada, `${SHARE_URLS[0]}/?mibextid=xyz`);
   assert.deepEqual(source, {
@@ -48,6 +50,7 @@ test('a reel is read from its caption, and credits its creator and its own addre
   });
   assert.deepEqual(current_version.content, PANCAKES);
   assert.deepEqual(server.recipe_ai.asked, [{ kind: 'text', about: CAPTION }]);
+  assert.deepEqual(server.video_files.opened, []);
 });
 
 test('every link to one reel shares its source and its one use', async (t) => {
@@ -67,7 +70,7 @@ test('a reel that cannot be read is refused in its own words, and costs nothing'
   };
   assert.equal(
     await refusalOf(send(ada, REEL_URL), 422),
-    'That Facebook reel could not be read. It may be private, need a sign-in or have no caption. Check the link, or paste the recipe as text instead.',
+    'That Facebook reel could not be read. It may be private or need a sign-in. Check the link, or paste the recipe as text instead.',
   );
   assert.deepEqual([server.recipe_ai.asked.length, countUses()], [0, 0]);
 });
@@ -83,14 +86,6 @@ for (const url of [SHARE_URLS[0] ?? assert.fail(), 'https://fb.watch/abc']) {
     assert.equal((await importLink(ada, url)).source?.url, REEL_URL);
   });
 }
-
-test('a caption without a recipe says so, and keeps no source', async (t) => {
-  const { server, ada, countUses } = await start(t);
-  server.recipe_ai.read = async () => ({ kind: 'not_a_recipe', spend: SPEND });
-  assert.match(await refusalOf(send(ada, REEL_URL), 422), /^No recipe was found there/);
-  assert.deepEqual(server.database.all('SELECT id FROM sources'), []);
-  assert.equal(countUses(), 1);
-});
 
 for (const [name, url] of [
   ['a link', 'https://www.facebook.com/cook.example'],

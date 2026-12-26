@@ -102,14 +102,19 @@ function endOf(html: string, mark: string, from: number): number {
 
 /** Text as a person sees it: entities decoded, spaces as one and no empty lines. */
 export function tidy(text: string): string {
-  return decodeEntities(text)
+  return tidyLines(decodeEntities(text));
+}
+
+/** The same for text whose entities are decoded, or that never had any. */
+export function tidyLines(text: string): string {
+  return text
     .split('\n')
     .map((line) => line.split(/\s+/).filter(Boolean).join(' '))
     .filter(Boolean)
     .join('\n');
 }
 
-function decodeEntities(text: string): string {
+export function decodeEntities(text: string): string {
   return text.replace(
     /&(?:#(\d{1,7})|#x([\da-f]{1,6})|([a-z]{2,6}\d{0,2}));/gi,
     (whole, ...found) => {

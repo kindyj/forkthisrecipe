@@ -8,6 +8,7 @@ export const TOKEN_LIFETIMES_SECS = {
   password_reset: HOUR_SECS,
   invitation: 7 * DAY_SECS,
   session: 180 * DAY_SECS,
+  kroger_trip: 10 * 60,
 };
 
 /** A new secret to give out, with the hash to store in its place and when it stops working. */

@@ -15,6 +15,8 @@ import type {
   RecipeAi,
   VideoFacts,
   VideoFactsReader,
+  VideoFile,
+  VideoFiles,
 } from '../ports/index.ts';
 
 export const SPEND: AiSpend = { model_id: 'stand-in-model', input_tokens: 1200, output_tokens: 80 };
@@ -45,7 +47,7 @@ type Rewriting = Awaited<ReturnType<RecipeAi['rewrite']>>;
 /** An AI for tests: gives the answers it holds, and keeps what it was asked. */
 export function standInRecipeAi() {
   const stand_in = {
-    asked: [] as { kind: 'video' | 'text' | 'rewrite' | 'check'; about: string }[],
+    asked: [] as { kind: 'video' | 'video_file' | 'text' | 'rewrite' | 'check'; about: string }[],
     /** Gives the next answers. A test replaces it to fail, or to do something meanwhile. */
     read: async (): Promise<ReadOutcome> => ({ kind: 'recipe', content: PANCAKES, spend: SPEND }),
     revise: async (content: RecipeContent, change_note: string): Promise<Rewriting> => ({
@@ -60,6 +62,10 @@ export function standInRecipeAi() {
     ): Promise<CheckOutcome> => ({ check: FINDINGS, spend: SPEND }),
     readVideo(watch_url: string) {
       stand_in.asked.push({ kind: 'video', about: watch_url });
+      return stand_in.read();
+    },
+    async readVideoFile({ content }: VideoFile) {
+      stand_in.asked.push({ kind: 'video_file', about: await new Response(content).text() });
       return stand_in.read();
     },
     readText(text: string) {
@@ -124,4 +130,23 @@ export function standInVideoFacts() {
     },
   };
   return stand_in satisfies VideoFactsReader;
+}
+
+/** Videos for tests: each address has one, whose content is the address. */
+export function standInVideoFiles() {
+  const stand_in = {
+    opened: [] as string[],
+    /** How many were let go of. */
+    closed_count: 0,
+    async open(url: string): Promise<VideoFile> {
+      stand_in.opened.push(url);
+      return {
+        mime_type: 'video/mp4',
+        size_bytes: url.length,
+        content: new Blob([url]).stream(),
+        close: () => (stand_in.closed_count += 1),
+      };
+    },
+  };
+  return stand_in satisfies VideoFiles;
 }

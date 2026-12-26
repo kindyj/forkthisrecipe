@@ -238,6 +238,24 @@ const VERSIONS_MADE_FROM = `
     ON recipe_versions (household_id, recipe_id, made_from_version_id);
 `;
 
+/**
+ * What a member chose to put in their Kroger cart, kept while the browser is at Kroger. It is the
+ * member's own and not the household's, so it goes with the member. `recipe_id` is only where to
+ * come back to, so a recipe deleted meanwhile does not matter.
+ */
+const KROGER_TRIPS = `
+  CREATE TABLE kroger_trips (
+    state_hash TEXT PRIMARY KEY,
+    member_id TEXT NOT NULL UNIQUE REFERENCES members (id) ON DELETE CASCADE,
+    household_id TEXT NOT NULL REFERENCES households (id) ON DELETE CASCADE,
+    code_verifier TEXT NOT NULL,
+    items TEXT NOT NULL,
+    recipe_id TEXT NOT NULL,
+    returns_to TEXT NOT NULL CHECK (returns_to IN ('website', 'app')),
+    expires_at_ms INTEGER NOT NULL
+  ) STRICT;
+`;
+
 /** Add to the end. A migration that has reached the live site is never edited or moved. */
 export const MIGRATIONS = [
   ACCOUNTS_AND_HOUSEHOLDS,
@@ -245,6 +263,7 @@ export const MIGRATIONS = [
   RECIPE_BOX,
   VERSION_CHECKS,
   VERSIONS_MADE_FROM,
+  KROGER_TRIPS,
 ];
 
 const versionRowSchema = z.object({ user_version: z.int() });

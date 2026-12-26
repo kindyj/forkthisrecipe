@@ -3,12 +3,14 @@ import type { Clock } from './clock.ts';
 import type { Database, Row } from './database.ts';
 import type { Google, GoogleKey } from './google.ts';
 import type { Identity } from './identity.ts';
+import type { Kroger } from './kroger.ts';
 import type { LastBackup } from './last-backup.ts';
 import type { Mail } from './mail.ts';
-import type { Page, PageReader } from './page-reader.ts';
+import type { Page, PageReader, PageVideo } from './page-reader.ts';
 import type { AiSpend, CheckOutcome, ReadOutcome, RecipeAi } from './recipe-ai.ts';
 import type { Snapshot, Snapshots } from './snapshots.ts';
 import type { VideoFacts, VideoFactsReader } from './video-facts.ts';
+import type { VideoFile, VideoFiles } from './video-files.ts';
 
 /** Everything a request can make the server reach outside itself for. `index.ts` picks the real ones, a test its own. */
 export interface Ports {
@@ -17,15 +19,21 @@ export interface Ports {
   mail: Mail;
   /** Absent while signing in with Google is not set up. */
   google?: Google | undefined;
+  /** Absent while adding to a Kroger cart is not set up. */
+  kroger?: Kroger | undefined;
   recipe_ai: RecipeAi;
   page_reader: PageReader;
   video_facts: VideoFactsReader;
+  video_files: VideoFiles;
 }
 
-export { FACEBOOK_HOSTS } from './facebook-page.ts';
+export { FACEBOOK_HOSTS, findReelId } from './facebook-page.ts';
+export { isWithinAny } from './host-names.ts';
+export { INSTAGRAM_HOSTS } from './instagram-page.ts';
+export { KrogerRefusedError } from './kroger.ts';
 export { PageError } from './page-reader.ts';
-export { isWithinAny } from './page-site.ts';
 export { AiNotSetUpError, AiSentError } from './recipe-ai.ts';
+export { VideoTooLargeError } from './video-files.ts';
 export type {
   AiSpend,
   BackupStore,
@@ -35,10 +43,12 @@ export type {
   Google,
   GoogleKey,
   Identity,
+  Kroger,
   LastBackup,
   Mail,
   Page,
   PageReader,
+  PageVideo,
   ReadOutcome,
   RecipeAi,
   Row,
@@ -46,4 +56,6 @@ export type {
   Snapshots,
   VideoFacts,
   VideoFactsReader,
+  VideoFile,
+  VideoFiles,
 };
