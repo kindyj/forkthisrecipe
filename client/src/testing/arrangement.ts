@@ -24,6 +24,22 @@ export function findRow(page: SmallNode, starts: readonly string[]): SmallNode |
   );
 }
 
+/** Whether an element whose own words are exactly these is given the style. */
+export const isStyled = (page: SmallNode, words: string, property: string, value: string) =>
+  page.all.some((node) => node.textContent === words && hasStyle(node, property, value));
+
+/** The words of the areas that what is in them can take its height from. */
+export const measuredAreas = (page: SmallNode): string[] =>
+  page.all
+    .filter((node) => hasStyle(node, 'container-type', 'size'))
+    .map(({ textContent }) => textContent.trim());
+
+/** Whether each element that stays on the page is given the style. */
+export const isKeptInViewStyled = (page: SmallNode, property: string, value: string) =>
+  page.all
+    .filter((node) => hasStyle(node, 'position', 'sticky'))
+    .every((node) => hasStyle(node, property, value));
+
 export const keptInView = (page: SmallNode): string[] =>
   page.all
     .filter((node) => hasStyle(node, 'position', 'sticky'))

@@ -11,7 +11,7 @@ import { createServices, loadKept, ServicesContext, type Services } from '@/serv
 import type { Browser } from '@/browser';
 import type { NewBuild } from '@/install';
 import type { TextStorage } from '@/storage';
-import { findRow, keptInView } from './arrangement';
+import { findRow, isKeptInViewStyled, isStyled, keptInView, measuredAreas } from './arrangement';
 import { memoryStorage } from './memory-storage';
 import { app_state_listeners, shown_buttons, shown_inputs, shown_window } from './react-native';
 import { recordedServer } from './recorded-server';
@@ -116,6 +116,14 @@ export async function openScreen(
       findRow(container, starts)?.childNodes.map(({ textContent }) => textContent.trim()),
     /** What stays on the page while the rest scrolls. */
     keptInView: () => keptInView(container),
+    /** Whether what says exactly these words is given the style. */
+    isStyled: (words: string, property: string, value: string) =>
+      isStyled(container, words, property, value),
+    /** The words of the areas that a height can be measured from. */
+    measuredAreas: () => measuredAreas(container),
+    /** Whether all that stays on the page is given the style. */
+    isKeptInViewStyled: (property: string, value: string) =>
+      isKeptInViewStyled(container, property, value),
     /** Makes the window wider or narrower. */
     resize: (width: number) => settle(() => shown_window.setWidth(width)),
     /** The words of the links that are marked as leading to the screen that is open. */
