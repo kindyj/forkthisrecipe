@@ -71,7 +71,7 @@ export async function startTestServer(
   });
   const { server, port } = await listenWhereFetchReaches(app, first_port);
   const request = (path: string, init?: RequestInit) =>
-    fetch(`http://127.0.0.1:${port}${path}`, init);
+    fetch(`http://127.0.0.1:${port}${path}`, { redirect: 'manual', ...init });
 
   return {
     app,

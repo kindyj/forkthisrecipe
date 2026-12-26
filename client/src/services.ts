@@ -7,6 +7,7 @@ import { createSignOuts, type SignOuts } from '@/auth/sign-outs';
 import { browserFor, type Browser } from '@/browser';
 import { systemDevice, type Device } from '@/device';
 import { newBuildFor, NO_NEW_BUILD, type NewBuild } from '@/install/new-build';
+import { createKrogerTripEndHolder, type KrogerTripEndHolder } from '@/kroger/trip-end';
 import { createKeptChoice, storageFor, type KeptChoice, type TextStorage } from '@/storage';
 import { readThemeName, type ThemeName } from '@/theme/palettes';
 
@@ -27,6 +28,8 @@ export interface Services {
    * kept on the device because the link in the sign-up mail opens another tab.
    */
   wanted_source_id: KeptChoice<string>;
+  /** What the page that finishes a trip to Kroger leaves for the next page to say. */
+  kroger_trip_end: KrogerTripEndHolder;
 }
 
 // The website calls the origin it was loaded from. The iPhone app has no origin.
@@ -75,6 +78,7 @@ export function createServices({
       first_value: '',
       read: (text) => (/^[0-9a-f-]{36}$/.test(text) ? text : undefined),
     }),
+    kroger_trip_end: createKrogerTripEndHolder(),
   };
 }
 

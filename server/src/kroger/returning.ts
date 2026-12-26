@@ -1,0 +1,103 @@
+import {
+  KROGER_RETURN_PATH,
+  type FinishKrogerTripRequest,
+  type KrogerTripEnd,
+} from '@forkthisrecipe/shared';
+import type { Request } from 'express';
+
+import type { SignedInMember } from '../auth/index.ts';
+import { KrogerRefusedError, type Kroger, type Ports } from '../ports/index.ts';
+import { hasRecipe } from '../recipes/index.ts';
+import type { SiteDay } from './site-day.ts';
+import { isTripFromApp, takeTrip, type Trip } from './trips.ts';
+
+/** The `scheme` in `client/app.json`, which opens the iPhone app. */
+const APP_SCHEME = 'forkthisrecipe';
+
+interface FinishOptions extends Pick<Ports, 'database' | 'clock'> {
+  kroger: Kroger;
+  cart_calls: SiteDay;
+  /** The address Kroger sent the browser to, which it wants named again. */
+  redirect_uri: string;
+  log_error: (error: unknown) => void;
+}
+
+/**
+ * The page that finishes a trip, with what Kroger sent the browser back with. Nothing else in the
+ * request is passed on, and nothing is changed.
+ */
+export function returnAddress(
+  { database, public_url }: Pick<Ports, 'database'> & { public_url: string },
+  { code, state, error }: Request['query'],
+): string {
+  const passed_on = new URLSearchParams();
+  for (const [name, brought] of Object.entries({ code, state, error })) {
+    if (typeof brought === 'string') passed_on.set(name, brought);
+  }
+  const start =
+    typeof state === 'string' && isTripFromApp(database, state) ? `${APP_SCHEME}:/` : public_url;
+  const query = passed_on.size > 0 ? `?${passed_on}` : '';
+  return `${start}${KROGER_RETURN_PATH}${query}`;
+}
+
+/** Finishes a trip for the signed-in member who started it, once. */
+export function tripFinisher(options: FinishOptions) {
+  const { database, clock } = options;
+
+  return async (
+    { id: member_id, household_id }: SignedInMember,
+    { state, ...brought }: FinishKrogerTripRequest,
+  ): Promise<KrogerTripEnd> => {
+    const now_ms = clock.now().getTime();
+    const trip = takeTrip(database, { state, member_id, household_id, now_ms });
+    if (!trip) return { outcome: 'expired', items_count: null, recipe_id: null };
+    const end =
+      trip.expires_at_ms <= now_ms
+        ? ({ outcome: 'expired', items_count: null } as const)
+        : await addItems(options, trip, brought);
+    const { recipe_id } = trip;
+    // Looked for only now, since it may have been removed while Kroger was asked.
+    return {
+      ...end,
+      recipe_id: hasRecipe(database, { household_id, recipe_id }) ? recipe_id : null,
+    };
+  };
+}
+
+/** Uses the customer's token for this one request, and keeps it nowhere. */
+async function addItems(
+  { kroger, cart_calls, redirect_uri, log_error }: FinishOptions,
+  { code_verifier, items }: Trip,
+  { code, error: refusal }: Omit<FinishKrogerTripRequest, 'state'>,
+): Promise<Omit<KrogerTripEnd, 'recipe_id'>> {
+  if (refusal === 'access_denied') return { outcome: 'declined', items_count: null };
+  if (refusal !== undefined || code === undefined) {
+    log_error(new Error(`Kroger sent a member back without a sign-in (${reasonOf(refusal)}).`));
+    return { outcome: 'sign_in_failed', items_count: null };
+  }
+
+  cart_calls.check(1);
+  let customer_token: string | undefined;
+  try {
+    customer_token = await kroger.exchangeCode({ code, code_verifier, redirect_uri });
+  } catch (error) {
+    log_error(error);
+  }
+  if (customer_token === undefined) return { outcome: 'sign_in_failed', items_count: null };
+
+  // Counted only now, so that a code Kroger does not take uses up nothing.
+  cart_calls.add(1);
+  try {
+    await kroger.addToCart(customer_token, items);
+  } catch (error) {
+    log_error(error);
+    const outcome = error instanceof KrogerRefusedError ? 'not_added' : 'unsure';
+    return { outcome, items_count: null };
+  }
+  const items_count = items.reduce((total, { quantity }) => total + quantity, 0);
+  return { outcome: 'added', items_count };
+}
+
+/** Such as `invalid_scope`. Anybody can write one, so only a word of that form is logged. */
+const reasonOf = (refusal: string | undefined) =>
+  refusal !== undefined && /^[a-z_]{1,40}$/.test(refusal) ? refusal : 'no reason given';

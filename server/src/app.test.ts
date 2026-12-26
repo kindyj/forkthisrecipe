@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { GOOGLE_RETURN_PATH } from '@forkthisrecipe/shared';
+import { GOOGLE_RETURN_PATH, KROGER_RETURN_PATH } from '@forkthisrecipe/shared';
 
 import { openSqliteDatabase } from './ports/sqlite-database.ts';
 import { startTestServer } from './testing/test-server.ts';
@@ -20,17 +20,22 @@ test('serves the web export, with its page for every path that is not a file', a
   }
 });
 
-test('no request made by the page Google sends the browser back to names its address', async (t) => {
-  const server = await startTestServer();
-  t.after(server.stop);
+for (const [site, path] of [
+  ['Google', GOOGLE_RETURN_PATH],
+  ['Kroger', KROGER_RETURN_PATH],
+] as const) {
+  test(`no request made by the page ${site} sends the browser back to names its address`, async (t) => {
+    const server = await startTestServer();
+    t.after(server.stop);
 
-  for (const query of ['', '?code=a-code&state=a-state', '?error=access_denied']) {
-    const response = await server.request(`${GOOGLE_RETURN_PATH}${query}`);
-    assert.equal(response.status, 200);
-    assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
-    assert.equal(await response.text(), '<title>page</title>\n');
-  }
-});
+    for (const query of ['', '?code=a-code&state=a-state', '?error=access_denied']) {
+      const response = await server.request(`${path}${query}`);
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('referrer-policy'), 'no-referrer');
+      assert.equal(await response.text(), '<title>page</title>\n');
+    }
+  });
+}
 
 test('answers an unknown API path with JSON, not the page', async (t) => {
   const server = await startTestServer();
@@ -121,6 +126,7 @@ for (const [public_url, strict_transport] of [
       ['/missing.js', 404],
       ['/%E0%A4%A', 400],
       [GOOGLE_RETURN_PATH, 200, 'no-referrer'],
+      [KROGER_RETURN_PATH, 200, 'no-referrer'],
       ['/api/health', 200],
       ['/api/household', 401],
       ['/api/nothing-here', 404],

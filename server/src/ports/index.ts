@@ -3,6 +3,7 @@ import type { Clock } from './clock.ts';
 import type { Database, Row } from './database.ts';
 import type { Google, GoogleKey } from './google.ts';
 import type { Identity } from './identity.ts';
+import type { Kroger } from './kroger.ts';
 import type { LastBackup } from './last-backup.ts';
 import type { Mail } from './mail.ts';
 import type { Page, PageReader, PageVideo } from './page-reader.ts';
@@ -18,6 +19,8 @@ export interface Ports {
   mail: Mail;
   /** Absent while signing in with Google is not set up. */
   google?: Google | undefined;
+  /** Absent while adding to a Kroger cart is not set up. */
+  kroger?: Kroger | undefined;
   recipe_ai: RecipeAi;
   page_reader: PageReader;
   video_facts: VideoFactsReader;
@@ -27,6 +30,7 @@ export interface Ports {
 export { FACEBOOK_HOSTS, findReelId } from './facebook-page.ts';
 export { isWithinAny } from './host-names.ts';
 export { INSTAGRAM_HOSTS } from './instagram-page.ts';
+export { KrogerRefusedError } from './kroger.ts';
 export { PageError } from './page-reader.ts';
 export { AiNotSetUpError, AiSentError } from './recipe-ai.ts';
 export { VideoTooLargeError } from './video-files.ts';
@@ -39,6 +43,7 @@ export type {
   Google,
   GoogleKey,
   Identity,
+  Kroger,
   LastBackup,
   Mail,
   Page,

@@ -1,4 +1,4 @@
-import { GOOGLE_RETURN_PATH } from '@forkthisrecipe/shared';
+import { GOOGLE_RETURN_PATH, KROGER_RETURN_PATH } from '@forkthisrecipe/shared';
 import express, { type ErrorRequestHandler, type Express, type RequestHandler } from 'express';
 
 import type { AllowanceLimits } from './allowance/index.ts';
@@ -8,6 +8,7 @@ import { authRoutes } from './auth/routes.ts';
 import { cookingRoutes } from './cookings/routes.ts';
 import { healthRoutes } from './health/routes.ts';
 import { householdRoutes } from './households/routes.ts';
+import { krogerRoutes } from './kroger/routes.ts';
 import type { Ports } from './ports/index.ts';
 import { recipeRoutes } from './recipes/routes.ts';
 import { ReplyError } from './reply-error.ts';
@@ -53,15 +54,18 @@ export function createApp({
   app.use('/api', sourceRoutes(recipe_options));
   app.use('/api', recipeRoutes(recipe_options));
   app.use('/api', cookingRoutes(recipe_options));
+  app.use('/api', krogerRoutes(recipe_options));
   app.use('/api', (_request, response) => {
     response.status(404).json({ error: 'Not found.' });
   });
 
-  // The address of this page arrives holding a sign-in, which is for no other request to name.
-  app.get(GOOGLE_RETURN_PATH, (_request, response, next) => {
-    response.set('Referrer-Policy', 'no-referrer');
-    next();
-  });
+  // The addresses of these pages arrive holding a sign-in, which is for no other request to name.
+  for (const path of [GOOGLE_RETURN_PATH, KROGER_RETURN_PATH]) {
+    app.get(path, (_request, response, next) => {
+      response.set('Referrer-Policy', 'no-referrer');
+      next();
+    });
+  }
   app.use(webExportRoutes(web_dir));
 
   app.use(replyToError(log_error));
