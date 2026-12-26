@@ -26,7 +26,7 @@ const { google, kroger, kroger_missing_setting, allowance_limits, backup_contain
 
 const database = openSqliteDatabase(resolve(repository_root, database_path));
 migrate(database);
-clearExpiredTrips(database, systemClock);
+clearExpiredTrips({ database, clock: systemClock, log_error: console.error });
 const { mail, description } = chooseMail({
   ...settings,
   mail_folder: resolve(repository_root, data_dir, 'outbox-mail'),

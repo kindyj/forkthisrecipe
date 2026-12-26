@@ -12,9 +12,10 @@ import {
   TEN_MINUTES_MS,
   tripsIn,
 } from '../testing/kroger-trips.ts';
-import { addMember } from '../testing/members.ts';
+import { addMember, type TestMember } from '../testing/members.ts';
 import { refusalOf } from '../testing/recipes.ts';
 import { clearExpiredTrips, snapshotsWithoutExpiredTrips } from './expired-trips.ts';
+import { startTrip } from './trips.ts';
 
 const HOUR_MS = 60 * 60 * 1000;
 const NOBODYS = { outcome: 'expired', items_count: null, recipe_id: null };
@@ -138,22 +139,42 @@ test('a member starts ten trips an hour, and the last stays open', async (t) => 
   await leaveForKroger(ada, recipe_id);
 });
 
-test('a member finishes twenty trips an hour, whether or not there is one', async (t) => {
-  const { kroger, server, ada, recipe_id } = await startWithKroger(t);
-  for (let count = 0; count < 20; count += 1) await finishTrip(ada, { state: 'made-up', code });
-  const { state } = await leaveForKroger(ada, recipe_id);
-  const finish = () => ada.api('POST', '/kroger/trips/finish', { state, code });
-  const before = tripsIn(server);
-
-  assert.equal(await refusalOf(finish(), 429), 'Too many attempts. Wait a while and try again.');
-  assert.deepEqual([kroger.grants, tripsIn(server)], [[], before]);
+test('a state that matches no trip of the member uses up none of their finishes', async (t) => {
+  const { server, ada, recipe_id } = await startWithKroger(t);
   const bob = addMember(server, 'bob@example.test', ada.household_id);
   const bobs = await leaveForKroger(bob, recipe_id);
-  assert.equal((await finishTrip(bob, { state: bobs.state, code })).outcome, 'added');
+  for (let count = 0; count < 15; count += 1) {
+    await finishTrip(ada, { state: 'made-up', code });
+    await finishTrip(ada, { state: bobs.state, code });
+  }
+  const { state } = await leaveForKroger(ada, recipe_id);
+  assert.equal((await finishTrip(ada, { state, code })).outcome, 'added');
+});
 
-  server.clock.advance(HOUR_MS);
-  const later = await leaveForKroger(ada, recipe_id);
-  assert.equal((await finishTrip(ada, { state: later.state, code })).outcome, 'added');
+test('a member finishes twenty of their trips an hour, and the last stays open', async (t) => {
+  const { kroger, server, ada, recipe_id } = await startWithKroger(t);
+  const { database, clock } = server;
+  // Not through the route, which lets a member start fewer than this.
+  const leave = ({ id: member_id, household_id }: TestMember) => {
+    const now_ms = clock.now().getTime();
+    const chosen = { recipe_id, items: [ADAS_ITEM], returns_to: 'website' as const };
+    return startTrip(database, { ...chosen, member_id, household_id, now_ms }).state;
+  };
+  for (let count = 0; count < 20; count += 1) {
+    assert.equal((await finishTrip(ada, { state: leave(ada), code })).outcome, 'added');
+  }
+  const finish = ada.api('POST', '/kroger/trips/finish', { state: leave(ada), code });
+  assert.equal(await refusalOf(finish, 429), 'Too many attempts. Wait a while and try again.');
+  assert.equal(kroger.grants.length, 20);
+  assert.deepEqual(
+    tripsIn(server).map(({ member_id }) => member_id),
+    [ada.id],
+  );
+  const bob = addMember(server, 'bob@example.test', ada.household_id);
+  assert.equal((await finishTrip(bob, { state: leave(bob), code })).outcome, 'added');
+
+  clock.advance(HOUR_MS);
+  assert.equal((await finishTrip(ada, { state: leave(ada), code })).outcome, 'added');
 });
 
 test('clearing deletes the expired trips only', async (t) => {
@@ -163,10 +184,10 @@ test('clearing deletes the expired trips only', async (t) => {
   clock.advance(TEN_MINUTES_MS - 2000);
   const bob = addMember(server, 'bob@example.test', ada.household_id);
   await leaveForKroger(bob, recipe_id);
-  clearExpiredTrips(database, clock);
+  clearExpiredTrips({ database, clock, log_error: () => assert.fail() });
   assert.equal(tripsIn(server).length, 2);
   clock.advance(1000);
-  clearExpiredTrips(database, clock);
+  clearExpiredTrips({ database, clock, log_error: () => assert.fail() });
   assert.deepEqual(
     tripsIn(server).map(({ member_id }) => member_id),
     [bob.id],

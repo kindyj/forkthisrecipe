@@ -8,6 +8,7 @@ import type { Request } from 'express';
 import type { SignedInMember } from '../auth/index.ts';
 import { KrogerRefusedError, type Kroger, type Ports } from '../ports/index.ts';
 import { hasRecipe } from '../recipes/index.ts';
+import type { MemberHour } from './limits.ts';
 import type { SiteDay } from './site-day.ts';
 import { isTripFromApp, takeTrip, type Trip } from './trips.ts';
 
@@ -17,6 +18,7 @@ const APP_SCHEME = 'forkthisrecipe';
 interface FinishOptions extends Pick<Ports, 'database' | 'clock'> {
   kroger: Kroger;
   cart_calls: SiteDay;
+  trip_finishes: MemberHour;
   /** The address Kroger sent the browser to, which it wants named again. */
   redirect_uri: string;
   log_error: (error: unknown) => void;
@@ -42,14 +44,17 @@ export function returnAddress(
 
 /** Finishes a trip for the signed-in member who started it, once. */
 export function tripFinisher(options: FinishOptions) {
-  const { database, clock } = options;
+  const { database, clock, trip_finishes } = options;
 
   return async (
     { id: member_id, household_id }: SignedInMember,
     { state, ...brought }: FinishKrogerTripRequest,
   ): Promise<KrogerTripEnd> => {
     const now_ms = clock.now().getTime();
-    const trip = takeTrip(database, { state, member_id, household_id, now_ms });
+    const trip = takeTrip(database, {
+      ...{ state, member_id, household_id, now_ms },
+      countFinish: () => trip_finishes.add(member_id),
+    });
     if (!trip) return { outcome: 'expired', items_count: null, recipe_id: null };
     const end =
       trip.expires_at_ms <= now_ms

@@ -42,8 +42,14 @@ export function krogerRoutes(options: KrogerOptions): Router {
   const redirect_uri = `${public_url}/api${CALLBACK_PATH}`;
   const findProducts = productFinder({ ...options, kroger });
   const cart_calls = cartCalls(clock);
-  const [trip_starts, trip_finishes] = [tripStarts(clock), tripFinishes(clock)];
-  const finishTrip = tripFinisher({ ...options, kroger, cart_calls, redirect_uri });
+  const trip_starts = tripStarts(clock);
+  const finishTrip = tripFinisher({
+    ...options,
+    kroger,
+    cart_calls,
+    trip_finishes: tripFinishes(clock),
+    redirect_uri,
+  });
 
   router.post(
     '/recipes/:recipe_id/versions/:version_id/kroger-products',
@@ -93,7 +99,6 @@ export function krogerRoutes(options: KrogerOptions): Router {
     '/kroger/trips/finish',
     signedIn(options, async (member, request, response) => {
       const brought = parseBody(finishKrogerTripRequestSchema, request.body);
-      trip_finishes.add(member.id);
       response.json(await finishTrip(member, brought));
     }),
   );
