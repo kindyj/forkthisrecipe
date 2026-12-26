@@ -81,6 +81,28 @@ test('a change note becomes a new current version of what was cooked', async (t)
   );
 });
 
+for (const { characters, change_summary } of [
+  { characters: 'that start with a NUL', change_summary: '\u0000Half the salt' },
+  { characters: 'with control characters', change_summary: '\u0007Half\u0000 the\n"salt"\u001b' },
+]) {
+  test(`a change summary from the AI is read back whole: words ${characters}`, async (t) => {
+    const { server, ada, recipe } = await start(t);
+    server.recipe_ai.revise = async (content) => ({
+      kind: 'recipe',
+      content,
+      change_summary,
+      spend: SPEND,
+    });
+
+    const reply = await cook(ada, recipe, { change_note: 'Half the salt' });
+
+    assert.equal(reply.version_outcome, 'made');
+    const { current_version, versions } = await readRecipe(ada, recipe);
+    assert.equal(current_version.change_summary, change_summary);
+    assert.equal(versions[0]?.change_summary, change_summary);
+  });
+}
+
 for (const { outcome, message, revise, free_uses_per_month = 5, uses, logged } of [
   {
     outcome: 'ai_not_set_up',
