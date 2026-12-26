@@ -7,7 +7,7 @@ import { versionSchema } from '@forkthisrecipe/shared';
 import { addMember, type TestMember } from '../testing/members.ts';
 import { PANCAKES, SPEND } from '../testing/recipe-ports.ts';
 import { cook, typeRecipe } from '../testing/recipes.ts';
-import { startTestServer } from '../testing/test-server.ts';
+import { startTestServer, type TestServer } from '../testing/test-server.ts';
 
 const recipe_id = randomUUID();
 const [second_id, third_id, fourth_id] = [randomUUID(), randomUUID(), randomUUID()];
@@ -22,6 +22,41 @@ async function fillBox(member: TestMember, name: string) {
     assert.equal(response.status, 201);
   }
   return recipe;
+}
+
+const checkPath = (version_id: string) => `/recipes/${recipe_id}/versions/${version_id}/check`;
+
+/** Who asks for a check, and of which version. */
+type Asking = [TestMember, string];
+
+/**
+ * Sends a second request for a check while the AI works on the first, and gives what each was told,
+ * which here is the title the AI was given. The first answer is held until the second request has
+ * read its version: from there it joins a check or starts its own without waiting.
+ */
+async function checkAtOnce(server: TestServer, first: Asking, second: Asking) {
+  const asked = Promise.withResolvers<void>();
+  const released = Promise.withResolvers<void>();
+  server.recipe_ai.inspect = async (content) => {
+    if (server.recipe_ai.asked.length === 1) {
+      asked.resolve();
+      await released.promise;
+    }
+    return { check: { summary: content.title, findings: [] }, spend: SPEND };
+  };
+  const ask = async ([member, version_id]: Asking) => {
+    const response = await member.api('POST', checkPath(version_id));
+    assert.equal(response.status, 200);
+    return versionSchema.parse(await response.json()).check?.summary;
+  };
+
+  const first_told = ask(first);
+  await asked.promise;
+  server.database.interrupt(/FROM recipe_versions/, released.resolve);
+  const second_told = ask(second);
+  // A second request that has its answer has no more need of the first being held.
+  void second_told.finally(released.resolve);
+  return Promise.all([first_told, second_told]);
 }
 
 test('two households with the same ids each have their own checks and earlier versions', async (t) => {
@@ -57,4 +92,30 @@ test('two households with the same ids each have their own checks and earlier ve
 
   assert.equal(await summaryOf(ada, 'GET', third_id), 'Ada 3 after Ada 2');
   assert.equal(await summaryOf(eve, 'GET', third_id), 'Eve 3 after Eve 2');
+});
+
+test('two households with the same ids, checking at once, each get their own check', async (t) => {
+  const server = await startTestServer();
+  t.after(server.stop);
+  const ada = addMember(server, 'ada@example.test');
+  const eve = addMember(server, 'eve@example.test');
+  await fillBox(ada, 'Ada');
+  await fillBox(eve, 'Eve');
+
+  const told = await checkAtOnce(server, [ada, second_id], [eve, second_id]);
+
+  assert.deepEqual(told, ['Ada 2', 'Eve 2']);
+  const uses = server.database.all('SELECT member_id FROM ai_uses');
+  assert.deepEqual(uses.map((use) => use.member_id).sort(), [ada.id, eve.id].sort());
+});
+
+test('two versions of one recipe, checked at once, each get their own check', async (t) => {
+  const server = await startTestServer();
+  t.after(server.stop);
+  const ada = addMember(server, 'ada@example.test');
+  await fillBox(ada, 'Ada');
+
+  const told = await checkAtOnce(server, [ada, second_id], [ada, third_id]);
+
+  assert.deepEqual(told, ['Ada 2', 'Ada 3']);
 });
