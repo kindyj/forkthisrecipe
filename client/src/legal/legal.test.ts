@@ -123,6 +123,7 @@ test('the privacy policy names everything that is collected, and why', () => {
     'the link, the original’s title, if it has one, its creator’s name and page, the recipe as rewritten by AI, and which member brought it in first',
     'The latest AI check of a version: its summary, its findings and when it was made',
     'Each use of the AI: who, when, what kind, the allowance and model, and the amount of text or video',
+    'The products you choose for a Kroger cart, and which recipe they are for.',
     'beta testers, which we may add before they sign up',
     'the reason, the time, and an email address if one is given',
     'codes for sign-ins and for the links we email',
@@ -139,6 +140,7 @@ test('the privacy policy names everybody who receives something, and what Google
     'the video link, the text of the web page, or the words and the video file of an Instagram or Facebook post, when you bring in a link; the text you paste',
     'Facebook, if you bring in a Facebook link: the link.',
     'Instagram, if you bring in an Instagram link: the link.',
+    'Kroger, if you add ingredients to a Kroger cart: the names of the recipe’s ingredients, as searches, and the products you choose, which go into your cart under your own Kroger sign-in.',
     'a change note, that note and the recipe',
     'when you have a version checked, that version and an earlier one',
     'anything you write in the text or note is sent',
@@ -180,6 +182,7 @@ test('the privacy policy says how long things are kept, and what outlives an acc
     'a removed one is hidden, not deleted',
     'Text you paste: not stored by us',
     'at Resend: 30 days',
+    'The products you choose for a Kroger cart: until you come back from Kroger. If you do not come back they expire after 10 minutes, and are cleared when the next such request is made.',
     'Backups of everything we store, including what has since been deleted: about 120 days.',
   ];
   assertSays(PRIVACY_POLICY, kept, 'How long it is kept');
