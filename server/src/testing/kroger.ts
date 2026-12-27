@@ -1,4 +1,9 @@
-import type { KrogerItem, KrogerProduct } from '@forkthisrecipe/shared';
+import type {
+  KrogerItem,
+  KrogerModality,
+  KrogerProduct,
+  KrogerStore,
+} from '@forkthisrecipe/shared';
 
 import type { Kroger } from '../ports/index.ts';
 
@@ -11,36 +16,72 @@ export const FLOUR: KrogerProduct = {
   description: 'Kroger® All Purpose  Flour ',
   brand: 'Kroger',
   size_text: '5 lb',
+  picture_url: 'https://www.kroger.com/product/images/small/front/0001111000001',
+  at_store: null,
 };
 
-/** Kroger for tests: it finds the same product for every term, takes every code, and adds everything. */
+/** The one store the stand-in knows. */
+export const MAIN_STREET: KrogerStore = {
+  id: '01400943',
+  name: 'Kroger - Main Street',
+  chain: 'KROGER',
+  address_parts: ['1 Main St', 'Springfield', 'OH', '45501'],
+};
+
+/** What that store says of every product. */
+export const FLOUR_AT_STORE: KrogerProduct = {
+  ...FLOUR,
+  at_store: {
+    ...{ regular_price_usd: 3.5, promo_price_usd: 2.99, stock_level: 'LOW' },
+    ...{ is_for_pickup: true, is_for_delivery: false },
+  },
+};
+
+interface Added {
+  customer_token: string;
+  items: KrogerItem[];
+  modality: KrogerModality | undefined;
+}
+
+/** Kroger for tests: it finds the same product for every term, knows one store, takes every code, and adds everything. */
 export function standInKroger() {
   const stand_in = {
     states: [] as string[],
     terms: [] as string[],
+    store_ids: [] as (string | undefined)[],
+    zip_codes: [] as string[],
     grants: [] as Parameters<Kroger['exchangeCode']>[0][],
-    added: [] as { customer_token: string; items: KrogerItem[] }[],
+    added: [] as Added[],
     signInAddress({ state, code_challenge, redirect_uri }) {
       stand_in.states.push(state);
       return `https://api.kroger.com/v1/connect/oauth2/authorize?${new URLSearchParams({ state, code_challenge, redirect_uri })}`;
     },
-    async findProducts(term) {
+    async findStores(zip_code) {
+      stand_in.zip_codes.push(zip_code);
+      return [MAIN_STREET];
+    },
+    async findProducts({ term, store_id }) {
       stand_in.terms.push(term);
-      return [FLOUR];
+      stand_in.store_ids.push(store_id);
+      if (store_id === undefined) return [FLOUR];
+      return store_id === MAIN_STREET.id ? [FLOUR_AT_STORE] : undefined;
     },
     async exchangeCode(grant) {
       stand_in.grants.push(grant);
       return 'a-customer-token';
     },
-    async addToCart(customer_token, items) {
-      stand_in.added.push({ customer_token, items });
+    async addToCart(customer_token, { items, modality }) {
+      stand_in.added.push({ customer_token, items, modality });
     },
   } as Kroger & {
     /** The state of every trip that was started, the newest last. */
     states: string[];
     terms: string[];
+    /** The store named with each term. */
+    store_ids: (string | undefined)[];
+    zip_codes: string[];
     grants: Parameters<Kroger['exchangeCode']>[0][];
-    added: { customer_token: string; items: KrogerItem[] }[];
+    added: Added[];
   };
   return stand_in;
 }

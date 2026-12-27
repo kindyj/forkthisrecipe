@@ -123,7 +123,8 @@ test('the privacy policy names everything that is collected, and why', () => {
     'the link, the original’s title, if it has one, its creator’s name and page, the recipe as rewritten by AI, and which member brought it in first',
     'The latest AI check of a version: its summary, its findings and when it was made',
     'Each use of the AI: who, when, what kind, the allowance and model, and the amount of text or video',
-    'The products you choose for a Kroger cart, and which recipe they are for.',
+    'The products you choose for a Kroger cart, whether they are for pickup or delivery, and which recipe they are for.',
+    'If you look for a Kroger store: the ZIP code you enter and the store you choose, which we pass to Kroger and do not store on our server.',
     'beta testers, which we may add before they sign up',
     'the reason, the time, and an email address if one is given',
     'codes for sign-ins and for the links we email',
@@ -140,7 +141,7 @@ test('the privacy policy names everybody who receives something, and what Google
     'the video link, the text of the web page, or the words and the video file of an Instagram or Facebook post, when you bring in a link; the text you paste',
     'Facebook, if you bring in a Facebook link: the link.',
     'Instagram, if you bring in an Instagram link: the link.',
-    'Kroger: the names of a recipe’s ingredients, as searches, when you open the page for adding them to a Kroger cart; and the products you choose, if you go on to add them, which go into your cart under your own Kroger sign-in.',
+    'Kroger: the names of a recipe’s ingredients, as searches, when you open the page for adding them to a Kroger cart, with the Kroger store you chose, if any; the ZIP code you enter to find a store; and the products you choose and whether they are for pickup or delivery, if you go on to add them, which go into your cart under your own Kroger sign-in. That page shows product pictures that your device loads from Kroger, so Kroger receives your IP address and your kind of browser or device, and may set cookies.',
     'a change note, that note and the recipe',
     'when you have a version checked, that version and an earlier one',
     'anything you write in the text or note is sent',
@@ -169,6 +170,7 @@ test('the privacy policy names the cookies there may be and everything kept on t
     ...[
       'the code that keeps you signed in, and after you sign out, until our server confirms it',
       'dark or light',
+      'the Kroger store you choose, and your choice of pickup or delivery',
       'the website’s own files',
     ],
     ...['chose to save before signing in', 'three random codes'],
@@ -181,8 +183,9 @@ test('the privacy policy says how long things are kept, and what outlives an acc
     'A sign-up link lasts 24 hours, a password-reset link 1 hour, an invitation 7 days and a sign-in 180 days',
     'a removed one is hidden, not deleted',
     'Text you paste: not stored by us',
+    'The ZIP code you enter and the Kroger store you choose: not stored on our server.',
     'at Resend: 30 days',
-    'The products you choose for a Kroger cart, and which recipe they are for: until you come back from Kroger, signed in here. Otherwise they expire after 10 minutes, and are cleared by the time the next such request is made.',
+    'The products you choose for a Kroger cart, whether they are for pickup or delivery, and which recipe they are for: until you come back from Kroger, signed in here. Otherwise they expire after 10 minutes, and are cleared by the time the next such request is made.',
     'Backups of everything we store, including what has since been deleted: about 120 days.',
   ];
   assertSays(PRIVACY_POLICY, kept, 'How long it is kept');

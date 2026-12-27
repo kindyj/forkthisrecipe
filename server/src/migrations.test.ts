@@ -371,3 +371,22 @@ test('the schema walk accepts a table that reaches the household through another
     CREATE TABLE jars (shelf_id TEXT NOT NULL REFERENCES shelves (id) ON DELETE CASCADE) STRICT;`);
   assert.deepEqual(tablesNotDeletedWithHousehold(database), []);
 });
+
+const MIGRATIONS_BEFORE_MODALITY = 6;
+
+test('a trip to Kroger open during the change keeps its row, and says no pickup or delivery', () => {
+  const database = openSqliteDatabase(':memory:');
+  migrate(database, MIGRATIONS.slice(0, MIGRATIONS_BEFORE_MODALITY));
+  database.exec(`
+    INSERT INTO households VALUES ('h', 1);
+    INSERT INTO members VALUES ('c', 'h', 'ada@example.test', 'hash', 1);
+    INSERT INTO kroger_trips VALUES ('s', 'c', 'h', 'v', '[]', 'r', 'app', 1);`);
+  const trips = () => database.all('SELECT * FROM kroger_trips').map((row) => ({ ...row }));
+  const before = trips();
+
+  migrate(database, MIGRATIONS.slice(0, MIGRATIONS_BEFORE_MODALITY + 1));
+
+  assert.deepEqual(trips(), [{ ...before[0], modality: null }]);
+  database.run("UPDATE kroger_trips SET modality = 'DELIVERY'");
+  assert.throws(() => database.run("UPDATE kroger_trips SET modality = 'SHIP'"), /CHECK/);
+});

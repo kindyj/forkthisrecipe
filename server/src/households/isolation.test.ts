@@ -161,6 +161,12 @@ const ROUTES: RouteCase[] = [
   { method: 'GET', path: '/kroger/setup', status: 200 },
   {
     method: 'POST',
+    path: '/kroger/stores',
+    body: () => ({ zip_code: '45501' }),
+    status: 200,
+  },
+  {
+    method: 'POST',
     path: '/recipes/:recipe_id/versions/:version_id/kroger-products',
     status: 404,
   },
