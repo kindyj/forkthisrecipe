@@ -63,3 +63,15 @@ test('an account is deleted only after a second press, and then the device is si
   assert.deepEqual([method, url], ['DELETE', 'https://example.test/api/account']);
   assert.equal(session.getStatus(), 'signed_out');
 });
+
+test('settings offer leaving the household, and removing another member of it', async () => {
+  const { hasButton, passTime, server } = await openSettings();
+  server.household.members.push({
+    id: '55555555-5555-4555-8555-555555555555',
+    email: 'bob@example.test',
+    joined_at_ms: 2,
+  });
+  await passTime(30_000);
+  assert.ok(hasButton('Leave this household'));
+  assert.ok(hasButton('Remove bob@example.test'));
+});
