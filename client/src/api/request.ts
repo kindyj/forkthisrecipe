@@ -33,6 +33,9 @@ export interface Api extends RecipeApi {
   acceptInvitation(accepting: AcceptInvitationRequest): Promise<Household>;
   getHousehold(): Promise<Household>;
   inviteMember(email: string): Promise<void>;
+  /** Answers with the new household the member is in. */
+  leaveHousehold(): Promise<Household>;
+  removeMember(member_id: string): Promise<void>;
   deleteAccount(): Promise<void>;
 }
 
@@ -122,6 +125,12 @@ export function createApi({ base_url, session, onAnswer, send = fetch }: ApiOpti
     },
     async inviteMember(email) {
       await callSignedIn('POST', '/household/invitations', { email });
+    },
+    async leaveHousehold() {
+      return householdSchema.parse(await (await callSignedIn('POST', '/household/leave')).json());
+    },
+    async removeMember(member_id) {
+      await callSignedIn('DELETE', `/household/members/${encodeURIComponent(member_id)}`);
     },
     async deleteAccount() {
       await callSignedIn('DELETE', '/account');
