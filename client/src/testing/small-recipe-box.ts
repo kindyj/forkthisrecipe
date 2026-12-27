@@ -10,6 +10,7 @@ import {
   pasteRecipeRequestSchema,
   recipeContentSchema,
   removalRequestSchema,
+  reportMistakeRequestSchema,
   finishKrogerTripRequestSchema,
   startKrogerTripRequestSchema,
   type AiAllowance,
@@ -19,6 +20,7 @@ import {
   type Recipe,
   type RecipeContent,
   type RecipeContentInput,
+  type ReportMistakeReply,
   type Source,
   type Version,
   type VersionFindings,
@@ -100,6 +102,12 @@ export function smallRecipeBox() {
     check: async (): Promise<VersionFindings | Response> => ({
       summary: 'It holds together.',
       findings: [],
+    }),
+
+    /** What comes of a report of a mistake, or the server's refusal. */
+    report: async (): Promise<Omit<ReportMistakeReply, 'recipe'> | Response> => ({
+      outcome: 'confirmed',
+      message: 'Your own recipe is corrected. The shared recipe is corrected too.',
     }),
 
     /** What Kroger has for each ingredient, by its name. While undefined, Kroger is not set up. */
@@ -233,6 +241,12 @@ export function smallRecipeBox() {
     if (part === 'cookings') {
       const { items, next_cursor } = page(box.cookings.filter(({ recipe_id }) => recipe_id === id));
       return Response.json({ cookings: items, next_cursor });
+    }
+    if (part === 'mistake-reports') {
+      reportMistakeRequestSchema.parse(body);
+      const reported = await box.report();
+      if (reported instanceof Response) return reported;
+      return Response.json({ ...reported, recipe: showRecipe(recipe) }, { status: 201 });
     }
     if (action === 'kroger-products') return findAtKroger(recipe, part_id);
     if (part === 'versions' && action === 'check') return checkSent(recipe, part_id);

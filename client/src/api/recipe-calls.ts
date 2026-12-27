@@ -10,6 +10,7 @@ import {
   logCookingReplySchema,
   recipeListSchema,
   recipeSchema,
+  reportMistakeReplySchema,
   sourceSchema,
   versionListSchema,
   versionSchema,
@@ -33,6 +34,8 @@ import {
   type Recipe,
   type RecipeList,
   type RemovalRequest,
+  type ReportMistakeReply,
+  type ReportMistakeRequest,
   type Source,
   type StartKrogerTripRequest,
   type Version,
@@ -55,6 +58,9 @@ export interface RecipeApi {
   setCurrentVersion(recipe_id: string, version_id: string): Promise<Recipe>;
   /** Waits for the AI, and answers with the version and its new check. */
   checkVersion(recipe_id: string, version_id: string): Promise<Version>;
+
+  /** Waits for the AI to read the original again, which can take over a minute for a video. */
+  reportMistake(recipe_id: string, reporting: ReportMistakeRequest): Promise<ReportMistakeReply>;
 
   listCookings(recipe_id: string, cursor?: string): Promise<CookingList>;
   /** Waits for the AI when there is a change note. */
@@ -127,6 +133,12 @@ export function recipeCalls({ call, callSignedIn }: Callers): RecipeApi {
       ),
     checkVersion: (recipe_id, version_id) =>
       read(versionSchema, callSignedIn('POST', `${versionPath(recipe_id, version_id)}/check`)),
+
+    reportMistake: (recipe_id, reporting) =>
+      read(
+        reportMistakeReplySchema,
+        callSignedIn('POST', `${recipePath(recipe_id)}/mistake-reports`, reporting),
+      ),
 
     listCookings: (recipe_id, cursor) =>
       read(

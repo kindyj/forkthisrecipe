@@ -92,6 +92,16 @@ export {
   type StartKrogerTripRequest,
 } from './kroger.ts';
 export {
+  mistakeSchema,
+  reportMistakeReplySchema,
+  reportMistakeRequestSchema,
+  reportOutcomeSchema,
+  type Mistake,
+  type ReportMistakeReply,
+  type ReportMistakeRequest,
+  type ReportOutcome,
+} from './mistake-reports.ts';
+export {
   cursorSchema,
   ingredientSchema,
   pageRequestSchema,

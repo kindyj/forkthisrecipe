@@ -1,0 +1,211 @@
+import { randomUUID } from 'node:crypto';
+
+import type {
+  Ingredient,
+  Mistake,
+  Recipe,
+  reportMistakeRequestSchema,
+  ReportMistakeReply,
+  ReportOutcome,
+  Source,
+} from '@forkthisrecipe/shared';
+import type { z } from 'zod';
+
+import { useAi } from '../allowance/index.ts';
+import type { SignedInMember } from '../auth/index.ts';
+import { checkStillInHousehold } from '../households/index.ts';
+import type { Database } from '../ports/index.ts';
+import { addCurrentVersion, getRecipe, type RecipeKey } from '../recipes/index.ts';
+import { ReplyError } from '../reply-error.ts';
+import {
+  correctSource,
+  findSource,
+  rereadSource,
+  type RereadOutcome,
+  type SourceReaderOptions,
+} from '../sources/index.ts';
+import {
+  checkFits,
+  correctedCopy,
+  correctedSource,
+  findBorneOut,
+  mistakeKey,
+  reportedLine,
+} from './mistakes.ts';
+import {
+  confirmReports,
+  findOutcome,
+  findReport,
+  insertReport,
+  isReportedElsewhere,
+  setNotConfirmed,
+  type Report,
+} from './reports.ts';
+
+type SentReport = z.output<typeof reportMistakeRequestSchema>;
+
+/** One report on its way: whose it is, what it says, and what is there already. */
+interface Reporting {
+  member: SignedInMember;
+  key: RecipeKey;
+  /** The kept report's id, where the household has reported this before. */
+  id: string;
+  mistake: Mistake;
+  mistake_key: string;
+  source: Source;
+  kept: Report | undefined;
+}
+
+export interface Reported {
+  reply: ReportMistakeReply;
+  is_new: boolean;
+}
+
+export type ReportMistake = (
+  member: SignedInMember,
+  key: RecipeKey,
+  sent: SentReport,
+) => Promise<Reported>;
+
+/**
+ * Takes a member's report that a source was read wrong. Their household's recipe is put right at
+ * once. The source is put right only if a new reading bears the report out, or a second member has
+ * reported the same. The same report sent again while the AI works waits for that answer.
+ */
+export function mistakeReporter(options: SourceReaderOptions): ReportMistake {
+  const { database, clock } = options;
+  const readings = new Map<string, Promise<void>>();
+
+  /** Keeps the report and puts the household's own recipe right. Call it inside a transaction. */
+  function keepReport({ member, key, id, mistake, mistake_key, kept }: Reporting): void {
+    if (kept) return;
+    const now_ms = clock.now().getTime();
+    insertReport(database, key, { id, mistake_key, member_id: member.id, now_ms });
+    const { current_version } = getRecipe(database, key);
+    const content = correctedCopy(current_version.content, mistake);
+    if (!content) return;
+    addCurrentVersion(database, key, {
+      ...{ id: randomUUID(), content, change_summary: summaryOf(mistake), made_by: 'member' },
+      ...{ made_from_version_id: current_version.id, member_id: member.id, now_ms },
+    });
+  }
+
+  /** Has the source read again, and does what the answer says. */
+  async function readAgain(reporting: Reporting): Promise<void> {
+    const { member, key, id, mistake, source } = reporting;
+    const findLine = (outcome: RereadOutcome) =>
+      outcome.kind === 'recipe'
+        ? findBorneOut(mistake, source.content, outcome.content)
+        : undefined;
+    let is_kept = false;
+    const use = {
+      ...{ member, kind: 'report' as const },
+      writeFirst() {
+        keepReport(reporting);
+        is_kept = true;
+      },
+      isSiteOnly: (outcome: RereadOutcome) => findLine(outcome) !== undefined,
+    };
+    let line: Ingredient | undefined;
+    try {
+      line = findLine(await useAi(options, use, () => rereadSource(options, source)));
+    } catch (error) {
+      // The report stays, as one whose source could not be read again.
+      if (is_kept && error instanceof ReplyError) return;
+      throw error;
+    }
+    if (line) putRight(database, reporting, line);
+    else setNotConfirmed(database, key.household_id, id);
+  }
+
+  return async (member, key, sent) => {
+    const { source, reporting, is_copy_fine } = prepare(database, member, key, sent);
+    const { kept, id, mistake, mistake_key } = reporting;
+    const reading_key = `${key.household_id} ${key.recipe_id} ${mistake_key}`;
+    let reading = readings.get(reading_key);
+    if (!reading && (!kept || kept.outcome === 'not_read')) {
+      checkFits(mistake, source.content);
+      if (isReportedElsewhere(database, { source_id: source.source_id, mistake_key }, member)) {
+        database.transaction(() => {
+          keepReport(reporting);
+          writeRight(database, reporting, reportedLine(mistake));
+        });
+      } else {
+        reading = readAgain(reporting).finally(() => readings.delete(reading_key));
+        readings.set(reading_key, reading);
+      }
+    }
+    await reading;
+    checkStillInHousehold(database, member);
+    const recipe = getRecipe(database, key);
+    const outcome = findOutcome(database, key.household_id, id) ?? 'not_read';
+    const message = `${copyWords(kept !== undefined, is_copy_fine)} ${OUTCOME_WORDS[outcome]}`;
+    return { reply: { outcome, message, recipe }, is_new: !kept };
+  };
+}
+
+/** Reads what a report is about, or refuses it. */
+function prepare(
+  database: Database,
+  member: SignedInMember,
+  key: RecipeKey,
+  { id, mistake }: SentReport,
+): { source: Source; reporting: Reporting; is_copy_fine: boolean } {
+  const recipe = getRecipe(database, key);
+  const source = findReportable(database, recipe);
+  const mistake_key = mistakeKey(mistake);
+  const kept = findReport(database, key, { id, mistake_key });
+  if (kept && (kept.recipe_id !== key.recipe_id || kept.mistake_key !== mistake_key)) {
+    throw new ReplyError(409, 'That id belongs to another report.');
+  }
+  const reporting = { member, key, id: kept?.id ?? id, mistake, mistake_key, source, kept };
+  const is_copy_fine = !correctedCopy(recipe.current_version.content, mistake);
+  return { source, reporting, is_copy_fine };
+}
+
+function findReportable(database: Database, recipe: Recipe): Source {
+  const source = recipe.source && findSource(database, recipe.source.source_id);
+  if (!source) {
+    throw new ReplyError(409, 'This recipe did not come from a link. Fork it to change it.');
+  }
+  if (source.is_hidden) {
+    const words = 'The shared recipe was taken off the site on request. Fork yours to change it.';
+    throw new ReplyError(410, words);
+  }
+  return source;
+}
+
+function putRight(database: Database, reporting: Reporting, line: Ingredient): void {
+  database.transaction(() => writeRight(database, reporting, line));
+}
+
+/** Corrects the source as it is now, and closes every report of the mistake. */
+function writeRight(
+  database: Database,
+  { source: { source_id }, mistake, mistake_key }: Reporting,
+  line: Ingredient,
+): void {
+  const source = findSource(database, source_id);
+  const content = source && correctedSource(source.content, mistake, line);
+  if (content) correctSource(database, source_id, content);
+  confirmReports(database, { source_id, mistake_key });
+}
+
+function summaryOf({ kind, ingredient_name }: Mistake): string {
+  return kind === 'missed_ingredient'
+    ? `Added ${ingredient_name}, which the import missed`
+    : `Corrected the amount of ${ingredient_name}`;
+}
+
+function copyWords(is_reported_before: boolean, is_copy_fine: boolean): string {
+  if (is_reported_before) return 'Your household has reported this before.';
+  return is_copy_fine ? 'Your own recipe needed no change.' : 'Your own recipe is corrected.';
+}
+
+const OUTCOME_WORDS: Record<ReportOutcome, string> = {
+  confirmed: 'The shared recipe is corrected too.',
+  not_confirmed:
+    'The original was read again and did not bear this out, so the shared recipe stays as it was.',
+  not_read:
+    'The original could not be read again just now, so the shared recipe stays as it was. Send the report again later to have it read.',
+};

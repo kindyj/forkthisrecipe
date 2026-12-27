@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { addMember, mailedToken, type TestMember } from '../testing/members.ts';
 import { ADAS_CLAIMS, signInWithGoogle, standInGoogle } from '../testing/google.ts';
 import { ADAS_ITEM, standInKroger } from '../testing/kroger.ts';
+import { MISSED, send } from '../testing/mistake-reports.ts';
 import { PANCAKES } from '../testing/recipe-ports.ts';
 import { importLink, typeRecipe, VIDEO_URL } from '../testing/recipes.ts';
 import { startTestServer, type TestServer } from '../testing/test-server.ts';
@@ -142,6 +143,24 @@ const CASES: WriteCase[] = [
       });
       const body = { state: kroger.states.at(-1), code: 'a-code' };
       return () => ada.api('POST', '/kroger/trips/finish', body);
+    },
+  },
+  {
+    name: 'reporting a mistake',
+    failing_write: /^UPDATE recipes SET current_version_id/,
+    async prepare({ ada }) {
+      const recipe = await importLink(ada);
+      return () => send(ada, recipe, MISSED);
+    },
+  },
+  {
+    name: 'reporting a mistake a second time',
+    failing_write: /^UPDATE mistake_reports SET outcome = 'confirmed'/,
+    async prepare({ server, ada }) {
+      const eve = addMember(server, 'eve@example.test');
+      await send(eve, await importLink(eve), MISSED);
+      const recipe = await importLink(ada);
+      return () => send(ada, recipe, MISSED);
     },
   },
   {

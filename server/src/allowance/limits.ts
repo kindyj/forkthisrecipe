@@ -45,7 +45,8 @@ export function readStanding(
     ? { tier: 'beta' as const, uses_allowed: limits.beta_uses_per_day, window: day }
     : { tier: 'free' as const, uses_allowed: limits.free_uses_per_month, window: utcMonth(now_ms) };
 
-  const own_uses = countUses(database, window, 'member_id = ? AND tier = ?', member.id, tier);
+  const own_condition = 'member_id = ? AND tier = ? AND is_site_only = 0';
+  const own_uses = countUses(database, window, own_condition, member.id, tier);
   const uses_left = Math.max(0, uses_allowed - own_uses);
   if (uses_left === 0) {
     return { tier, uses_allowed, uses_left, renews_at_ms: window.ends_at_ms, spent: 'own' };

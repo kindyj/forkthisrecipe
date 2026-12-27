@@ -76,7 +76,17 @@ export function RecipeScreen() {
           label={`Cookings (${times_cooked})`}
           tone="plain"
         />
-        {source && !source.is_hidden && <ShareButton source_id={source.source_id} />}
+        {source && !source.is_hidden && (
+          <>
+            <LinkButton
+              href={`/recipes/${id}/report-mistake`}
+              label="Report a mistake"
+              tone="plain"
+            />
+            <Quiet>For something the site got wrong when it read the original.</Quiet>
+            <ShareButton source_id={source.source_id} />
+          </>
+        )}
         <RemoveRecipe recipe_id={id} />
       </RecipeText>
     </Page>

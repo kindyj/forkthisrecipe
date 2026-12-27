@@ -145,12 +145,13 @@ const RECIPE_BOX_ROWS = `
   INSERT INTO sources VALUES ('s', 'web', 'https://example.com/', 'T', NULL, NULL, '{}', 0, 1, 'c');
   INSERT INTO removal_requests VALUES ('q', 's', 'mine', NULL, 1);
   INSERT INTO beta_testers VALUES ('ada@example.test', 1);
-  INSERT INTO ai_uses VALUES ('u', 'c', 'beta', 'link', 1, 'model', 1, 1);
+  INSERT INTO ai_uses VALUES ('u', 'c', 'beta', 'link', 1, 'model', 1, 1, 0);
   BEGIN;
   INSERT INTO recipes VALUES ('h', 'r', 's', 'v', 1, 'c');
   INSERT INTO recipe_versions VALUES ('h', 'v', 'r', 1, '{}', NULL, 'import', 1, 'c', NULL);
   INSERT INTO cookings VALUES ('h', 'k', 'r', 'v', 1, 0, 'fine', 'a', 'b', 'open', 'v', 'c');
   INSERT INTO version_checks VALUES ('h', 'v', 'r', '{}', 1);
+  INSERT INTO mistake_reports VALUES ('h', 'm', 'r', 'k', 'not_read', 1, 'c');
   COMMIT;`;
 
 test("deleting a member keeps the household's recipes and the site's rows, without the name", () => {
@@ -165,6 +166,7 @@ test("deleting a member keeps the household's recipes and the site's rows, witho
     ['recipes', 'added_by_member_id'],
     ['recipe_versions', 'made_by_member_id'],
     ['cookings', 'logged_by_member_id'],
+    ['mistake_reports', 'reported_by_member_id'],
   ]) {
     assert.deepEqual(database.all(`SELECT ${column} AS member FROM ${table}`), [
       Object.assign(Object.create(null), { member: null }),
@@ -179,8 +181,14 @@ test("deleting a household deletes its recipes, and the site's rows stay", () =>
   database.run('DELETE FROM households');
 
   const rowCount = (table: string) => database.all(`SELECT 1 FROM ${table}`).length;
-  const box_tables = ['recipes', 'recipe_versions', 'cookings', 'version_checks'];
-  assert.deepEqual(box_tables.map(rowCount), [0, 0, 0, 0]);
+  const box_tables = [
+    'recipes',
+    'recipe_versions',
+    'cookings',
+    'version_checks',
+    'mistake_reports',
+  ];
+  assert.deepEqual(box_tables.map(rowCount), [0, 0, 0, 0, 0]);
   const site_tables = ['sources', 'removal_requests', 'beta_testers', 'ai_uses'];
   assert.deepEqual(site_tables.map(rowCount), [1, 1, 1, 1]);
 });

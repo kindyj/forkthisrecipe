@@ -11,8 +11,10 @@ import { householdRoutes } from './households/routes.ts';
 import { krogerRoutes } from './kroger/routes.ts';
 import { landingRoutes } from './landing/routes.ts';
 import type { Ports } from './ports/index.ts';
+import { mistakeReportRoutes } from './mistake-reports/routes.ts';
 import { recipeRoutes } from './recipes/routes.ts';
 import { ReplyError } from './reply-error.ts';
+import { videoSlots } from './sources/index.ts';
 import { sourceRoutes } from './sources/routes.ts';
 import { webExportRoutes } from './web-export.ts';
 
@@ -50,11 +52,15 @@ export function createApp({
   app.use('/api', healthRoutes(ports));
   app.use('/api', authRoutes({ ...ports, public_url, countAttempt, log_error }));
   app.use('/api', householdRoutes({ ...ports, public_url, countAttempt }));
-  const recipe_options = { ...ports, public_url, countAttempt, allowance_limits, log_error };
+  const recipe_options = {
+    ...{ ...ports, public_url, countAttempt, allowance_limits, log_error },
+    video_slots: videoSlots(),
+  };
   app.use('/api', allowanceRoutes(recipe_options));
   app.use('/api', sourceRoutes(recipe_options));
   app.use('/api', recipeRoutes(recipe_options));
   app.use('/api', cookingRoutes(recipe_options));
+  app.use('/api', mistakeReportRoutes(recipe_options));
   app.use('/api', krogerRoutes(recipe_options));
   app.use('/api', (_request, response) => {
     response.status(404).json({ error: 'Not found.' });

@@ -6,7 +6,7 @@ import { AiSentError, type AiSpend, type Database, type Ports } from '../ports/i
 import { ReplyError } from '../reply-error.ts';
 import { readStanding, type AllowanceLimits, type Standing } from './limits.ts';
 
-export type UseKind = 'link' | 'text' | 'cooking' | 'check';
+export type UseKind = 'link' | 'text' | 'cooking' | 'check' | 'report';
 
 export interface AllowanceOptions extends Pick<Ports, 'database' | 'clock'> {
   allowance_limits: AllowanceLimits;
@@ -38,6 +38,15 @@ export class AiFailedError extends ReplyError {
   }
 }
 
+interface Use<Outcome> {
+  member: SignedInMember;
+  kind: UseKind;
+  /** Writes that are kept if the use can be taken, and are not made if it cannot. */
+  writeFirst?: () => void;
+  /** Whether what came back counts for the site's day only, and not for the member. */
+  isSiteOnly?: (outcome: Outcome) => boolean;
+}
+
 /**
  * Asks the AI on a member's behalf and counts it as one use. The use is taken before asking, so that
  * requests sent together cannot pass the limit, and given back unless the AI may have been paid.
@@ -45,7 +54,7 @@ export class AiFailedError extends ReplyError {
  */
 export async function useAi<Outcome extends { spend: AiSpend }>(
   { database, clock, allowance_limits, log_error }: AllowanceOptions,
-  { member, kind }: { member: SignedInMember; kind: UseKind },
+  { member, kind, writeFirst, isSiteOnly = () => false }: Use<Outcome>,
   ask: () => Promise<Outcome>,
 ): Promise<Outcome> {
   const now_ms = clock.now().getTime();
@@ -53,6 +62,7 @@ export async function useAi<Outcome extends { spend: AiSpend }>(
     checkStillInHousehold(database, member);
     const standing = readStanding(database, allowance_limits, { member, now_ms });
     if (standing.spent) throw new OutOfAllowanceError(standing, now_ms);
+    writeFirst?.();
     return takeUse(database, { member_id: member.id, tier: standing.tier, kind, now_ms });
   });
 
@@ -67,6 +77,9 @@ export async function useAi<Outcome extends { spend: AiSpend }>(
     throw new AiFailedError();
   }
   recordSpend(database, use_id, outcome.spend);
+  if (isSiteOnly(outcome)) {
+    database.run('UPDATE ai_uses SET is_site_only = 1 WHERE id = ?', use_id);
+  }
   return outcome;
 }
 

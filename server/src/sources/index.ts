@@ -7,4 +7,6 @@ export {
   type ReadSource,
   type SourceReaderOptions,
 } from './reading.ts';
-export { findCredit, hiddenPageCondition } from './sources.ts';
+export { rereadSource, type RereadOutcome } from './rereading.ts';
+export { correctSource, findCredit, findSource, hiddenPageCondition } from './sources.ts';
+export { videoSlots } from './video-slots.ts';
