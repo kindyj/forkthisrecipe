@@ -17,7 +17,10 @@ import {
 import { KrogerScreen } from './index.ts';
 
 const product = (upc: string, description: string, size_text: string | null = null) =>
-  ({ upc, description, brand: 'Kroger', size_text }) satisfies KrogerProduct;
+  ({
+    ...{ upc, description, brand: 'Kroger', size_text },
+    ...{ picture_url: null, at_store: null },
+  }) satisfies KrogerProduct;
 const PLAIN_FLOUR = product('1', 'Kroger® All Purpose  Flour', '5 lb');
 const RYE_FLOUR = product('2', 'Rye Flour', '2 lb');
 const SALT = product('3', 'Iodized Salt');
@@ -89,6 +92,7 @@ test('sends what was chosen, and leaves for Kroger in the same tab', async () =>
         { upc: '2', quantity: 1 },
         { upc: '3', quantity: 1 },
       ],
+      modality: 'PICKUP',
       returns_to: 'website',
     },
   ]);

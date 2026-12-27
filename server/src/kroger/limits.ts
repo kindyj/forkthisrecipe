@@ -6,6 +6,8 @@ const HOUR_MS = 60 * 60 * 1000;
 
 /** How many times an hour a member may have a recipe's ingredients looked for. */
 const MEMBER_SEARCHES_PER_HOUR = 10;
+/** How many times an hour a member may look for stores near a ZIP code. */
+const MEMBER_STORE_SEARCHES_PER_HOUR = 10;
 /** How many trips an hour a member may start, and so how many codes are traded for them. */
 const MEMBER_TRIP_STARTS_PER_HOUR = 10;
 /** Each trip is finished once, so the limit on starts is reached first. */
@@ -15,6 +17,8 @@ const MEMBER_TRIP_FINISHES_PER_HOUR = 20;
  * when its day starts, so two of these together stay below that.
  */
 const SITE_TERMS_PER_DAY = 4500;
+/** How many times the whole site looks for stores in a UTC day. Kroger allows 1,600. */
+const SITE_STORE_SEARCHES_PER_DAY = 700;
 /** How many times the whole site adds to a cart in a UTC day. Kroger allows 5,000. */
 const SITE_CART_CALLS_PER_DAY = 2000;
 
@@ -63,6 +67,21 @@ export function searchLimits(clock: Clock): (member_id: string, terms: number) =
   return (member_id, terms) => {
     member_searches.check(member_id);
     site_terms.add(terms);
+    member_searches.add(member_id);
+  };
+}
+
+/** Counts a member's search for stores, or answers 429 when either limit is reached. */
+export function storeSearchLimits(clock: Clock): (member_id: string) => void {
+  const member_searches = memberHour(clock, MEMBER_STORE_SEARCHES_PER_HOUR);
+  const site_searches = siteDay(clock, {
+    limit: SITE_STORE_SEARCHES_PER_DAY,
+    words: 'This site has looked for Kroger stores as often as it can today. Try again tomorrow.',
+  });
+
+  return (member_id) => {
+    member_searches.check(member_id);
+    site_searches.add(1);
     member_searches.add(member_id);
   };
 }

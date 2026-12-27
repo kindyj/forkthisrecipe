@@ -5,6 +5,7 @@ import {
   cookingSchema,
   krogerProductsSchema,
   krogerSetupSchema,
+  krogerStoresSchema,
   krogerTripEndSchema,
   krogerTripSchema,
   logCookingReplySchema,
@@ -21,9 +22,12 @@ import {
   type CookingList,
   type EditCookingRequest,
   type ImportRecipeRequest,
+  type FindKrogerProductsRequest,
+  type FindKrogerStoresRequest,
   type FinishKrogerTripRequest,
   type KrogerProducts,
   type KrogerSetup,
+  type KrogerStores,
   type KrogerTrip,
   type KrogerTripEnd,
   type LogCookingReply,
@@ -71,7 +75,13 @@ export interface RecipeApi {
   /** Whether the server can add to a Kroger cart. */
   getKrogerSetup(): Promise<KrogerSetup>;
   /** Has the server look for each ingredient of a version at Kroger. It can take most of a minute. */
-  findKrogerProducts(recipe_id: string, version_id: string): Promise<KrogerProducts>;
+  findKrogerProducts(
+    recipe_id: string,
+    version_id: string,
+    at: FindKrogerProductsRequest,
+  ): Promise<KrogerProducts>;
+  /** Has the server ask Kroger for the stores near a ZIP code. */
+  findKrogerStores(near: FindKrogerStoresRequest): Promise<KrogerStores>;
   /** Answers with Kroger's page, where the member signs in and agrees. */
   startKrogerTrip(starting: StartKrogerTripRequest): Promise<KrogerTrip>;
   /** Finishes a trip this member started, with what Kroger sent the browser back with. */
@@ -156,10 +166,12 @@ export function recipeCalls({ call, callSignedIn }: Callers): RecipeApi {
     },
 
     getKrogerSetup: () => read(krogerSetupSchema, callSignedIn('GET', '/kroger/setup')),
-    findKrogerProducts: (recipe_id, version_id) =>
+    findKrogerStores: (near) =>
+      read(krogerStoresSchema, callSignedIn('POST', '/kroger/stores', near)),
+    findKrogerProducts: (recipe_id, version_id, at) =>
       read(
         krogerProductsSchema,
-        callSignedIn('POST', `${versionPath(recipe_id, version_id)}/kroger-products`),
+        callSignedIn('POST', `${versionPath(recipe_id, version_id)}/kroger-products`, at),
       ),
     startKrogerTrip: (starting) =>
       read(krogerTripSchema, callSignedIn('POST', '/kroger/trips', starting)),

@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 
 import {
+  findKrogerProductsRequestSchema,
+  findKrogerStoresRequestSchema,
   finishKrogerTripRequestSchema,
   startKrogerTripRequestSchema,
   type KrogerSetup,
@@ -15,6 +17,7 @@ import { parseBody } from '../reply-error.ts';
 import { cartCalls, tripFinishes, tripStarts } from './limits.ts';
 import { returnAddress, tripFinisher } from './returning.ts';
 import { productFinder } from './searching.ts';
+import { storeFinder } from './stores.ts';
 import { mergeItems, startTrip } from './trips.ts';
 
 /** Where Kroger sends the browser back to. The site's application at Kroger must name it exactly. */
@@ -41,6 +44,7 @@ export function krogerRoutes(options: KrogerOptions): Router {
 
   const redirect_uri = `${public_url}/api${CALLBACK_PATH}`;
   const findProducts = productFinder({ ...options, kroger });
+  const findStores = storeFinder({ ...options, kroger });
   const cart_calls = cartCalls(clock);
   const trip_starts = tripStarts(clock);
   const finishTrip = tripFinisher({
@@ -52,11 +56,21 @@ export function krogerRoutes(options: KrogerOptions): Router {
   });
 
   router.post(
+    '/kroger/stores',
+    signedIn(options, async ({ id }, { body }, response) => {
+      const { zip_code } = parseBody(findKrogerStoresRequestSchema, body);
+      response.json(await findStores(id, zip_code));
+    }),
+  );
+
+  router.post(
     '/recipes/:recipe_id/versions/:version_id/kroger-products',
-    signedIn(options, async ({ id, household_id }, { params }, response) => {
+    signedIn(options, async ({ id, household_id }, { params, body }, response) => {
       const key = { household_id, recipe_id: String(params.recipe_id) };
       const { content } = getVersion(database, key, String(params.version_id));
-      response.json(await findProducts(id, content.ingredients));
+      const { store_id } = parseBody(findKrogerProductsRequestSchema, body ?? {});
+      const { ingredients } = content;
+      response.json(await findProducts({ member_id: id, ingredients, store_id }));
     }),
   );
 

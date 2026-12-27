@@ -72,7 +72,7 @@ export function tripFinisher(options: FinishOptions) {
 /** Uses the customer's token for this one request, and keeps it nowhere. */
 async function addItems(
   { kroger, cart_calls, redirect_uri, log_error }: FinishOptions,
-  { code_verifier, items }: Trip,
+  { code_verifier, items, modality }: Trip,
   { code, error: refusal }: Omit<FinishKrogerTripRequest, 'state'>,
 ): Promise<Omit<KrogerTripEnd, 'recipe_id'>> {
   if (refusal === 'access_denied') return { outcome: 'declined', items_count: null };
@@ -93,7 +93,7 @@ async function addItems(
   // Counted only now, so that a code Kroger does not take uses up nothing.
   cart_calls.add(1);
   try {
-    await kroger.addToCart(customer_token, items);
+    await kroger.addToCart(customer_token, { items, modality: modality ?? undefined });
   } catch (error) {
     log_error(error);
     const outcome = error instanceof KrogerRefusedError ? 'not_added' : 'unsure';

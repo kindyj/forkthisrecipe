@@ -143,6 +143,11 @@ export async function openScreen(
       container.all
         .filter(({ nodeName }) => nodeName === 'IMG')
         .map(({ attributes }) => ({ words: attributes.get('alt'), src: attributes.get('src') })),
+    /** How each picture is fitted into its place, where that is said. */
+    pictureFits: () =>
+      container.all
+        .filter(({ nodeName }) => nodeName === 'IMG')
+        .map(({ attributes }) => attributes.get('data-resize-mode')),
     /** The frames themselves. One that is made anew starts its page again. */
     frameElements: () => container.all.filter(({ nodeName }) => nodeName === 'IFRAME'),
     requests,

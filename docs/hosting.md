@@ -82,7 +82,7 @@ Adding ingredients to a Kroger cart needs these two. **Both are set** (setting n
 | `KROGER_CLIENT_ID`     | The client id of the site's production application at Kroger, "Fork This Recipe". |
 | `KROGER_CLIENT_SECRET` | Secret. Belongs to that id. Set it with `scripts/set-key.ps1 Kroger`.             |
 
-- **The application at Kroger must have `https://forkthisrecipe.com/api/kroger/callback` as its redirect URI,** and the Products and Cart APIs. The server names that address from `PUBLIC_URL`, and it must match exactly.
+- **The application at Kroger must have `https://forkthisrecipe.com/api/kroger/callback` as its redirect URI,** and the Products, Cart and Locations APIs. Without Locations, choosing a store answers that the stores could not be looked for, and the rest works. The server names that address from `PUBLIC_URL`, and it must match exactly.
 - **The owner enters the secret:** `pwsh -NoProfile -File scripts/set-key.ps1 Kroger`, which asks for it at a hidden prompt.
 
 Reading recipes with AI needs these. `GEMINI_API_KEY` and `ADMIN_EMAILS` are set (setting names read 2026-12-25) and the others are left at their defaults; `scripts/deploy.sh` does not check them.

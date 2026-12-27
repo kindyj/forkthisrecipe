@@ -55,8 +55,14 @@ export function useWindowDimensions() {
 }
 
 /** Only says which picture it is: react-native-web fetches one through the browser's `Image`. */
-export function Image({ source, alt }: { source: { uri: string }; alt: string }) {
-  return <img src={source.uri} alt={alt} />;
+export function Image({ source, alt, resizeMode }: ShownImage) {
+  return <img src={source.uri} alt={alt} data-resize-mode={resizeMode} />;
+}
+
+interface ShownImage {
+  source: { uri: string };
+  alt: string;
+  resizeMode?: string;
 }
 
 /** What an iPhone app handed to the system: the texts to share, and the addresses to open. */

@@ -1,3 +1,8 @@
+import {
+  krogerModalitySchema,
+  krogerStoreIdSchema,
+  type KrogerModality,
+} from '@forkthisrecipe/shared';
 import { createContext, useContext, useSyncExternalStore } from 'react';
 import { Platform } from 'react-native';
 
@@ -28,6 +33,9 @@ export interface Services {
    * kept on the device because the link in the sign-up mail opens another tab.
    */
   wanted_source_id: KeptChoice<string>;
+  /** Kroger's id for the store chosen on this device, or '' for none. The server keeps none. */
+  kroger_store_id: KeptChoice<string>;
+  kroger_modality: KeptChoice<KrogerModality>;
   /** What the page that finishes a trip to Kroger leaves for the next page to say. */
   kroger_trip_end: KrogerTripEndHolder;
 }
@@ -78,15 +86,30 @@ export function createServices({
       first_value: '',
       read: (text) => (/^[0-9a-f-]{36}$/.test(text) ? text : undefined),
     }),
+    kroger_store_id: createKeptChoice<string>({
+      storage,
+      key: 'kroger_store_id',
+      first_value: '',
+      read: (text) => krogerStoreIdSchema.safeParse(text).data,
+    }),
+    kroger_modality: createKeptChoice<KrogerModality>({
+      storage,
+      key: 'kroger_modality',
+      // As Kroger's own is. The page shows it chosen before anything is added.
+      first_value: 'PICKUP',
+      read: (text) => krogerModalitySchema.safeParse(text).data,
+    }),
     kroger_trip_end: createKrogerTripEndHolder(),
   };
 }
 
 /** Reads what this device kept: the choices first, since the session decides when to show a screen. */
 export async function loadKept(services: Services): Promise<void> {
-  const { theme_name, wanted_source_id, session } = services;
+  const { theme_name, wanted_source_id, kroger_store_id, kroger_modality, session } = services;
   await theme_name.load();
   await wanted_source_id.load();
+  await kroger_store_id.load();
+  await kroger_modality.load();
   await session.load();
 }
 

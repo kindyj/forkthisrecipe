@@ -81,7 +81,9 @@ test('finishing a trip adds the items with the sign-in it brought back, and keep
     recipe_id,
   });
 
-  assert.deepEqual(kroger.added, [{ customer_token: 'a-customer-token', items }]);
+  assert.deepEqual(kroger.added, [
+    { customer_token: 'a-customer-token', items, modality: undefined },
+  ]);
   const [{ code_verifier = '', ...grant } = {}] = kroger.grants;
   assert.deepEqual(grant, { code, redirect_uri });
   assert.match(code_verifier, /^[\w-]{43}$/);

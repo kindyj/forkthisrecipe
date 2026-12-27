@@ -11,6 +11,8 @@ One word for each concept, the same in the schema, the API, the code and the scr
 | **trip to Google**  | One sign-in with Google, from the press of the button until the member who started it is back and it is finished. Its secrets serve once. | OAuth flow, handshake        |
 | **trip to Kroger**  | One adding of products to a member's Kroger cart, from the press of the button until the browser is back.                                 | Kroger order, checkout       |
 | **product**         | Something Kroger sells, in Kroger's own words. A member chooses one for an ingredient.                                                    | item, match                  |
+| **store**           | A Kroger shop a member chose on one device, which alone keeps its id. Prices and stock are from it.                                       | location, shop               |
+| **modality**        | How a member gets what is in their Kroger cart. Kroger's word: the screens say "pickup or delivery".                                      | fulfilment, shipping         |
 | **sign-up**         | An email address and password waiting for the mailed link. There is no member until it is opened.                                         | registration, pending user   |
 | **session**         | One signed-in device. Its bearer token is shown once, at sign-in.                                                                         | login, device                |
 | **invitation**      | A mailed link that moves the member with that address into the household.                                                                 | invite, request              |

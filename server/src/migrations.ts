@@ -256,6 +256,11 @@ const KROGER_TRIPS = `
   ) STRICT;
 `;
 
+/** Pickup or delivery, for the ten minutes of a trip. Null is a trip whose page did not ask. */
+const KROGER_TRIP_MODALITY = `
+  ALTER TABLE kroger_trips ADD COLUMN modality TEXT CHECK (modality IN ('PICKUP', 'DELIVERY'));
+`;
+
 /** Add to the end. A migration that has reached the live site is never edited or moved. */
 export const MIGRATIONS = [
   ACCOUNTS_AND_HOUSEHOLDS,
@@ -264,6 +269,7 @@ export const MIGRATIONS = [
   VERSION_CHECKS,
   VERSIONS_MADE_FROM,
   KROGER_TRIPS,
+  KROGER_TRIP_MODALITY,
 ];
 
 const versionRowSchema = z.object({ user_version: z.int() });

@@ -10,11 +10,15 @@ import {
   pasteRecipeRequestSchema,
   recipeContentSchema,
   removalRequestSchema,
+  findKrogerProductsRequestSchema,
+  findKrogerStoresRequestSchema,
   finishKrogerTripRequestSchema,
   startKrogerTripRequestSchema,
   type AiAllowance,
   type Cooking,
   type KrogerProduct,
+  type KrogerProductAtStore,
+  type KrogerStore,
   type KrogerTripEnd,
   type Recipe,
   type RecipeContent,
@@ -104,6 +108,10 @@ export function smallRecipeBox() {
 
     /** What Kroger has for each ingredient, by its name. While undefined, Kroger is not set up. */
     kroger: undefined as Record<string, KrogerProduct[]> | undefined,
+    /** The stores near every ZIP code. */
+    kroger_stores: [] as KrogerStore[],
+    /** What a store says of a product, by its number. Kroger knows no other store than these. */
+    kroger_shelves: {} as Record<string, Record<string, KrogerProductAtStore>>,
     /** How many of a recipe's ingredients are looked for at Kroger. */
     kroger_limit: 40,
     /** How a trip to Kroger ends, or the server's refusal to finish it. */
@@ -234,7 +242,7 @@ export function smallRecipeBox() {
       const { items, next_cursor } = page(box.cookings.filter(({ recipe_id }) => recipe_id === id));
       return Response.json({ cookings: items, next_cursor });
     }
-    if (action === 'kroger-products') return findAtKroger(recipe, part_id);
+    if (action === 'kroger-products') return findAtKroger(recipe, part_id, body);
     if (part === 'versions' && action === 'check') return checkSent(recipe, part_id);
     if (part === 'versions' && method === 'POST') {
       const { made_from_version_id, ...sent } = addVersionRequestSchema.parse(body);
@@ -302,6 +310,10 @@ export function smallRecipeBox() {
 
   function answerKroger(kind: string, part: string | undefined, body: unknown) {
     if (kind === 'setup') return Response.json({ is_set_up: box.kroger !== undefined });
+    if (kind === 'stores') {
+      findKrogerStoresRequestSchema.parse(body);
+      return Response.json({ stores: box.kroger_stores });
+    }
     if (part === 'finish') {
       finishKrogerTripRequestSchema.parse(body);
       const { kroger_end } = box;
@@ -311,14 +323,24 @@ export function smallRecipeBox() {
     return Response.json({ address: KROGER_PAGE }, { status: 201 });
   }
 
-  function findAtKroger(recipe: KeptRecipe, version_id: string | undefined) {
+  function findAtKroger(recipe: KeptRecipe, version_id: string | undefined, body: unknown) {
+    const { store_id } = findKrogerProductsRequestSchema.parse(body ?? {});
+    const shelf = store_id === undefined ? undefined : box.kroger_shelves[store_id];
+    const is_store_refused = store_id !== undefined && shelf === undefined;
+    const productsFor = (name: string) =>
+      (is_store_refused ? [] : (box.kroger?.[name] ?? [])).map((product) => ({
+        ...product,
+        at_store: shelf?.[product.upc] ?? null,
+      }));
     const { ingredients = [] } = recipe.versions.find(({ id }) => id === version_id)?.content ?? {};
     return Response.json({
       ingredients: ingredients.slice(0, box.kroger_limit).map((ingredient) => ({
         ...ingredient,
-        products: box.kroger?.[ingredient.name] ?? [],
+        products: productsFor(ingredient.name),
+        is_name_too_short: ingredient.name.length < 3,
       })),
       not_searched: ingredients.slice(box.kroger_limit).map(({ name }) => name),
+      is_store_refused,
     });
   }
 
