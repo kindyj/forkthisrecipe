@@ -25,10 +25,10 @@ import {
   type SourceReaderOptions,
 } from '../sources/index.ts';
 import {
-  checkFits,
   correctedCopy,
   correctedSource,
   findBorneOut,
+  findMisfit,
   mistakeKey,
   reportedLine,
 } from './mistakes.ts';
@@ -74,7 +74,7 @@ export type ReportMistake = (
  */
 export function mistakeReporter(options: SourceReaderOptions): ReportMistake {
   const { database, clock } = options;
-  const readings = new Map<string, Promise<void>>();
+  const readings = new Map<string, Promise<boolean>>();
 
   /** Keeps the report and puts the household's own recipe right. Call it inside a transaction. */
   function keepReport({ member, key, id, mistake, mistake_key, kept }: Reporting): void {
@@ -90,8 +90,8 @@ export function mistakeReporter(options: SourceReaderOptions): ReportMistake {
     });
   }
 
-  /** Has the source read again, and does what the answer says. */
-  async function readAgain(reporting: Reporting): Promise<void> {
+  /** Has the source read again, and does what the answer says. Gives whether it bore the report out. */
+  async function readAgain(reporting: Reporting): Promise<boolean> {
     const { member, key, id, mistake, source } = reporting;
     const findLine = (outcome: RereadOutcome) =>
       outcome.kind === 'recipe'
@@ -106,16 +106,20 @@ export function mistakeReporter(options: SourceReaderOptions): ReportMistake {
       },
       isSiteOnly: (outcome: RereadOutcome) => findLine(outcome) !== undefined,
     };
-    let line: Ingredient | undefined;
+    let outcome: RereadOutcome;
     try {
-      line = findLine(await useAi(options, use, () => rereadSource(options, source)));
+      outcome = await useAi(options, use, () => rereadSource(options, source));
     } catch (error) {
       // The report stays, as one whose source could not be read again.
-      if (is_kept && error instanceof ReplyError) return;
+      if (is_kept && error instanceof ReplyError) return false;
       throw error;
     }
+    // The words were read, and the video that may hold the recipe could not be.
+    if (outcome.kind === 'unwatched') return false;
+    const line = findLine(outcome);
     if (line) putRight(database, reporting, line);
     else setNotConfirmed(database, key.household_id, id);
+    return line !== undefined;
   }
 
   return async (member, key, sent) => {
@@ -124,7 +128,8 @@ export function mistakeReporter(options: SourceReaderOptions): ReportMistake {
     const reading_key = `${key.household_id} ${key.recipe_id} ${mistake_key}`;
     let reading = readings.get(reading_key);
     if (!reading && (!kept || kept.outcome === 'not_read')) {
-      checkFits(mistake, source.content);
+      const misfit = findMisfit(mistake, source.content);
+      if (misfit) throw misfit;
       if (isReportedElsewhere(database, { source_id: source.source_id, mistake_key }, member)) {
         database.transaction(() => {
           keepReport(reporting);
@@ -135,11 +140,12 @@ export function mistakeReporter(options: SourceReaderOptions): ReportMistake {
         readings.set(reading_key, reading);
       }
     }
-    await reading;
+    const is_borne_out = await reading;
     checkStillInHousehold(database, member);
     const recipe = getRecipe(database, key);
     const outcome = findOutcome(database, key.household_id, id) ?? 'not_read';
-    const message = `${copyWords(kept !== undefined, is_copy_fine)} ${OUTCOME_WORDS[outcome]}`;
+    const words = is_borne_out && outcome === 'not_read' ? NOT_TAKEN : OUTCOME_WORDS[outcome];
+    const message = `${copyWords(kept !== undefined, is_copy_fine)} ${words}`;
     return { reply: { outcome, message, recipe }, is_new: !kept };
   };
 }
@@ -179,15 +185,21 @@ function putRight(database: Database, reporting: Reporting, line: Ingredient): v
   database.transaction(() => writeRight(database, reporting, line));
 }
 
-/** Corrects the source as it is now, and closes every report of the mistake. */
+/**
+ * Corrects the source and closes every report of the mistake. The source's limits, and whether the
+ * report fits it, are checked again as it is now. One that cannot take the line, or is hidden by
+ * now, stays as it is, and so does the report. Call it inside a transaction.
+ */
 function writeRight(
   database: Database,
   { source: { source_id }, mistake, mistake_key }: Reporting,
   line: Ingredient,
 ): void {
   const source = findSource(database, source_id);
-  const content = source && correctedSource(source.content, mistake, line);
-  if (content) correctSource(database, source_id, content);
+  if (!source || source.is_hidden || findMisfit(mistake, source.content)) return;
+  const content = correctedSource(source.content, mistake, line);
+  if (!content) return;
+  correctSource(database, source_id, content);
   confirmReports(database, { source_id, mistake_key });
 }
 
@@ -209,3 +221,7 @@ const OUTCOME_WORDS: Record<ReportOutcome, string> = {
   not_read:
     'The original could not be read again just now, so the shared recipe stays as it was. Send the report again later to have it read.',
 };
+
+/** For a report that a reading bore out, where the source could not take the line by then. */
+const NOT_TAKEN =
+  'The original was read again and bears this out, but the shared recipe could not take the correction.';

@@ -42,30 +42,34 @@ export function mistakeKey(mistake: Mistake): string {
   ]);
 }
 
-/** Refuses a report of something the source does not get wrong as it is now. */
-export function checkFits(mistake: Mistake, { ingredients }: RecipeContent): void {
+/** Why a source cannot take a report as it is now, or undefined if it can. */
+export function findMisfit(
+  mistake: Mistake,
+  { ingredients }: RecipeContent,
+): ReplyError | undefined {
   const named = ingredients.filter(isNamed(mistake.ingredient_name));
   if (mistake.kind === 'missed_ingredient') {
-    if (named.length === 0) {
-      checkRoom(ingredients, 'The shared recipe');
-      return;
-    }
-    throw new ReplyError(
+    if (named.length === 0) return findNoRoom(ingredients, 'The shared recipe');
+    return new ReplyError(
       409,
       'The shared recipe lists that ingredient. Report its amount instead.',
     );
   }
   if (isSame(mistake.read_quantity_text, mistake.quantity_text)) {
-    throw new ReplyError(400, 'mistake.quantity_text: That is the amount the shared recipe gives.');
+    return new ReplyError(
+      400,
+      'mistake.quantity_text: That is the amount the shared recipe gives.',
+    );
   }
   if (!named.some((line) => isSame(line.quantity_text, mistake.read_quantity_text))) {
-    throw new ReplyError(409, 'The shared recipe does not say that any more. Open it again.');
+    return new ReplyError(409, 'The shared recipe does not say that any more. Open it again.');
   }
+  return undefined;
 }
 
-function checkRoom({ length }: Ingredient[], whose: string): void {
-  if (length < MAX_INGREDIENTS) return;
-  throw new ReplyError(409, `${whose} has ${MAX_INGREDIENTS} ingredients, and can hold no more.`);
+function findNoRoom({ length }: Ingredient[], whose: string): ReplyError | undefined {
+  if (length < MAX_INGREDIENTS) return undefined;
+  return new ReplyError(409, `${whose} has ${MAX_INGREDIENTS} ingredients, and can hold no more.`);
 }
 
 /** The ingredient as a member reports it. */
@@ -133,7 +137,8 @@ export function correctedCopy(content: RecipeContent, mistake: Mistake): RecipeC
       : -1;
   const index = exact_index === -1 ? ingredients.findIndex(isIt) : exact_index;
   if (index === -1 && mistake.kind === 'missed_ingredient') {
-    checkRoom(ingredients, 'Your recipe');
+    const no_room = findNoRoom(ingredients, 'Your recipe');
+    if (no_room) throw no_room;
     return { ...content, ingredients: [...ingredients, reportedLine(mistake)] };
   }
   const line = ingredients[index];

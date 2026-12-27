@@ -4,7 +4,13 @@ import { test } from 'node:test';
 import type { Mistake } from '@forkthisrecipe/shared';
 
 import { EGGS, FLOUR, line, MISSED, SALT, WRONG, withLines } from '../testing/mistake-reports.ts';
-import { checkFits, correctedCopy, correctedSource, findBorneOut, mistakeKey } from './mistakes.ts';
+import {
+  correctedCopy,
+  correctedSource,
+  findBorneOut,
+  findMisfit,
+  mistakeKey,
+} from './mistakes.ts';
 
 const SOURCE = withLines(FLOUR, SALT);
 
@@ -30,17 +36,19 @@ test('two reports are of the same mistake however they are typed, and of no othe
 });
 
 test('a report has to be of something the source gets wrong now', () => {
-  checkFits(MISSED, SOURCE);
-  checkFits(WRONG, SOURCE);
+  assert.equal(findMisfit(MISSED, SOURCE), undefined);
+  assert.equal(findMisfit(WRONG, SOURCE), undefined);
   const refused: [Mistake, RegExp][] = [
     [{ ...MISSED, ingredient_name: 'Flour' }, /lists that ingredient/],
     [{ ...WRONG, quantity_text: '200g' }, /the amount the shared recipe gives/],
     [{ ...WRONG, read_quantity_text: '100 g' }, /does not say that any more/],
     [{ ...WRONG, ingredient_name: 'butter' }, /does not say that any more/],
   ];
-  for (const [mistake, words] of refused) assert.throws(() => checkFits(mistake, SOURCE), words);
+  for (const [mistake, words] of refused) {
+    assert.match(findMisfit(mistake, SOURCE)?.message ?? '', words);
+  }
   const full = withLines(...Array.from({ length: 200 }, (_, index) => line('', `herb ${index}`)));
-  assert.throws(() => checkFits(MISSED, full), /can hold no more/);
+  assert.match(findMisfit(MISSED, full)?.message ?? '', /can hold no more/);
   assert.throws(() => correctedCopy(full, MISSED), /can hold no more/);
 });
 

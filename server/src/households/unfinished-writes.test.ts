@@ -2,10 +2,11 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 
+import { AiNotSetUpError } from '../ports/index.ts';
 import { addMember, mailedToken, type TestMember } from '../testing/members.ts';
 import { ADAS_CLAIMS, signInWithGoogle, standInGoogle } from '../testing/google.ts';
 import { ADAS_ITEM, standInKroger } from '../testing/kroger.ts';
-import { MISSED, send } from '../testing/mistake-reports.ts';
+import { EGGS, MISSED, rereadAs, send, withLines } from '../testing/mistake-reports.ts';
 import { PANCAKES } from '../testing/recipe-ports.ts';
 import { importLink, typeRecipe, VIDEO_URL } from '../testing/recipes.ts';
 import { startTestServer, type TestServer } from '../testing/test-server.ts';
@@ -14,6 +15,8 @@ interface WriteCase {
   name: string;
   /** The write that fails, after others have been made. */
   failing_write: RegExp;
+  /** Tables that are rightly written before the wait that the failing write follows. */
+  written_before_wait?: string[];
   /** Makes what the request needs, and returns the request. */
   prepare(members: {
     server: TestServer;
@@ -164,6 +167,20 @@ const CASES: WriteCase[] = [
     },
   },
   {
+    name: 'correcting a source after a new reading',
+    failing_write: /^UPDATE mistake_reports SET outcome = 'confirmed'/,
+    written_before_wait: ['ai_uses'],
+    async prepare({ server, ada }) {
+      const recipe = await importLink(ada);
+      server.recipe_ai.read = async () => {
+        throw new AiNotSetUpError();
+      };
+      await send(ada, recipe, MISSED);
+      rereadAs(server, withLines(EGGS));
+      return () => send(ada, recipe, MISSED);
+    },
+  },
+  {
     name: 'asking for a removal',
     failing_write: /^UPDATE sources SET is_hidden/,
     async prepare({ server, ada }) {
@@ -174,12 +191,14 @@ const CASES: WriteCase[] = [
   },
 ];
 
-function everyRow({ database }: TestServer) {
-  const tables = database.all("SELECT name FROM sqlite_schema WHERE type = 'table'");
+function everyRow({ database }: TestServer, left_out: string[]) {
+  const tables = database
+    .all("SELECT name FROM sqlite_schema WHERE type = 'table'")
+    .filter(({ name }) => !left_out.includes(String(name)));
   return tables.map(({ name }) => [name, database.all(`SELECT * FROM ${String(name)}`)]);
 }
 
-for (const { name, failing_write, prepare } of CASES) {
+for (const { name, failing_write, written_before_wait = [], prepare } of CASES) {
   test(`${name} leaves nothing half-done when a write fails`, async (t) => {
     const kroger = standInKroger();
     const server = await startTestServer({ google: standInGoogle(), kroger });
@@ -187,7 +206,7 @@ for (const { name, failing_write, prepare } of CASES) {
     const ada = addMember(server, 'ada@example.test');
     const bob = addMember(server, 'bob@example.test', ada.household_id);
     const send = await prepare({ server, kroger, ada, bob });
-    const before = everyRow(server);
+    const before = everyRow(server, written_before_wait);
     server.database.interrupt(failing_write, () => {
       throw new Error('the disk is full');
     });
@@ -195,6 +214,6 @@ for (const { name, failing_write, prepare } of CASES) {
     assert.equal((await send()).status, 500);
 
     assert.match(String(server.logged_errors[0]), /the disk is full/);
-    assert.deepEqual(everyRow(server), before);
+    assert.deepEqual(everyRow(server, written_before_wait), before);
   });
 }

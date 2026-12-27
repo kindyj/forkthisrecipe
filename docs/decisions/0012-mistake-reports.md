@@ -16,11 +16,11 @@ On whose allowance the new reading is counted against, a comment on issue #11, 2
 
 `POST /api/recipes/:recipe_id/mistake-reports`, signed in, takes `reportMistakeRequestSchema` and answers 201 or 200 with `reportMistakeReplySchema`: the `outcome`, a `message` to show as it is, and the Recipe. It can take as long as an import.
 
-| `outcome`       | What happened                                                                                                |
-| --------------- | ------------------------------------------------------------------------------------------------------------ |
-| `confirmed`     | The new reading bore the report out, or a second member had reported the same. The source is corrected       |
-| `not_confirmed` | The original was read again and did not bear the report out. Only the household's own recipe has changed     |
-| `not_read`      | The original could not be read again. Only the household's own recipe has changed. Sent again, it is retried |
+| `outcome`       | What happened                                                                                                                                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `confirmed`     | The new reading bore the report out, or a second member had reported the same. The source is corrected                                                                                           |
+| `not_confirmed` | The original was read again and did not bear the report out. Only the household's own recipe has changed                                                                                         |
+| `not_read`      | The original could not be read again, or it bore the report out and the source could not take the correction by then. Only the household's own recipe has changed. Sent again, it is tried again |
 
 | Status | When                                                                                                                                                                                                         |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -38,6 +38,8 @@ On whose allowance the new reading is counted against, a comment on issue #11, 2
 - **A web page is read again only at the source's own address.** If that leads elsewhere by now, the outcome is `not_read`.
 - **A reading bears a report out** when it gives the ingredient with the reported amount, and, for a wrong amount, no longer the old one. A missed ingredient reported without an amount needs only to be there. Letter case, spacing and how a fraction is typed do not count. If the reading has no ingredient of exactly that name, one counts whose name has all the words of the other, such as "unsalted butter" for "butter", unless the source lists it already as another ingredient.
 - **Only the reported line of the source changes,** and in the words of the new reading, whatever else that reading says differently. When a second report confirms it, it is the ingredient and amount as the member typed them.
+- **The source's limits and the report's fit are checked again when the correction is written,** in the same transaction, against the source as it is then. If it cannot take the line, or was taken off the site meanwhile, it stays as it is and the report is `not_read`, with a message that says so. That one of the three outcomes leaves the report open: sent again, it is checked against the source first, and refused in words or read. The use still goes by what the reading found, so it is the site's.
+- **A post whose video could not be watched** has not been read again, so the report is `not_read`. Its words were paid for, so it is the reporter's use.
 - **"The same mistake"** is the same kind, ingredient, wrong amount and right amount, compared as above but with no allowance for a longer name.
 - **"A second member independently"** is somebody else, in another household, whose account is still there. Members of one household share the copy, so their reports are one. Such a second report needs no reading and is nobody's use.
 - **A household has one report for each mistake in a recipe.** Sent again, it gives the outcome it has, and asks the AI again only after `not_read`.

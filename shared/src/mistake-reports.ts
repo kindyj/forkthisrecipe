@@ -29,7 +29,8 @@ export const reportMistakeRequestSchema = z.object({ id: z.uuid(), mistake: mist
 
 /**
  * `confirmed`: the source is corrected. `not_confirmed`: it was read again and the mistake was not
- * found. `not_read`: it could not be read again.
+ * found. `not_read`: it could not be read again, or the source could not take the correction by then.
+ * Sent again, such a report is tried again.
  */
 export const reportOutcomeSchema = z.enum(['confirmed', 'not_confirmed', 'not_read']);
 

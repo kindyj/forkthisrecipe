@@ -79,11 +79,14 @@ export function findCredit(database: Database, source_id: string): Credit | unde
   return { source_id, kind, url, title, creator_name, creator_url, is_hidden };
 }
 
-/** Changes what a source says, for its public page and for later imports. No saved copy changes. */
+/**
+ * Changes what a source says, for its public page and for later imports. No saved copy changes.
+ * It throws rather than keep what could not be read back.
+ */
 export function correctSource(database: Database, source_id: string, content: RecipeContent): void {
   database.run(
     'UPDATE sources SET content = ? WHERE id = ?',
-    ...[JSON.stringify(content), source_id],
+    ...[JSON.stringify(recipeContentSchema.parse(content)), source_id],
   );
 }
 

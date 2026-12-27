@@ -155,6 +155,7 @@ A **use** is one thing the AI is asked to do: read a link the site had not read,
 | `beta`  | A member whose address is a beta tester's   | `BETA_USES_PER_DAY`, 20 unless set, each UTC day    |
 | `free`  | Everybody else                              | `FREE_USES_PER_MONTH`, 5 unless set, each UTC month |
 
+- **Reading a source again for a mistake report is a use too,** of the member's or of the site's only. See `0012-mistake-reports.md`.
 - **The site has a limit too:** `SITE_USES_PER_DAY`, 300 unless set, for everybody but admins together, each UTC day.
 - Uses are counted for each tier apart, so a new beta tester starts with none used.
 - A use is taken before the AI is asked, so requests sent together cannot pass the limit. It is given back if the AI did no work: no connection was made, or the AI answered with an error status such as 429 or 500. Otherwise it may have been paid for, so it counts: also when the AI times out, loses the connection, or answers something of no use or "not a recipe".
