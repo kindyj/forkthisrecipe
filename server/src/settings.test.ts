@@ -50,8 +50,15 @@ test('the public address loses a slash at its end, so that a path can follow it'
   assert.equal(parseSettings({ PUBLIC_URL: 'https://a.test/' }).public_url, 'https://a.test');
 });
 
-for (const address of ['', 'forkthisrecipe.com', 'ftp://a.test', 'https://a.test/?q=1']) {
-  test(`refuses "${address}" as the public address, naming the setting`, () => {
+for (const address of [
+  '',
+  'forkthisrecipe.com',
+  'ftp://a.test',
+  'https://a.test/?q=1',
+  'https://a.test/a b',
+  'https://a.test\nSitemap:',
+]) {
+  test(`refuses ${JSON.stringify(address)} as the public address, naming the setting`, () => {
     assert.throws(() => parseSettings({ PUBLIC_URL: address }), /PUBLIC_URL/);
   });
 }

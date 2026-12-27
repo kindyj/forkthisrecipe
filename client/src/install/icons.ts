@@ -13,6 +13,8 @@ export const icon_svg = readFileSync(new URL('assets/app-icon.svg', client_url),
 const MASKABLE_SCALE = 0.8;
 
 export const ICONS = [
+  // The iPhone app's icon, and the picture on its launch screen.
+  { file: 'assets/images/icon.png', side_px: 1024, mark_scale: 1 },
   { file: 'public/icon-192.png', side_px: 192, mark_scale: 1 },
   { file: 'public/icon-512.png', side_px: 512, mark_scale: 1 },
   { file: 'public/icon-maskable-512.png', side_px: 512, mark_scale: MASKABLE_SCALE },

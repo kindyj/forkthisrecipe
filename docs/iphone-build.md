@@ -56,4 +56,4 @@ No build has finished, so these are unproven. A build started without prompts on
 - The exact questions and their order.
 - That Apple accepts the upload.
 
-The icon is still the one from the Expo template. Replace `client/assets/images/icon.png` before the app goes to App Review.
+The icon and the launch screen's picture are `client/assets/images/icon.png`, which `npm run icons --workspace client` draws from `client/assets/app-icon.svg`. No build has shown them on a phone.
