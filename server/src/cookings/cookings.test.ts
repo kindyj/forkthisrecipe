@@ -1,32 +1,16 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { test, type TestContext } from 'node:test';
+import { test } from 'node:test';
 
-import {
-  cookingListSchema,
-  cookingSchema,
-  logCookingReplySchema,
-  type LogCookingReply,
-} from '@forkthisrecipe/shared';
+import { cookingSchema, logCookingReplySchema, type LogCookingReply } from '@forkthisrecipe/shared';
 
 import { ATTEMPT_LIMITS } from '../auth/index.ts';
 import { AiNotSetUpError } from '../ports/index.ts';
+import { cookingsOf, start } from '../testing/cooking-server.ts';
 import { addMember, type TestMember } from '../testing/members.ts';
 import { slowDown, SPEND } from '../testing/recipe-ports.ts';
 import { cook, cookingOf, readRecipe, refusalOf, typeRecipe } from '../testing/recipes.ts';
 import { startTestServer, TEST_LIMITS } from '../testing/test-server.ts';
-
-async function start(t: TestContext) {
-  const server = await startTestServer();
-  t.after(server.stop);
-  const ada = addMember(server, 'ada@example.test');
-  return { server, ada, recipe: await typeRecipe(ada) };
-}
-
-async function cookingsOf(member: TestMember, { id }: { id: string }, query = '') {
-  const response = await member.api('GET', `/recipes/${id}/cookings${query}`);
-  return cookingListSchema.parse(await response.json());
-}
 
 async function edit(member: TestMember, { cooking }: LogCookingReply, fields: object) {
   const response = await member.api('PATCH', `/cookings/${cooking.id}`, fields);
@@ -240,51 +224,6 @@ for (const [name, path, status] of [
 
     const versions = server.database.all('SELECT id FROM recipe_versions');
     assert.equal(versions.length, path === 'recipe' ? 0 : 1);
-  });
-}
-
-for (const { does, revise, status, version_outcome } of [
-  { does: 'writes a version', revise: null, status: 404, version_outcome: null },
-  {
-    does: 'finds nothing to change',
-    revise: async () => ({ kind: 'no_change' as const, spend: SPEND }),
-    status: 201,
-    version_outcome: 'no_change_found',
-  },
-  {
-    does: 'fails',
-    revise: async () => {
-      throw new Error('it answered 500');
-    },
-    status: 201,
-    version_outcome: 'ai_failed',
-  },
-]) {
-  test(`a cooking put back with another version while the AI works, and the AI ${does}`, async (t) => {
-    const { server, ada, recipe } = await start(t);
-    const { content } = recipe.current_version;
-    const by_hand = { id: randomUUID(), content, change_summary: 'Again' };
-    await ada.api('POST', `/recipes/${recipe.id}/versions`, by_hand);
-    const path = `/recipes/${recipe.id}/cookings`;
-    const sent = cookingOf(recipe, { change_note: 'Half the salt' });
-    const answer = revise ?? server.recipe_ai.revise;
-    server.recipe_ai.revise = async (...asked) => {
-      await ada.api('DELETE', `/cookings/${sent.id}`);
-      await ada.api('POST', path, { ...sent, version_id: by_hand.id, change_note: null });
-      return answer(...asked);
-    };
-
-    const response = await ada.api('POST', path, sent);
-
-    assert.equal(response.status, status);
-    const [cooking] = (await cookingsOf(ada, recipe)).cookings;
-    assert.deepEqual([cooking?.version_id, cooking?.new_version_id], [by_hand.id, null]);
-    assert.equal((await readRecipe(ada, recipe)).versions.length, 2);
-    if (version_outcome !== null) {
-      const reply = logCookingReplySchema.parse(await response.json());
-      assert.equal(reply.version_outcome, version_outcome);
-      assert.deepEqual(reply.cooking, cooking);
-    }
   });
 }
 
