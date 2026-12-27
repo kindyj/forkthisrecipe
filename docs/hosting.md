@@ -75,12 +75,12 @@ Signing in with Google needs these two. Both are set (setting names read 2026-12
 - **The owner enters the secret:** `pwsh -NoProfile -File scripts/set-key.ps1 Google`, which asks for it at a hidden prompt. How Google shows and replaces a secret: https://support.google.com/cloud/answer/15549257, read 2026-12-22.
 - **Before the id is set, the website's client at Google must have `https://forkthisrecipe.com/google-sign-in` as an authorised redirect URI.** The server names that address from `PUBLIC_URL`, and it must match exactly.
 
-Adding ingredients to a Kroger cart needs these two. **Neither is set yet** (2026-12-25), and `scripts/deploy.sh` does not check them. With either one missing the feature is hidden, and with only one missing the server names it in the log as it starts.
+Adding ingredients to a Kroger cart needs these two. **Both are set** (setting names read 2026-12-27), and `scripts/deploy.sh` does not check them. No add to a real cart has been tried yet (#56). With either one missing the feature is hidden, and with only one missing the server names it in the log as it starts.
 
-| Setting                | What it is                                                                         |
-| ---------------------- | ---------------------------------------------------------------------------------- |
-| `KROGER_CLIENT_ID`     | Not yet set. The client id of the site's production application at Kroger.         |
-| `KROGER_CLIENT_SECRET` | Not yet set. Secret. Belongs to that id. Set it with `scripts/set-key.ps1 Kroger`. |
+| Setting                | What it is                                                                        |
+| ---------------------- | --------------------------------------------------------------------------------- |
+| `KROGER_CLIENT_ID`     | The client id of the site's production application at Kroger, "Fork This Recipe". |
+| `KROGER_CLIENT_SECRET` | Secret. Belongs to that id. Set it with `scripts/set-key.ps1 Kroger`.             |
 
 - **The application at Kroger must have `https://forkthisrecipe.com/api/kroger/callback` as its redirect URI,** and the Products and Cart APIs. The server names that address from `PUBLIC_URL`, and it must match exactly.
 - **The owner enters the secret:** `pwsh -NoProfile -File scripts/set-key.ps1 Kroger`, which asks for it at a hidden prompt.
