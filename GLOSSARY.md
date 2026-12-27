@@ -38,4 +38,5 @@ One word for each concept, the same in the schema, the API, the code and the scr
 | **allowance**       | How many uses a member has in a day or month, by their tier: admin, beta or free.                                                         | quota, plan, balance         |
 | **beta tester**     | An email address an admin has given the larger allowance.                                                                                 | tester, early user           |
 | **admin**           | A member whose address the server's settings name. No limit on uses; chooses the beta testers.                                            | owner, superuser, staff      |
+| **mistake report**  | A member saying that a source was read wrong: an ingredient was missed, or an amount is wrong.                                            | correction, complaint, flag  |
 | **removal request** | Somebody asking for a source to be taken off the site. It is hidden at once.                                                              | takedown, report             |

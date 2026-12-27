@@ -13,6 +13,7 @@ How recipes, versions, cookings, sources and the AI allowance work on the server
 - **A next-time note is open until a member marks it done or dismisses it.** It never changes a version.
 - **A public page shows a source only,** never a household's versions, cookings or typed recipes. The website already serves its page for `/r/<source_id>`, which is where the screen belongs.
 - **Anybody can have a source removed.** It is hidden at once and nobody can import it again. Households that saved it keep their copies and the credit.
+- **A source can be corrected** after a member reports that it was read wrong. The route, and how its use is counted, are in `0012-mistake-reports.md`.
 
 ## Rules for every route
 

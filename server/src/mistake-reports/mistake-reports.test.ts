@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
+import { setTimeout as wait } from 'node:timers/promises';
 
 import { ATTEMPT_LIMITS } from '../auth/index.ts';
+import { MAX_VIDEOS_AT_ONCE } from '../sources/video-slots.ts';
 import { addMember } from '../testing/members.ts';
 import {
   EGGS,
@@ -18,6 +20,7 @@ import {
   WRONG,
   withLines,
 } from '../testing/mistake-reports.ts';
+import { POST_URL, RECIPE, startWithPost } from '../testing/post-server.ts';
 import { PANCAKES, slowDown } from '../testing/recipe-ports.ts';
 import {
   importLink,
@@ -217,4 +220,37 @@ test('reports are limited for each address', async (t) => {
     assert.equal((await send(ada, typed, MISSED)).status, 409);
   }
   assert.match(await refusalOf(send(ada, typed, MISSED), 429), /Too many attempts/);
+});
+
+test('two mistakes put right at the same time are both put right', async (t) => {
+  const { server, ada, recipe } = await startWithImport(t);
+  const bob = addMember(server, 'bob@example.test');
+  const bobs = await importLink(bob);
+  rereadAs(server, withLines(line('300 g', 'flour'), EGGS));
+  slowDown(server.recipe_ai);
+  const reported = await Promise.all([report(ada, recipe, MISSED), report(bob, bobs, WRONG)]);
+  assert.deepEqual(
+    reported.map(({ outcome }) => outcome),
+    ['confirmed', 'confirmed'],
+  );
+  assert.equal(server.recipe_ai.asked.length, 2);
+  assert.deepEqual(await sharedLines(server, recipe), [line('300 g', 'flour'), SALT, EGGS]);
+});
+
+test('a reading for a report has no place among the videos beyond those of imports', async (t) => {
+  const { server, ada } = await startWithPost(t);
+  const recipe = await importLink(ada, POST_URL);
+  const bob = addMember(server, 'bob@example.test');
+  const reads: (() => void)[] = [];
+  server.recipe_ai.read = () => new Promise((resolve) => reads.push(() => resolve(RECIPE)));
+  const imports = Array.from({ length: MAX_VIDEOS_AT_ONCE }, (_, index) =>
+    importLink(bob, `https://www.instagram.com/p/AbC-1234${index}`),
+  );
+  while (reads.length < MAX_VIDEOS_AT_ONCE) await wait(5);
+
+  assert.equal((await report(ada, recipe, WRONG)).outcome, 'not_read');
+
+  assert.equal(reads.length, MAX_VIDEOS_AT_ONCE);
+  for (const letGo of reads) letGo();
+  await Promise.all(imports);
 });
