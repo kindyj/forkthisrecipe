@@ -1,6 +1,7 @@
 import type { Household } from '@forkthisrecipe/shared';
 
-import { noContent, type RecordedRequest } from './recorded-server';
+import type { RecordedRequest } from './recorded-server';
+import { answerHousehold } from './small-household';
 import { smallRecipeBox } from './small-recipe-box';
 
 export const MEMBER_ID = '7d3f0c52-6a0e-4a53-9a55-0f6a4a0f7b11';
@@ -13,7 +14,7 @@ const HOUSEHOLD: Household = {
 
 /**
  * Stands in for `fetch` where a screen reads again: it keeps a household and its recipe
- * box, and answers as the server does, without its checks.
+ * box, and answers as the server does, without most of its checks.
  */
 export function smallServer() {
   const requests: RecordedRequest[] = [];
@@ -34,7 +35,7 @@ export function smallServer() {
       const reply =
         server.failure?.() ??
         (await server.box.answer(request)) ??
-        answer(server.household, request);
+        answerHousehold(server.household, request);
       if (reply instanceof Error) throw reply;
       return reply;
     }) as typeof fetch,
@@ -45,8 +46,3 @@ export function smallServer() {
 }
 
 export const offline = () => new TypeError('Failed to fetch');
-
-function answer(household: Household, { method, url }: RecordedRequest): Response {
-  const is_household_read = method === 'GET' && new URL(url).pathname === '/api/household';
-  return is_household_read ? Response.json(household) : noContent();
-}
