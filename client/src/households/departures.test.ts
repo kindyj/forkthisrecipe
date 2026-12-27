@@ -161,3 +161,34 @@ test('a removal that gets an error keeps the member listed, to be tried again', 
   assert.ok(!text().includes(BOB.email));
   assert.equal(server.household.members[0]?.id, MEMBER_ID);
 });
+
+/** Another device removes Bob, or Bob leaves, and the screen reads the household again. */
+async function loseBob({ server, text, passTime }: Awaited<ReturnType<typeof openSection>>) {
+  server.household.members = server.household.members.filter(({ id }) => id !== BOB.id);
+  await passTime(30_000);
+  assert.ok(!text().includes(BOB.email));
+}
+
+test('a confirmation closes when its member goes, and does not pass to the next one', async () => {
+  const section = await openSection();
+  await section.press(REMOVE_BOB);
+  await loseBob(section);
+  assert.ok(!section.hasButton('Remove them'));
+  assert.deepEqual(section.server.writes(), []);
+});
+
+test('a confirmation stays with its member when one listed above them goes', async () => {
+  const section = await openSection();
+  await section.press(`Remove ${CAL.email}`);
+  await loseBob(section);
+  await section.press('Remove them');
+
+  assert.deepEqual(sent(section.server), [
+    ['DELETE', `/api/household/members/${CAL.id}`, 'Bearer token-1'],
+  ]);
+  assert.ok(!section.text().includes(CAL.email));
+  assert.deepEqual(
+    section.server.household.members.map(({ id }) => id),
+    [MEMBER_ID],
+  );
+});
