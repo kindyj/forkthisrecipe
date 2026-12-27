@@ -123,14 +123,14 @@ Logging a cooking answers `{ cooking, version_outcome, message }`. **The cooking
 - `next_time_state` is `none` without a next-time note and `open` with a new one. An edit that changes the note's words opens it again. The route for the state takes `open`, `done` or `dismissed`, so a tap can be undone.
 - `cooked_at_ms` is the moment and `utc_offset_mins` is how far the cook's clock was ahead of UTC (`-new Date().getTimezoneOffset()`), so the day can be shown as it was for them.
 
-| Status | Message                                                    | When                                                                                                                                        |
-| ------ | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| 404    | `That recipe is not in your recipe box.`                   | Listing                                                                                                                                     |
-| 404    | `That version is not in your recipe box.`                  | Logging: no such recipe, or the version is not one of its own                                                                               |
-| 404    | `That cooking is not in your recipe box.`                  | Editing and deleting. Also logging, if it was deleted while the AI worked, or deleted and put back with another version: no version is made |
-| 409    | `That id belongs to a cooking of another recipe.`          | Logging                                                                                                                                     |
-| 409    | `That cooking has no note for next time.`                  | Setting the state                                                                                                                           |
-| 409    | `You left the household before this was saved. Try again.` | Logging: the cooking is saved in the household that was left, no version                                                                    |
+| Status | Message                                                    | When                                                                                                                                                                 |
+| ------ | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 404    | `That recipe is not in your recipe box.`                   | Listing                                                                                                                                                              |
+| 404    | `That version is not in your recipe box.`                  | Logging: no such recipe, or the version is not one of its own                                                                                                        |
+| 404    | `That cooking is not in your recipe box.`                  | Editing and deleting. Also logging, if it was deleted while the AI worked, or if it was put back with another version and the AI wrote a new one: no version is made |
+| 409    | `That id belongs to a cooking of another recipe.`          | Logging                                                                                                                                                              |
+| 409    | `That cooking has no note for next time.`                  | Setting the state                                                                                                                                                    |
+| 409    | `You left the household before this was saved. Try again.` | Logging: the cooking is saved in the household that was left, no version                                                                                             |
 
 ## Sources, open to everybody
 
