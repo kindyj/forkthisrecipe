@@ -120,7 +120,8 @@ test('the privacy policy names everything that is collected, and why', () => {
     'the number that identifies your Google account, which we store',
     'when each member joined, and the address of each person invited and who invited them',
     'dates and times, your clock’s difference from UTC, verdicts and notes, and which member',
-    'the link, the original’s title, if it has one, its creator’s name and page, the recipe as rewritten by AI, and which member brought it in first',
+    'the link, the original’s title, if it has one, its creator’s name and page, the recipe as rewritten by AI, with ingredients and amounts corrected as members reported them, and which member brought it in first',
+    'Each mistake reported in a recipe from a link: what was reported, its outcome, when, and which member reported it',
     'The latest AI check of a version: its summary, its findings and when it was made',
     'Each use of the AI: who, when, what kind, the allowance and model, and the amount of text or video',
     'beta testers, which we may add before they sign up',
@@ -136,9 +137,9 @@ test('the privacy policy names everything that is collected, and why', () => {
 test('the privacy policy names everybody who receives something, and what Google keeps', () => {
   const phrases = [
     ...['Google Gemini', 'YouTube API Services', 'Microsoft Azure', 'Cloudflare', 'Resend'],
-    'the video link, the text of the web page, or the words and the video file of an Instagram or Facebook post, when you bring in a link; the text you paste',
-    'Facebook, if you bring in a Facebook link: the link.',
-    'Instagram, if you bring in an Instagram link: the link.',
+    'the video link, the text of the web page, or the words and the video file of an Instagram or Facebook post, when you bring in a link or report a mistake in a recipe from one; the text you paste',
+    'Facebook, if you bring in a Facebook link or report a mistake in a recipe from one: the link.',
+    'Instagram, if you bring in an Instagram link or report a mistake in a recipe from one: the link.',
     'a change note, that note and the recipe',
     'when you have a version checked, that version and an earlier one',
     'anything you write in the text or note is sent',
@@ -155,6 +156,7 @@ test('the privacy policy names everybody who receives something, and what Google
 test('the privacy policy says what is public', () => {
   const phrases = [
     'a page that anybody can open',
+    'the recipe as rewritten by AI, with ingredients and amounts corrected as members reported them',
     'the original’s title, if it has one, its creator’s name and page, and the link itself',
     'does not show who brought it in, or your versions, cookings or notes',
   ];
