@@ -176,14 +176,25 @@ test("another household's recipe cannot be reported on, or its copy changed", as
 
 test("a report's id means nothing in another household", async (t) => {
   const { server, ada, recipe } = await startWithImport(t);
+  const { read } = server.recipe_ai;
   const id = randomUUID();
-  await report(ada, recipe, MISSED, id);
+  server.recipe_ai.read = async () => {
+    throw new Error('it answered 500');
+  };
+  assert.equal((await report(ada, recipe, MISSED, id)).outcome, 'not_read');
+  server.recipe_ai.read = read;
   const eve = addMember(server, 'eve@example.test');
   const eves = await importLink(eve);
-  const response = await send(eve, eves, WRONG, id);
-  assert.equal(response.status, 201);
-  const kept = server.database.all('SELECT outcome FROM mistake_reports WHERE id = ?', id);
-  assert.equal(kept.length, 2);
+
+  assert.equal((await report(eve, eves, WRONG, id)).outcome, 'not_confirmed');
+
+  const outcomeIn = (household_id: string) =>
+    server.database.get(
+      'SELECT outcome FROM mistake_reports WHERE id = ? AND household_id = ?',
+      ...[id, household_id],
+    )?.outcome;
+  assert.equal(outcomeIn(ada.household_id), 'not_read');
+  assert.equal(outcomeIn(eve.household_id), 'not_confirmed');
 });
 
 test('a member who leaves while the AI works is not shown the recipe', async (t) => {
@@ -247,10 +258,10 @@ test('a reading for a report has no place among the videos beyond those of impor
     importLink(bob, `https://www.instagram.com/p/AbC-1234${index}`),
   );
   while (reads.length < MAX_VIDEOS_AT_ONCE) await wait(5);
+  server.recipe_ai.read = async () => RECIPE;
 
   assert.equal((await report(ada, recipe, WRONG)).outcome, 'not_read');
 
-  assert.equal(reads.length, MAX_VIDEOS_AT_ONCE);
   for (const letGo of reads) letGo();
   await Promise.all(imports);
 });

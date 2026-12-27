@@ -70,6 +70,14 @@ test('the same mistake in another source does not count', async (t) => {
   await report(ada, recipe, MISSED);
   assert.equal((await report(bob, bobs, MISSED)).outcome, 'not_confirmed');
   assert.deepEqual(await sharedLines(server, bobs), [FLOUR, SALT]);
+
+  // Nor does putting one source right close the reports on another.
+  const eve = addMember(server, 'eve@example.test');
+  assert.equal((await report(eve, await importLink(eve), MISSED)).outcome, 'confirmed');
+  assert.deepEqual(await sharedLines(server, bobs), [FLOUR, SALT]);
+  const eves = await importLink(eve, 'https://www.youtube.com/watch?v=anothervide');
+  assert.equal((await report(eve, eves, MISSED)).outcome, 'confirmed');
+  assert.deepEqual(await sharedLines(server, bobs), [FLOUR, SALT, EGGS]);
 });
 
 test('somebody of the same household is no second member', async (t) => {
