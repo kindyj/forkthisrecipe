@@ -4,11 +4,13 @@ import { test } from 'node:test';
 import type { KrogerProduct, KrogerProductAtStore, KrogerStore } from '@forkthisrecipe/shared';
 import { createElement } from 'react';
 
+import { SettingsScreen } from '../settings/index.ts';
 import {
   memoryStorage,
   offline,
   openScreen,
   PANCAKES,
+  refusal,
   smallBrowser,
   smallServer,
 } from '../testing/index.ts';
@@ -182,6 +184,7 @@ test('an ingredient with nothing for the chosen way is left out until the member
   const { text, press, hasButton } = await open(AT_STORE, server);
   assert.ok(text().includes('None of these is available for pickup now, so none was chosen.'));
   assert.ok(text().includes('Temporarily out of stock'));
+  assert.ok(!text().includes('Available for pickup'), text());
   // Nothing is known of the salt, which is no reason to leave it out.
   assert.ok(text().includes('Kroger does not say whether it is available for pickup.'), text());
   assert.ok(hasButton('Add 1 item to my Kroger cart'));
@@ -189,6 +192,96 @@ test('an ingredient with nothing for the chosen way is left out until the member
   assert.ok(hasButton(ADD));
   // The salt has no price, so there is nothing to add up.
   assert.ok(!text().includes('Estimate'));
+});
+
+test('says of a kept choice that it cannot be had the new way, and not that none was chosen', async () => {
+  const server = serverWithStore();
+  const pickup_only = says({ is_for_pickup: true, is_for_delivery: false });
+  server.box.kroger_shelves = { [STORE.id]: { 1: pickup_only, 2: pickup_only, 3: says({}) } };
+  const { text, press, hasButton } = await open(AT_STORE, server);
+  const none_words = 'None of these is available for delivery now, so none was chosen.';
+  const chosen_words = 'The product you chose is not available for delivery now.';
+  await press('flour: Rye Flour, Kroger gives no price., Available for pickup');
+  assert.ok(!text().includes('None of these') && !text().includes('The product you chose'));
+
+  await press('Delivery');
+  assert.ok(text().includes(chosen_words) && !text().includes(none_words), text());
+  assert.ok(hasButton(ADD));
+
+  await press('flour: leave it out');
+  assert.ok(text().includes(none_words) && !text().includes(chosen_words), text());
+  await press('flour: Plain Flour, Kroger gives no price., Not available for delivery');
+  assert.ok(text().includes(chosen_words) && !text().includes(none_words), text());
+});
+
+for (const [name, leave] of [
+  ['forgotten', ['Forget this store']],
+  [
+    'changed',
+    [
+      'Change store',
+      'Find stores',
+      'Kroger - Hill Road, KROGER, 1 Main St, Springfield, OH, 45501',
+    ],
+  ],
+] as const) {
+  test(`a store at which every search fails can be ${name}`, async () => {
+    const server = serverWithStore();
+    const { answer } = server.box;
+    server.box.answer = async (request) => {
+      const { store_id } = (request.body ?? {}) as { store_id?: string };
+      if (store_id === STORE.id) return refusal(503, 'Kroger could not be searched just now.');
+      return answer(request);
+    };
+    const { text, type, press, hasButton, device } = await open(AT_STORE, server);
+    assert.ok(text().includes('Kroger could not be searched just now.'));
+    assert.ok(text().includes('or forget it to carry on without a store'), text());
+    assert.ok(!text().includes('Prices and stock are from'));
+    assert.ok(hasButton('Try again') && hasButton('Change store'));
+    for (const label of leave) {
+      if (label === 'Find stores') await type('ZIP code', '45501');
+      await press(label);
+    }
+    assert.ok(hasButton(ADD), text());
+    assert.notEqual(device.get('kroger_store_id'), STORE.id);
+  });
+}
+
+test('without a store a failed search offers only to try again', async () => {
+  const server = serverWithStore();
+  server.failure = offline;
+  const { hasButton } = await open({}, server);
+  assert.ok(hasButton('Try again') && !hasButton('Choose a store'));
+});
+
+for (const is_website of [true, false]) {
+  for (const [name, presses] of [
+    ['signing out', ['Sign out']],
+    ['deleting the account', ['Delete my account', 'Delete it for good']],
+  ] as const) {
+    test(`${name} takes the store and pickup or delivery off the ${is_website ? 'browser' : 'iPhone'}`, async () => {
+      const kept = { ...AT_STORE, kroger_modality: 'DELIVERY', theme: 'light' };
+      const device = new Map<string, string>(Object.entries(kept));
+      const { press, services, session } = await openScreen(createElement(SettingsScreen), {
+        ...{ token: 'token-1', server: serverWithStore(), storage: memoryStorage(device) },
+        ...(is_website && { browser: smallBrowser() }),
+      });
+      assert.equal(services.kroger_store_id.get(), STORE.id);
+      for (const label of presses) await press(label);
+      assert.equal(session.getStatus(), 'signed_out');
+      assert.deepEqual([...device.keys()], ['theme']);
+      assert.equal(services.kroger_store_id.get(), '');
+      assert.equal(services.kroger_modality.get(), 'PICKUP');
+    });
+  }
+}
+
+test('a sign-in the server has ended takes them off the device too', async () => {
+  const server = serverWithStore();
+  server.failure = () => refusal(401, 'Sign in again.');
+  const { device, session } = await open(AT_STORE, server);
+  assert.equal(session.getStatus(), 'signed_out');
+  assert.ok(!device.has('kroger_store_id'));
 });
 
 test('forgetting the store takes it off the device, and searches as without one', async () => {

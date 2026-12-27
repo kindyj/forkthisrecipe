@@ -2,7 +2,7 @@ import type { KrogerModality, KrogerProduct, KrogerProducts } from '@forkthisrec
 import { StyleSheet, View } from 'react-native';
 
 import { Card, Quiet, Subheading } from '@/ui';
-import { atStoreWords, firstToGet, MODALITY_WORDS } from './at-store';
+import { atStoreWords, canGet, firstToGet, MODALITY_WORDS } from './at-store';
 import { Choice } from './choice';
 
 interface ProductChoiceProps {
@@ -16,14 +16,17 @@ interface ProductChoiceProps {
 /** The products found for one ingredient, of which one or none is chosen. */
 export function ProductChoice({ ingredient, modality, chosen_upc, onChoose }: ProductChoiceProps) {
   const { quantity_text, name, products } = ingredient;
+  const chosen = products.find(({ upc }) => upc === chosen_upc);
+  const way = MODALITY_WORDS[modality];
   const has_pictures = products.some(({ picture_url }) => picture_url !== null);
   return (
     <Card>
       <Subheading>{[quantity_text, name].filter(Boolean).join(' ')}</Subheading>
-      {!firstToGet(products, modality) && (
-        <Quiet>
-          {`None of these is available for ${MODALITY_WORDS[modality]} now, so none was chosen.`}
-        </Quiet>
+      {!chosen && !firstToGet(products, modality) && (
+        <Quiet>{`None of these is available for ${way} now, so none was chosen.`}</Quiet>
+      )}
+      {chosen && canGet(chosen, modality) === false && (
+        <Quiet>{`The product you chose is not available for ${way} now.`}</Quiet>
       )}
       <View role="radiogroup" aria-label={name} style={styles.choices}>
         {products.map((product, index) => (

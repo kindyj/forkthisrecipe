@@ -24,8 +24,12 @@ export function atStoreWords(at_store: KrogerProductAtStore, modality: KrogerMod
   ];
 }
 
+/** Kroger may send a promotion that is no lower than the regular price, which is no sale. */
+const isBelow = (promo_price_usd: number, regular_price_usd: number | null) =>
+  regular_price_usd === null || promo_price_usd < regular_price_usd;
+
 function priceWords({ regular_price_usd, promo_price_usd }: KrogerProductAtStore): string {
-  if (promo_price_usd !== null && promo_price_usd !== regular_price_usd) {
+  if (promo_price_usd !== null && isBelow(promo_price_usd, regular_price_usd)) {
     const regular_words =
       regular_price_usd === null ? '' : `, regular price ${usdWords(regular_price_usd)}`;
     return `On sale for ${usdWords(promo_price_usd)}${regular_words}`;
@@ -37,11 +41,21 @@ function availabilityWords(at_store: KrogerProductAtStore, modality: KrogerModal
   const way = MODALITY_WORDS[modality];
   const is_sold_so = isSoldFor(at_store, modality);
   if (is_sold_so === null) return `Kroger does not say whether it is available for ${way}.`;
-  return is_sold_so ? `Available for ${way}` : `Not available for ${way}`;
+  if (!is_sold_so) return `Not available for ${way}`;
+  return isSoldOut(at_store) ? `Not available for ${way} now` : `Available for ${way}`;
 }
+
+const isSoldOut = ({ stock_level }: KrogerProductAtStore) =>
+  stock_level === 'TEMPORARILY_OUT_OF_STOCK';
 
 const isSoldFor = (at_store: KrogerProductAtStore, modality: KrogerModality) =>
   modality === 'PICKUP' ? at_store.is_for_pickup : at_store.is_for_delivery;
+
+/** Whether the member can get a product in the chosen way now, or null when that is not known. */
+export function canGet({ at_store }: KrogerProduct, modality: KrogerModality): boolean | null {
+  if (!at_store) return null;
+  return isSoldOut(at_store) ? false : isSoldFor(at_store, modality);
+}
 
 /**
  * The first product the member can get in the chosen way, else the first of which that is not known.
@@ -51,13 +65,9 @@ export function firstToGet(
   products: KrogerProduct[],
   modality: KrogerModality,
 ): KrogerProduct | undefined {
-  const isSold = ({ at_store }: KrogerProduct) => at_store && isSoldFor(at_store, modality);
-  const in_stock = products.filter(
-    ({ at_store }) => at_store?.stock_level !== 'TEMPORARILY_OUT_OF_STOCK',
-  );
   return (
-    in_stock.find((product) => isSold(product)) ??
-    in_stock.find((product) => isSold(product) === null)
+    products.find((product) => canGet(product, modality)) ??
+    products.find((product) => canGet(product, modality) === null)
   );
 }
 
@@ -65,8 +75,11 @@ export function firstToGet(
 export function estimateUsd(products: KrogerProduct[]): number | undefined {
   let total_usd = 0;
   for (const { at_store } of products) {
-    const price_usd = at_store?.promo_price_usd ?? at_store?.regular_price_usd;
-    if (price_usd === undefined || price_usd === null) return undefined;
+    if (!at_store) return undefined;
+    const { regular_price_usd, promo_price_usd } = at_store;
+    const is_on_sale = promo_price_usd !== null && isBelow(promo_price_usd, regular_price_usd);
+    const price_usd = is_on_sale ? promo_price_usd : regular_price_usd;
+    if (price_usd === null) return undefined;
     total_usd += price_usd;
   }
   // To the cent, or adding 0.1 and 0.2 would show.

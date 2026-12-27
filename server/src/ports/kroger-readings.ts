@@ -71,8 +71,8 @@ function readPicture(images: unknown[]): string | null {
   const rankImage = ({ featured, perspective }: Record<string, unknown>) =>
     featured === true ? 0 : perspective === 'front' ? 1 : 2;
   const rankSize = ({ size }: Record<string, unknown>) =>
-    PICTURE_SIZES.includes(String(size))
-      ? PICTURE_SIZES.indexOf(String(size))
+    typeof size === 'string' && PICTURE_SIZES.includes(size)
+      ? PICTURE_SIZES.indexOf(size)
       : PICTURE_SIZES.length;
 
   const best_images = images

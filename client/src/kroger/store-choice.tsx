@@ -11,16 +11,18 @@ interface StoreChoiceProps {
   store_id: string;
   /** Known only until the page is left, since the device keeps the id alone. */
   store_name: string | undefined;
-  /** Whether Kroger does not know the kept store. */
-  is_refused: boolean;
+  /** How the last search went: Kroger may not know the kept store, or not have answered. */
+  search_end: 'answered' | 'store_refused' | 'failed';
   /** Undefined takes the store away. */
   onChoose: (store: KrogerStore | undefined) => void;
 }
 
 /** Which Kroger store the prices are from, and the ways to choose one, change it or forget it. */
-export function StoreChoice({ store_id, store_name, is_refused, onChoose }: StoreChoiceProps) {
+export function StoreChoice({ store_id, store_name, search_end, onChoose }: StoreChoiceProps) {
   const [is_choosing, setIsChoosing] = useState(false);
+  const is_refused = search_end === 'store_refused';
   const has_store = store_id !== '' && !is_refused;
+  const store_words = store_name ?? 'the Kroger store chosen on this device';
   const goWithout = () => {
     setIsChoosing(false);
     if (store_id !== '') onChoose(undefined);
@@ -32,9 +34,14 @@ export function StoreChoice({ store_id, store_name, is_refused, onChoose }: Stor
         {is_refused && (
           <Problem words="Kroger does not know the store that was chosen on this device. Choose one again, or carry on without a store." />
         )}
-        {has_store && (
+        {has_store && search_end === 'failed' && (
           <Paragraph>
-            {`Prices and stock are from ${store_name ?? 'the Kroger store chosen on this device'}. Your cart at Kroger is not told which store this is, so check the store and the prices there.`}
+            {`The search was at ${store_words}. You can change the store, or forget it to carry on without a store.`}
+          </Paragraph>
+        )}
+        {has_store && search_end === 'answered' && (
+          <Paragraph>
+            {`Prices and stock are from ${store_words}. Your cart at Kroger is not told which store this is, so check the store and the prices there.`}
           </Paragraph>
         )}
         {store_id === '' && (

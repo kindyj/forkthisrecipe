@@ -43,5 +43,10 @@ export function createKeptChoice<Value extends string>({
       change(new_value);
       await storage.write(key, new_value).catch(() => undefined);
     },
+    /** Takes the choice off the device. The first value holds at once. */
+    async forget(): Promise<void> {
+      change(first_value);
+      await storage.remove(key).catch(() => undefined);
+    },
   };
 }

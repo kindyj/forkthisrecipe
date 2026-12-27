@@ -24,7 +24,7 @@ const NOTHING_SAID = {
 test('reads what a store says of a product, with the numbers as they are', () => {
   assert.deepEqual(
     atStore({
-      fulfillment: { curbside: true, delivery: false, inStore: true, shipToHome: false },
+      fulfillment: { curbside: true, delivery: false, inStore: false, shipToHome: true },
       price: { regular: 2.29, promo: 1.995 },
       inventory: { stockLevel: 'TEMPORARILY_OUT_OF_STOCK' },
     }),
@@ -33,6 +33,17 @@ test('reads what a store says of a product, with the numbers as they are', () =>
       ...{ stock_level: 'TEMPORARILY_OUT_OF_STOCK', is_for_pickup: true, is_for_delivery: false },
     },
   );
+});
+
+test('pickup is the curbside flag and delivery its own, whatever the other two say', () => {
+  for (const [curbside, delivery] of [
+    [true, false],
+    [false, true],
+  ] as const) {
+    const fulfillment = { curbside, delivery, inStore: !curbside, shipToHome: !delivery };
+    const { is_for_pickup, is_for_delivery } = atStore({ fulfillment }) ?? {};
+    assert.deepEqual([is_for_pickup, is_for_delivery], [curbside, delivery]);
+  }
 });
 
 test('a price of 0 is no price, which is how Kroger says there is no promotion', () => {
@@ -81,6 +92,16 @@ test('takes the featured picture, then the front, in a small size where there is
   );
   assert.equal(pictureOf([picture('left', ['xlarge', 'medium'])]), `${PICTURES}/medium/left/1`);
   assert.equal(pictureOf([picture('left', ['giant'])]), `${PICTURES}/giant/left/1`);
+});
+
+test('a size that is no word is a size not known, and loses neither picture nor product', () => {
+  const url = `${PICTURES}/odd/front/1`;
+  for (const size of [{ toString: 1, valueOf: 1 }, ['small'], 7, null]) {
+    const odd = { perspective: 'front', sizes: [{ size, url }] };
+    assert.equal(pictureOf([odd]), url, JSON.stringify(size));
+    const with_small = { ...odd, sizes: [...odd.sizes, ...picture('front', ['small']).sizes] };
+    assert.equal(pictureOf([with_small]), `${PICTURES}/small/front/1`, JSON.stringify(size));
+  }
 });
 
 test('a picture that is not at the address of Kroger over https is dropped, for the next', () => {

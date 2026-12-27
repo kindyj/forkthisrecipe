@@ -3,7 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 
 import { useChoice, useServices } from '@/services';
-import { LoadingPage, Page, useSend } from '@/ui';
+import { LoadingPage, LoadProblem, Page, useSend } from '@/ui';
 import { ChooseProducts } from './choose-products';
 import { StoreChoice } from './store-choice';
 
@@ -39,22 +39,28 @@ export function KrogerScreen() {
   });
 
   const chooseStore = (store: KrogerStore | undefined) => {
-    void kroger_store_id.choose(store?.id ?? '');
+    void (store ? kroger_store_id.choose(store.id) : kroger_store_id.forget());
     setStoreName(store?.name);
     void search();
   };
 
-  if (!found) {
-    const waiting = { title: TITLE, way_back, wide_width: 'form', problem } as const;
-    return <LoadingPage {...waiting} onRetry={() => void search()} />;
+  const page = { title: TITLE, way_back, wide_width: 'form' } as const;
+  const store_choice = { store_id, store_name, onChoose: chooseStore };
+  // The store may be why it failed, so a member who keeps one can change it here too.
+  if (!found && problem && store_id !== '') {
+    return (
+      <Page {...page}>
+        <LoadProblem words={problem} onRetry={() => void search()} />
+        <StoreChoice {...store_choice} search_end="failed" />
+      </Page>
+    );
   }
+  if (!found) return <LoadingPage {...page} problem={problem} onRetry={() => void search()} />;
   return (
-    <Page title={TITLE} way_back={way_back} wide_width="form">
+    <Page {...page}>
       <StoreChoice
-        store_id={store_id}
-        store_name={store_name}
-        is_refused={found.is_store_refused}
-        onChoose={chooseStore}
+        {...store_choice}
+        search_end={found.is_store_refused ? 'store_refused' : 'answered'}
       />
       {!found.is_store_refused && <ChooseProducts recipe_id={recipe_id} found={found} />}
     </Page>
