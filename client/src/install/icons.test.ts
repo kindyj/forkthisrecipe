@@ -48,6 +48,36 @@ test('a system may cut the maskable icon to any shape without touching the mark'
   }
 });
 
+test("the iPhone's icon and its launch screen are drawn from the one drawing", () => {
+  const { expo } = JSON.parse(readFileSync(new URL('app.json', client_url), 'utf8'));
+  const [, splash] = expo.plugins.find(([name]: string[]) => name === 'expo-splash-screen');
+  for (const path of [expo.icon, splash.image]) {
+    const icon = ICONS.find(({ file }) => `./${file}` === path);
+    assert.deepEqual([icon?.side_px, icon?.mark_scale], [1024, 1], path);
+  }
+  // The launch screen shows a square picture on a colour: the same colour, so no square is seen.
+  assert.equal(splash.backgroundColor, PALETTES.dark.ground);
+});
+
+test('no icon has a pixel that can be seen through, which the App Store refuses', () => {
+  for (const { file } of ICONS) {
+    const png = readFileSync(new URL(file, client_url));
+    // Colour type 2 is red, green and blue with no alpha; `tRNS` would name a see-through colour.
+    assert.equal(png[25], 2, file);
+    assert.ok(!png.includes('tRNS'), file);
+  }
+});
+
+test('the handle starts where the head ends, with no end of its own showing inside it', () => {
+  const pixels = drawIcon(icon_svg, 512);
+  const colorAt = (x: number, y: number) =>
+    pixels.subarray((y * 512 + x) * 3, (y * 512 + x) * 3 + 3).toString('hex');
+  const text = PALETTES.dark.text.slice(1);
+  const lamp = PALETTES.dark.lamp.slice(1);
+  assert.deepEqual([colorAt(256, 256), colorAt(256, 267), colorAt(256, 268)], [text, text, lamp]);
+  assert.deepEqual([colorAt(232, 268), colorAt(279, 268)], [lamp, lamp]);
+});
+
 test('a drawing that holds another kind of shape is refused', () => {
   const with_circle = icon_svg.replace('</svg>', '<circle r="9" /></svg>');
   assert.throws(() => drawIcon(with_circle, 48), /other than rectangles/);
