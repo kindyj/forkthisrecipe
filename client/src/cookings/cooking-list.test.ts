@@ -3,11 +3,10 @@ import { test } from 'node:test';
 
 import { createElement } from 'react';
 
-import { OPENED_AT_MS, openScreen, smallServer } from '../testing/index.ts';
+import { holdAnswers, OPENED_AT_MS, openScreen, refusal, smallServer } from '../testing/index.ts';
 import { CookingListScreen } from './index.ts';
 
-async function openList() {
-  const server = smallServer();
+async function openList(server = smallServer()) {
   const { id: recipe_id } = server.box.seedRecipe();
   const cooking = server.box.seedCooking(recipe_id, {
     ...{ verdict: 'fine', change_note: 'Half the sugar', next_time_note: 'Brown butter' },
@@ -54,4 +53,21 @@ test('a cooking is deleted only after a second press', async () => {
   await press('Delete it for good');
   assert.deepEqual(server.box.cookings, []);
   assert.ok(text().includes('You have not cooked this yet.'));
+});
+
+test('“Keep it” takes no press while the deletion is out, and a refusal is shown', async () => {
+  const server = smallServer();
+  const held = holdAnswers(server, 'DELETE');
+  const { text, press, isDisabled, catchUp } = await openList(server);
+  await press('Delete the cooking of January 2, 2026');
+  assert.ok(!isDisabled('Keep it'));
+  await press('Delete it for good');
+  assert.ok(isDisabled('Keep it'));
+
+  server.failure = () => refusal(500, 'Something broke.');
+  held.letGo();
+  await catchUp();
+  assert.ok(text().includes('Something broke.'));
+  assert.ok(text().includes('Delete this cooking?'));
+  assert.ok(!isDisabled('Keep it'));
 });
