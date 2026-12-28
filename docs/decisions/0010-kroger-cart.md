@@ -41,7 +41,7 @@ All but `GET /api/kroger/callback` need a member. While Kroger is not set up onl
 | 503    | `Kroger could not be searched just now. Try again later.`                              | Kroger failed or took more than 45 seconds                                                         |
 | 503    | `Kroger's stores could not be looked for just now. Try again later.`                   | The same for the stores, after 10 seconds                                                          |
 
-How a trip ended is in the answer to `POST /api/kroger/trips/finish` and never in an address. The page holds it in memory only while it is in front. Opened again, by a reload or by coming back to it, it sends nothing and says that the trip is over, and not what was added.
+How a trip ended is in the answer to `POST /api/kroger/trips/finish` and never in an address. The page holds it in memory only while it is in front. Opened again, by a reload or by coming back to it, it sends nothing and says that the trip is over, and not what was added. A return for which nobody was signed in still says that nothing was added when the member signs in and comes back to the page. After a reload it says that the trip is over, as after any other: telling the two apart would need a mark kept on the device, for a page that adds nothing either way.
 
 | `outcome`        | What happened                                                                                         |
 | ---------------- | ----------------------------------------------------------------------------------------------------- |

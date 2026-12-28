@@ -73,6 +73,19 @@ function serverWhere(end: Partial<KrogerTripEnd>) {
   return { server, recipe_link: { label: 'Back to the recipe', href: `/recipes/${recipe_id}` } };
 }
 
+/** Keeps the server's answers back until they are let go. */
+function holdAnswers(server: ReturnType<typeof smallServer>) {
+  const { send } = server;
+  let letGo = () => {};
+  const held = new Promise<void>((resolve) => (letGo = resolve));
+  server.send = async (...request) => {
+    const reply = await send(...request);
+    await held;
+    return reply;
+  };
+  return () => letGo();
+}
+
 for (const is_website of [true, false]) {
   const place = is_website ? 'website' : 'iPhone app';
   test(`the ${place} finishes the trip as the member, once, and stays to say so`, async () => {
@@ -112,6 +125,40 @@ test('a visitor who is not signed in is told that nothing was added, and asked t
   assert.ok(text().includes(NOTHING_ADDED), text());
   assert.deepEqual(links(), [{ label: 'Sign in', href: '/sign-in' }]);
   assert.deepEqual([requests, visited], [[], []]);
+});
+
+test('coming back to the page after signing in still says that nothing was added', async () => {
+  const { headings, text, links, requests, setFocused, session } = await comeBack({
+    is_signed_in: false,
+  });
+  await setFocused(false);
+  await session.start('token-1');
+  await setFocused(true);
+  assert.deepEqual(headings(), ['Nothing was added']);
+  assert.ok(text().includes('You were not signed in here when you came back from Kroger'), text());
+  assert.deepEqual(links(), [RECIPE_BOX_LINK]);
+  assert.deepEqual(requests, []);
+});
+
+test('a member whose session has ended is told the same after signing in again', async () => {
+  const server = smallServer();
+  server.box.kroger_end = refusal(401, 'Sign in first.');
+  const { headings, links, session, catchUp } = await comeBack({ server });
+  await session.start('token-2');
+  await catchUp();
+  assert.deepEqual(headings(), ['Nothing was added']);
+  assert.deepEqual(links(), [RECIPE_BOX_LINK]);
+});
+
+test('a session that ended after an answer was lost is not told that nothing was added', async () => {
+  const server = smallServer();
+  server.failure = offline;
+  const { text, headings, press } = await comeBack({ server });
+  server.failure = undefined;
+  server.box.kroger_end = refusal(401, 'Sign in first.');
+  await press('Try again');
+  assert.deepEqual(headings(), ['Kroger did not say whether it added the items']);
+  assert.ok(!text().includes('nothing was added'), text());
 });
 
 test('a member whose session has ended is told the same', async () => {
@@ -210,6 +257,27 @@ for (const [end, title, words, is_cart_offered] of [
   });
 }
 
+for (const [ending, answer] of [
+  ['how the trip ended', undefined],
+  ['a refusal', refusal(429, 'Try again tomorrow.')],
+  ['a session that has ended', refusal(401, 'Sign in first.')],
+] as const) {
+  test(`the title that was there while waiting changes to say ${ending}`, async () => {
+    const { server } = serverWhere({ outcome: 'added', items_count: 2 });
+    if (answer) server.box.kroger_end = answer;
+    const letGo = holdAnswers(server);
+    const { headingElements, catchUp } = await comeBack({ server });
+    const [title] = headingElements();
+    assert.equal(title?.textContent, 'Adding to your Kroger cart');
+    assert.equal(title.attributes.get('aria-live'), 'polite');
+    letGo();
+    await catchUp();
+    assert.equal(headingElements().length, 1);
+    assert.ok(headingElements()[0] === title, 'the same element');
+    assert.notEqual(title.textContent, 'Adding to your Kroger cart');
+  });
+}
+
 test('going back to the recipe leaves no page behind that says it', async () => {
   const { attributesOf } = await comeBack({ server: serverWhere({}).server });
   assert.equal(attributesOf('Back to the recipe').get('data-dismiss-to'), 'true');
@@ -229,14 +297,7 @@ test('the ending is not said again to a member who comes back to the page', asyn
 
 test('an ending that comes while the member is on another page is said when they are back', async () => {
   const { server } = serverWhere({ outcome: 'added', items_count: 2 });
-  const { send } = server;
-  let letGo = () => {};
-  const held = new Promise<void>((resolve) => (letGo = resolve));
-  server.send = async (...request) => {
-    const reply = await send(...request);
-    await held;
-    return reply;
-  };
+  const letGo = holdAnswers(server);
   const { headings, setFocused, catchUp } = await comeBack({ server });
   assert.deepEqual(headings(), ['Adding to your Kroger cart']);
   await setFocused(false);

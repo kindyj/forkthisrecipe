@@ -2,6 +2,8 @@
  * Stands in, under tsconfig.test.json, for the packages a screen imports that only run inside an
  * app. React Native itself is replaced there by `react-native.tsx`.
  */
+import assert from 'node:assert/strict';
+
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 
 interface LinkProps {
@@ -25,6 +27,8 @@ export const router_stub = {
   /** The address of the screen that is open, without its parameters. */
   pathname: '/',
   visited: [] as string[],
+  /** How often the open screen has changed its own parameters. */
+  changes_count: 0,
   listeners: new Set<() => void>(),
   /** Whether the screen is the one shown, rather than behind another. */
   is_focused: true,
@@ -77,8 +81,12 @@ export function useFocusEffect(effect: () => void | (() => void)) {
 
 const router = {
   /** The screen may be shown again before the router has changed them. */
-  setParams: (params: Record<string, string | undefined>) =>
-    queueMicrotask(() => router_stub.setParams({ ...router_stub.params, ...params })),
+  setParams(params: Record<string, string | undefined>) {
+    router_stub.changes_count += 1;
+    // Without an end the test would never finish, and nothing would say which one it was.
+    assert.ok(router_stub.changes_count <= 20, 'the screen changes its parameters again and again');
+    queueMicrotask(() => router_stub.setParams({ ...router_stub.params, ...params }));
+  },
   push: (href: string) => router_stub.visited.push(`push ${href}`),
   dismissTo: (href: string) => router_stub.visited.push(`dismissTo ${href}`),
   replace: (href: string) => router_stub.visited.push(`replace ${href}`),

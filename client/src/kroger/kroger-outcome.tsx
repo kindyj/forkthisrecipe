@@ -1,6 +1,6 @@
 import type { KrogerTripEnd } from '@forkthisrecipe/shared';
 
-import { LinkButton, OutsideLinkButton, Page, Paragraph } from '@/ui';
+import { LinkButton, OutsideLinkButton, Paragraph } from '@/ui';
 import { MODALITY_WORDS } from './at-store';
 
 const LOOK_FIRST = 'Look in your Kroger cart before you try again.';
@@ -13,12 +13,12 @@ interface Outcome {
   has_cart_link: boolean;
 }
 
-/** Says how a trip to Kroger ended as the whole of a page, or that it is over and was said before. */
+/** What follows the title when a trip to Kroger has ended, or is over and was said before. */
 export function KrogerOutcome({ end }: { end: KrogerTripEnd | 'over' }) {
-  const { title, words, has_cart_link } = end === 'over' ? OVER : outcomeOf(end);
+  const { words, has_cart_link } = outcomeOf(end);
   const recipe_id = end === 'over' ? null : end.recipe_id;
   return (
-    <Page title={title} is_title_live>
+    <>
       <Paragraph>{words}</Paragraph>
       {has_cart_link && (
         <OutsideLinkButton
@@ -33,7 +33,7 @@ export function KrogerOutcome({ end }: { end: KrogerTripEnd | 'over' }) {
         tone={has_cart_link ? 'plain' : 'lamp'}
         is_way_back
       />
-    </Page>
+    </>
   );
 }
 
@@ -43,7 +43,9 @@ const OVER: Outcome = {
   has_cart_link: true,
 };
 
-function outcomeOf({ outcome, items_count, modality }: KrogerTripEnd): Outcome {
+export function outcomeOf(end: KrogerTripEnd | 'over'): Outcome {
+  if (end === 'over') return OVER;
+  const { outcome, items_count, modality } = end;
   switch (outcome) {
     case 'added': {
       const items = items_count === 1 ? '1 item was' : `${items_count ?? 'The'} items were`;
