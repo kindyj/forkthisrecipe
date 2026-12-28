@@ -96,6 +96,8 @@ Reading recipes with AI needs these. `GEMINI_API_KEY` and `ADMIN_EMAILS` are set
 | `FREE_USES_PER_MONTH` | 5 unless set.                                                                                                                                    |
 | `SITE_USES_PER_DAY`   | 300 unless set. For everybody but admins together.                                                                                               |
 
+**Google allows the site 200 searches a day.** In the Google Cloud console, project "ForkThisRecipe", Quotas & System Limits, "GenerateContent requests per day with Search functionality enabled (paid tier)" is 200 for the model gemini-3, where the default is 1,500. The owner had it lowered on 2026-12-28, and it was read on the page that day. The quota's name counts requests with search enabled, while Google bills for each search query, and one request can make several. The two are not the same count, and which of them the quota counts has not been tried.
+
 **The owner enters the key:** `pwsh -NoProfile -File scripts/set-key.ps1 Gemini`, which asks for it at a hidden prompt.
 
 Backing up the database needs this one. `scripts/deploy.sh` does not check it.

@@ -96,7 +96,7 @@ A dish that the site has is given also while these limits are used up and every 
 
 Read on 2026-12-28 on Google's pages about [searching](https://aistudio.google.com/docs/google-search) and [prices](https://aistudio.google.com/docs/pricing):
 
-- Search is paid for by the query: 5,000 a month are free for all Gemini 3 models together, then $14 for 1,000. A project has 1,500 a day unless more are asked for. Google's own limit is therefore the last one.
+- Search is paid for by the query: 5,000 a month are free for all Gemini 3 models together, then $14 for 1,000. A project has 1,500 requests a day that may search by default, and this one has 200 (`docs/hosting.md`). The quota's name counts requests, while the price is for each query. Which of the two it counts has not been tried. If it is requests, the site's own 50 dishes a day are reached first.
 - What the search finds is not charged as input. `gemini-3.1-flash-lite` costs $0.25 for a million tokens in and $1.50 out, and its page lists searching and structured answers as supported.
 - **The number of queries in an answer is not the number that is billed, which can be higher, and a question cannot be given a limit.** The AI is asked to make at most three. Google's [description of the search tool](https://ai.google.dev/api/caching#GoogleSearch) has fields for the kinds of search and a span of time, and none for a number of queries (read on 2026-12-28, revision 20261223). So a question counts as 30 until its answer says how many there were, and stays so when it never does, and a search starts only while 30 are left of the 150. An answer that is of no use otherwise still counts what it reports.
 
@@ -106,9 +106,11 @@ What a month costs at the limits, every day, estimated and not measured:
 | ----------------------------------------------------------------------------------------------------------- | --------- |
 | Search, if 50 questions make three queries each (4,650)                                                     | $0        |
 | Search, if they make ten each (15,500)                                                                      | $147      |
-| Search, if Google's 1,500 a day are used up (46,500)                                                        | $581      |
+| Search, if Google's quota counts queries and all 200 a day are used (6,200)                                 | $17       |
 | Recipes for 100 dishes a day, 50 of them asked for twice, at about 2,500 tokens each, and 50 texts of facts | About $20 |
 | The same if each of those 200 answers were as long as is allowed (16,384 tokens)                            | $152      |
+
+So the worst month is about $170 for search and recipes together if the quota counts queries. If it counts requests, it does not limit the queries, and the ten each of the second row are a guess: with them it is about $300.
 
 The question which dish it is comes on top, at under a tenth of a cent, and is bounded by the uses and by the 20 a day that take none.
 
