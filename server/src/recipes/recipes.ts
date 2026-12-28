@@ -17,11 +17,12 @@ import { PAGE_SIZE, pageOf, readTimeCursor, timeCursor } from '../pages.ts';
 import { ReplyError } from '../reply-error.ts';
 import { findRecreationCredit } from '../recreations/index.ts';
 import { findCredit, hiddenPageCondition, isQueryWithinOther } from '../sources/index.ts';
+import { wholeTextSchema } from '../whole-text.ts';
 import { getVersion, insertVersion, listVersions, type RecipeKey } from './versions.ts';
 
 const summaryColumnsSchema = z.object({
   id: z.string(),
-  title: z.string(),
+  title: wholeTextSchema,
   current_version_number: z.int(),
   times_cooked: z.int(),
   open_next_time_count: z.int(),
@@ -52,7 +53,7 @@ const SELECT_RECIPES = `
   SELECT recipes.id, recipes.created_at_ms, recipes.source_id, recipes.where_from,
     recipes.recreation_id, recipes.current_version_id, recipes.added_by_member_id,
     versions.version_number AS current_version_number,
-    json_extract(versions.content, '$.title') AS title,
+    CAST(json_extract(versions.content, '$.title') AS BLOB) AS title,
     (SELECT count(*) FROM cookings
      WHERE cookings.household_id = recipes.household_id AND cookings.recipe_id = recipes.id
     ) AS times_cooked,
@@ -127,7 +128,7 @@ export function recipeNotFound(): ReplyError {
 const openNoteRowsSchema = z.array(
   z.object({
     cooking_id: z.string(),
-    next_time_note: z.string(),
+    next_time_note: wholeTextSchema,
     cooked_at_ms: z.int(),
     utc_offset_mins: z.int(),
   }),
@@ -135,7 +136,8 @@ const openNoteRowsSchema = z.array(
 
 function listOpenNotes(database: Database, { household_id, recipe_id }: RecipeKey) {
   const rows = database.all(
-    `SELECT id AS cooking_id, next_time_note, cooked_at_ms, utc_offset_mins FROM cookings
+    `SELECT id AS cooking_id, CAST(next_time_note AS BLOB) AS next_time_note, cooked_at_ms,
+       utc_offset_mins FROM cookings
      WHERE household_id = ? AND recipe_id = ? AND next_time_state = 'open'
      ORDER BY cooked_at_ms DESC, id DESC LIMIT ?`,
     ...[household_id, recipe_id, PAGE_SIZE],

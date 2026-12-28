@@ -12,6 +12,7 @@ import { z } from 'zod';
 import type { Database } from '../ports/index.ts';
 import { PAGE_SIZE, pageOf } from '../pages.ts';
 import { ReplyError } from '../reply-error.ts';
+import { wholeTextSchema } from '../whole-text.ts';
 import { findCheck } from './checks.ts';
 
 /** Names one recipe. An id alone names nothing: two households may have the same one. */
@@ -19,11 +20,6 @@ export interface RecipeKey {
   household_id: string;
   recipe_id: string;
 }
-
-/** Text selected as a blob, which keeps what follows a NUL: SQLite reads text only up to one. */
-const wholeTextSchema = z
-  .instanceof(Uint8Array)
-  .transform((bytes) => Buffer.from(bytes).toString('utf8'));
 
 const summaryColumnsSchema = z.object({
   id: z.string(),
