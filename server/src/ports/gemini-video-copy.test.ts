@@ -144,6 +144,23 @@ for (const status of [403, 404]) {
   });
 }
 
+test('an upload whose answer breaks off fails, and a missing copy is logged', async () => {
+  const brokenOff = () =>
+    new Response(
+      new ReadableStream({
+        start: (controller) => controller.error(new TypeError('terminated')),
+      }),
+    );
+  const missing = () => new Response('{}', { status: 404 });
+  const { recipe_ai, logged, steps } = google({ upload: brokenOff, delete: missing });
+  await assert.rejects(recipe_ai.readVideoFile(video(), LIMIT()), {
+    message: 'Gemini could not be used: its answer about the video broke off (TypeError).',
+  });
+  assert.deepEqual(steps(), ['start', 'upload', 'delete']);
+  assert.equal(logged.length, 1);
+  assert.match(inspect(logged[0]), /was not deleted from Gemini.*answered 404/);
+});
+
 test('the video is let go of before its copy is deleted', async () => {
   const lent = video();
   const { recipe_ai } = google({
