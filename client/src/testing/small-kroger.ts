@@ -18,6 +18,8 @@ export function smallKroger() {
   return {
     /** What Kroger has for each ingredient, by its name. While undefined, Kroger is not set up. */
     kroger: undefined as Record<string, KrogerProduct[]> | undefined,
+    /** The fewer words that found what is in `kroger`, by the name that found nothing whole. */
+    kroger_shorter_terms: {} as Record<string, string>,
     /** The stores near every ZIP code. */
     kroger_stores: [] as KrogerStore[],
     /** What a store says of a product, by its number. Kroger knows no other store than these. */
@@ -70,6 +72,7 @@ export function findAtKroger(
       ...ingredient,
       products: productsFor(ingredient.name),
       is_name_too_short: ingredient.name.length < 3,
+      shorter_term: box.kroger_shorter_terms[ingredient.name] ?? null,
     })),
     not_searched: ingredients.slice(box.kroger_limit).map(({ name }) => name),
     is_store_refused,

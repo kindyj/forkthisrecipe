@@ -73,6 +73,11 @@ export const krogerProductsSchema = z.object({
       products: z.array(krogerProductSchema),
       /** Kroger looks for nothing shorter than three characters. */
       is_name_too_short: z.boolean(),
+      /**
+       * The fewer words of the name that found the products, when the whole name found none. Null
+       * when the whole name found them, and when nothing did.
+       */
+      shorter_term: z.string().nullable(),
     }),
   ),
   /** The names of the ingredients past the first `MAX_KROGER_INGREDIENTS`. */

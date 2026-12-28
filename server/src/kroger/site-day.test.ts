@@ -22,7 +22,9 @@ test('looking whether there is room counts nothing, and what does not fit is not
   const day = siteDay(movableClock('2026-01-02T23:00:00.000Z'), { limit: 2, words: 'Full.' });
   day.check(2);
   day.check(2);
+  assert.ok(day.hasRoom());
   assert.throws(() => day.add(3), FULL);
   day.add(2);
   assert.throws(() => day.check(1), FULL);
+  assert.ok(!day.hasRoom());
 });

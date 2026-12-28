@@ -130,6 +130,23 @@ test('names what was not found, and what was not looked for', async () => {
   );
 });
 
+test('says which fewer words found the products, for the ingredient whose whole name found none', async () => {
+  const server = serverWithKroger();
+  const words = 'Nothing was found for the whole name, so these are results for “rice cereal”.';
+  const ingredients = ['crispy puffed rice cereal', 'salt'].map((name) => ({
+    ...{ name, quantity_text: '', note: null },
+  }));
+  const content = { ...PANCAKES, ingredients };
+  server.box.kroger = { 'crispy puffed rice cereal': [PLAIN_FLOUR], salt: [SALT] };
+  assert.ok(!(await openKroger({ server, content })).text().includes('whole name'));
+
+  server.box.kroger_shorter_terms = { 'crispy puffed rice cereal': 'rice cereal' };
+  const { text } = await openKroger({ server, content });
+  assert.equal(text().split(words).length, 2, text());
+  assert.ok(text().indexOf('crispy puffed rice cereal') < text().indexOf(words));
+  assert.ok(text().indexOf(words) < text().indexOf(PLAIN_FLOUR.description));
+});
+
 test('a recipe of which nothing was found says so, and offers nothing to add', async () => {
   const server = serverWithKroger();
   server.box.kroger = {};
