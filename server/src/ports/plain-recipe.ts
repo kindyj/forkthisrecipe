@@ -51,10 +51,8 @@ function withoutMarkup(text: string): string {
   let before: string;
   do {
     before = plain;
-    plain = before
-      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-      .replace(/<!--.*?-->/gs, '')
-      .replace(/<\/?[a-z][^<>]*>/gi, '');
+    plain = plain.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1');
+    plain = plain.replace(/<(?:!--.*?--|\/?[a-z][^<>]*)>/gis, '');
   } while (plain !== before);
   // What never ends is no tag, and what it begins with goes. A "<" before a number is a sign.
   return plain.replace(/<!?(?=[a-z/!-])/gi, '');
