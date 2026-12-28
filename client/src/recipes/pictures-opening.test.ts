@@ -119,12 +119,16 @@ test('words about what was left out go once a picture is removed, or the recipe 
   }
 });
 
-test('words about a missing picture go once one is added', async () => {
+test('words about a missing picture go as soon as one is being opened', async () => {
   const MISSING = 'Take or choose a picture first.';
-  const { press, text } = await openPictures([{ jpegs_base64: ['AAAA'] }]);
+  const { opening, open } = slowly(['AAAA']);
+  const { press, text, catchUp } = await openPictures([opening]);
   await press('Read the recipe');
   assert.ok(text().includes(MISSING));
   await press('Choose pictures');
+  assert.ok(text().includes('Opening…') && !text().includes(MISSING));
+  open();
+  await catchUp();
   assert.ok(!text().includes(MISSING));
 });
 

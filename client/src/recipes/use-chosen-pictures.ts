@@ -25,14 +25,12 @@ export function useChosenPictures({ onChange }: { onChange: () => void }) {
   // One at a time, and none is removed meanwhile, so the room is still there when they are open.
   const add = (pick: () => Promise<Picked>) =>
     send(async () => {
+      onChange();
       const { jpegs_base64, unreadable_count, left_out_count } = await pick().catch(explain);
       const added = jpegs_base64
         .slice(0, room_count)
         .map((jpeg_base64) => ({ id: device.makeId(), jpeg_base64 }));
-      if (added.length > 0) {
-        setPictures((before) => [...before, ...added]);
-        onChange();
-      }
+      setPictures((before) => [...before, ...added]);
       const all_left_out_count = left_out_count + jpegs_base64.length - added.length;
       const words = [
         unreadable_count > 0 && UNREADABLE,
