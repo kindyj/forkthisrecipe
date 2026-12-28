@@ -37,13 +37,31 @@ export const FLOUR_AT_STORE: KrogerProduct = {
   },
 };
 
+const eggs = (upc: string, description: string, at_store: KrogerProduct['at_store']) =>
+  ({ ...FLOUR, upc, description, size_text: '12 ct', at_store }) satisfies KrogerProduct;
+const SOLD_OUT: KrogerProduct['at_store'] = {
+  ...{ regular_price_usd: 2.79, promo_price_usd: null },
+  ...{ stock_level: 'TEMPORARILY_OUT_OF_STOCK', is_for_pickup: true, is_for_delivery: false },
+};
+
+/** What the store says of eggs: the first three are sold out, and the fourth can be had. */
+export const EGGS_AT_STORE: KrogerProduct[] = [
+  eggs('0001111000011', 'Grade A Large Eggs', SOLD_OUT),
+  eggs('0001111000012', 'Cage Free Brown Eggs', SOLD_OUT),
+  eggs('0001111000013', 'Jumbo Eggs', SOLD_OUT),
+  eggs('0001111000014', 'Medium Eggs', {
+    ...{ regular_price_usd: 3.29, promo_price_usd: null, stock_level: 'HIGH' },
+    ...{ is_for_pickup: true, is_for_delivery: true },
+  }),
+];
+
 interface Added {
   customer_token: string;
   items: KrogerItem[];
   modality: KrogerModality | undefined;
 }
 
-/** Kroger for tests: it finds the same product for every term, knows one store, takes every code, and adds everything. */
+/** Kroger for tests: it finds the same product for every term but eggs, knows one store, takes every code, and adds everything. */
 export function standInKroger() {
   const stand_in = {
     states: [] as string[],
@@ -64,7 +82,8 @@ export function standInKroger() {
       stand_in.terms.push(term);
       stand_in.store_ids.push(store_id);
       if (store_id === undefined) return [FLOUR];
-      return store_id === MAIN_STREET.id ? [FLOUR_AT_STORE] : undefined;
+      if (store_id !== MAIN_STREET.id) return undefined;
+      return term === 'eggs' ? EGGS_AT_STORE : [FLOUR_AT_STORE];
     },
     async exchangeCode(grant) {
       stand_in.grants.push(grant);

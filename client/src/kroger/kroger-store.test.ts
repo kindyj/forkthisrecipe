@@ -182,7 +182,9 @@ test('an ingredient with nothing for the chosen way is left out until the member
   const sold_out = says({ stock_level: 'TEMPORARILY_OUT_OF_STOCK', is_for_pickup: true });
   server.box.kroger_shelves = { [STORE.id]: { 1: none, 2: sold_out, 3: says({}) } };
   const { text, press, hasButton } = await open(AT_STORE, server);
-  assert.ok(text().includes('None of these is available for pickup now, so none was chosen.'));
+  assert.ok(
+    text().includes('None of the products found is available for pickup now, so none was chosen.'),
+  );
   assert.ok(text().includes('Temporarily out of stock'));
   assert.ok(!text().includes('Available for pickup'), text());
   // Nothing is known of the salt, which is no reason to leave it out.
@@ -199,10 +201,11 @@ test('says of a kept choice that it cannot be had the new way, and not that none
   const pickup_only = says({ is_for_pickup: true, is_for_delivery: false });
   server.box.kroger_shelves = { [STORE.id]: { 1: pickup_only, 2: pickup_only, 3: says({}) } };
   const { text, press, hasButton } = await open(AT_STORE, server);
-  const none_words = 'None of these is available for delivery now, so none was chosen.';
+  const none_words =
+    'None of the products found is available for delivery now, so none was chosen.';
   const chosen_words = 'The product you chose is not available for delivery now.';
   await press('flour: Rye Flour, Kroger gives no price., Available for pickup');
-  assert.ok(!text().includes('None of these') && !text().includes('The product you chose'));
+  assert.ok(!text().includes('None of the products') && !text().includes('The product you chose'));
 
   await press('Delivery');
   assert.ok(text().includes(chosen_words) && !text().includes(none_words), text());

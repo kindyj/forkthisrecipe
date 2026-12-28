@@ -102,7 +102,7 @@ test('a search at a store names it, and gives what the store says and the pictur
   });
   // No filter for delivery: it would hide what cannot be delivered.
   assert.deepEqual(Object.fromEntries(to('/v1/products')[0]?.url.searchParams ?? []), {
-    ...{ 'filter.term': 'flour', 'filter.limit': '3', 'filter.locationId': '01400943' },
+    ...{ 'filter.term': 'flour', 'filter.limit': '20', 'filter.locationId': '01400943' },
   });
 });
 
@@ -144,6 +144,17 @@ test('gives three products at most, and leaves out one that could not be added o
   const found = await kroger.findProducts({ term: 'flour' }, soon());
   assert.deepEqual(found?.[0], { upc: '1', description: 'Bare', ...UNSAID });
   assert.equal(found?.length, 3);
+});
+
+test('a search at a store gives twenty at most, in the order of Kroger, with one request', async () => {
+  const products = Array.from({ length: 25 }, (_, index) => ({ ...PRODUCT, upc: String(index) }));
+  const { kroger, to } = connect(async () => Response.json({ ['data']: products }));
+  const found = await kroger.findProducts({ term: 'eggs', store_id: '01400943' }, soon());
+  assert.deepEqual(
+    found?.map(({ upc }) => upc),
+    products.slice(0, 20).map(({ upc }) => upc),
+  );
+  assert.equal(to('/v1/products').length, 1);
 });
 
 test('takes a null for what is not said, and keeps the product', async () => {

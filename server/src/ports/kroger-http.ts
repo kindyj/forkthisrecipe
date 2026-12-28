@@ -13,6 +13,11 @@ const TIMEOUT_MS = 10_000;
 /** Each product comes with all its pictures, in several sizes. */
 const MAX_BYTES = 1024 * 1024;
 const PRODUCTS_FOR_EACH_TERM = 3;
+/**
+ * At a store some may be sold out or not sold the way the member wants, so there are more to pick
+ * from. Kroger gives up to 50, which makes a long answer of matches that fit the term less and less.
+ */
+const PRODUCTS_FOR_EACH_TERM_AT_STORE = 20;
 const STORES_FOR_EACH_ZIP_CODE = 20;
 const STORE_RADIUS_MILES = 25;
 /** A token is not used in its last minute, so that it does not end on its way. */
@@ -140,16 +145,15 @@ export function krogerHttp({
 
     async findProducts({ term, store_id }, signal) {
       const has_store = store_id !== undefined;
+      const limit = has_store ? PRODUCTS_FOR_EACH_TERM_AT_STORE : PRODUCTS_FOR_EACH_TERM;
       const query = {
         'filter.term': term,
-        'filter.limit': String(PRODUCTS_FOR_EACH_TERM),
+        'filter.limit': String(limit),
         ...(has_store && { 'filter.locationId': store_id }),
       };
       const refused_statuses = has_store ? [400, 404] : [400];
       const products = await askForList('/products', query, { signal, refused_statuses });
-      return products
-        ?.flatMap((product) => readProduct(product, { has_store }))
-        .slice(0, PRODUCTS_FOR_EACH_TERM);
+      return products?.flatMap((product) => readProduct(product, { has_store })).slice(0, limit);
     },
 
     async exchangeCode(grant) {

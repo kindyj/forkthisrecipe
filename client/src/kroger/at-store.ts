@@ -58,6 +58,19 @@ export function canGet({ at_store }: KrogerProduct, modality: KrogerModality): b
 }
 
 /**
+ * The products the member can get in the chosen way first, then those of which that is not known,
+ * then the rest, each group in Kroger's own order.
+ */
+export function inOrderToShow(
+  products: KrogerProduct[],
+  modality: KrogerModality,
+): KrogerProduct[] {
+  const those = (can_get: boolean | null) =>
+    products.filter((product) => canGet(product, modality) === can_get);
+  return [...those(true), ...those(null), ...those(false)];
+}
+
+/**
  * The first product the member can get in the chosen way, else the first of which that is not known.
  * Nothing when the store has none of them that way now.
  */
@@ -65,10 +78,7 @@ export function firstToGet(
   products: KrogerProduct[],
   modality: KrogerModality,
 ): KrogerProduct | undefined {
-  return (
-    products.find((product) => canGet(product, modality)) ??
-    products.find((product) => canGet(product, modality) === null)
-  );
+  return inOrderToShow(products, modality).find((product) => canGet(product, modality) !== false);
 }
 
 /** What the products cost together, or undefined when one has no price or there are none. */
