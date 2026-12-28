@@ -147,12 +147,15 @@ test('a dish that pictures show is named, with whether it has to be looked up', 
   assert.ok(schema.required.includes('dish_name') && schema.required.includes('is_search_needed'));
 });
 
-test('food that cannot be told is no dish', async () => {
-  const unnamed = { dish_name: ' ', maker_name: null, is_search_needed: false };
-  const { recipe_ai } = answering({ seen: 'food', ...unnamed });
-  assert.deepEqual(await recipe_ai.readPictures(['/9j/']), {
-    ...{ kind: 'no_recipe', seen: 'food', spend: SPEND },
-  });
+test('food whose name cannot be one is no dish', async () => {
+  for (const dish_name of [' ', null, 'example.com', 'Big\nOne']) {
+    const { recipe_ai } = answering({
+      ...{ seen: 'food', dish_name, maker_name: null, is_search_needed: false },
+    });
+    assert.deepEqual(await recipe_ai.readPictures(['/9j/']), {
+      ...{ kind: 'no_recipe', seen: 'food', spend: SPEND },
+    });
+  }
 });
 
 test('pictures said to hold a recipe that is none are an error that says what it cost', async () => {

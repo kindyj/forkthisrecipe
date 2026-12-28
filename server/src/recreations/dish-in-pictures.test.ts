@@ -8,7 +8,7 @@ import { addMember, type TestMember } from '../testing/members.ts';
 import { jpeg } from '../testing/pictures.ts';
 import { PANCAKES, SPEND, WEB_SEARCH } from '../testing/recipe-ports.ts';
 import { refusalOf } from '../testing/recipes.ts';
-import { recreatedRecipe } from '../testing/recreations.ts';
+import { askForDish, recreatedRecipe } from '../testing/recreations.ts';
 import { startTestServer } from '../testing/test-server.ts';
 
 const BIG_ONE = { dish_name: 'Big One', maker_name: 'Example Burger' };
@@ -91,7 +91,9 @@ test('a search for a dish in pictures is shown to who sent them, and once', asyn
 
 test('a dish in pictures that the AI does not know adds nothing, and counts', async (t) => {
   const { server, ada } = await start(t, { is_search_needed: true });
-  server.recipe_ai.invent = async () => ({ kind: 'unknown', web_search: null, spend: SPEND });
+  server.recipe_ai.invent = async () => ({
+    ...{ kind: 'unknown', web_search: null, queries_count: 0, spend: SPEND },
+  });
   assert.match(
     await refusalOf(send(ada), 422),
     /could not be identified, so nothing was saved\. Add more detail/,
@@ -108,4 +110,28 @@ test('a written recipe in pictures is still the household’s own, with no recre
   const recipe = recreatedRecipeSchema.parse(reply);
   assert.deepEqual([recipe.recreation, recipe.where_from], [null, 'A cookbook']);
   assert.deepEqual(server.database.all('SELECT * FROM recreations'), []);
+});
+
+test('dishes in pictures share the places of the named ones, and a refused one counts', async (t) => {
+  const { server, ada } = await start(t);
+  const { invent } = server.recipe_ai;
+  let finish = () => {};
+  const held = new Promise<void>((resolve) => (finish = resolve));
+  let asked_count = 0;
+  const both_asked = new Promise<void>((resolve) => {
+    server.recipe_ai.invent = async (...asked) => {
+      asked_count += 1;
+      if (asked_count === 2) resolve();
+      await held;
+      return invent(...asked);
+    };
+  });
+  const waiting = [askForDish(ada, 'Soup'), askForDish(ada, 'Stew')];
+  await both_asked;
+
+  assert.match(await refusalOf(send(ada), 503), /Too many dishes/);
+
+  finish();
+  await Promise.all(waiting);
+  assert.equal(await usesLeft(ada), 2);
 });

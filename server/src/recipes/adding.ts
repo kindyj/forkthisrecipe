@@ -13,7 +13,12 @@ import { useAi } from '../allowance/index.ts';
 import type { SignedInMember } from '../auth/index.ts';
 import { checkStillInHousehold } from '../households/index.ts';
 import type { Database, SeenInstead } from '../ports/index.ts';
-import { recreateDish, recreateFromText, type GivenRecreation } from '../recreations/index.ts';
+import {
+  recreateDish,
+  recreateFromText,
+  type GivenRecreation,
+  type RecreationOptions,
+} from '../recreations/index.ts';
 import { ReplyError } from '../reply-error.ts';
 import {
   HiddenSourceError,
@@ -95,11 +100,11 @@ export type SentPictures = z.output<typeof readPicturesRequestSchema>;
 
 /**
  * Adds the recipe the AI finds written in pictures, or the recreation of the dish they show, all of
- * them for one use. Where a recreation is from is known, so what the member said of it is left out. Of the pictures nothing
- * is kept: they are in memory until the answer is here, and nowhere else.
+ * them for one use. Where a recreation is from is known, so what the member said of it is left out.
+ * Of the pictures nothing is kept: they are in memory until the answer is here, and nowhere else.
  */
 export function pictureReader(
-  options: SourceReaderOptions,
+  options: RecreationOptions,
 ): AddRead<SentPictures & { /** Ends a recreation that takes too long. */ signal: AbortSignal }> {
   return readOnceAndAdd(options, async (member, { pictures, where_from, signal }) => {
     const use = { member, kind: 'pictures' as const };

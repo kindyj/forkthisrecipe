@@ -78,15 +78,8 @@ export const readAnswerSchema = z.union([
   z.object({ is_recipe: z.literal(false) }),
   recipeContentSchema.extend({ is_recipe: z.literal(true) }),
 ]);
-const dishNameSchema = z.string().trim().min(1).max(120);
-/** Text for none, such as an empty one, is none. */
-const makerNameSchema = z
-  .string()
-  .trim()
-  .max(100)
-  .nullable()
-  .transform((name) => name || null);
-const namedDishAnswer = { dish_name: dishNameSchema, maker_name: makerNameSchema };
+/** As the AI gave them. `readNamedDish` says whether they can be names. */
+const namedDishAnswer = { dish_name: z.string().nullable(), maker_name: z.string().nullable() };
 
 /** `seen` says which of four things the pictures show. Food without a name is a dish nobody can recreate. */
 export const picturesAnswerSchema = z.union([

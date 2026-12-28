@@ -24,6 +24,7 @@ import {
 } from './gemini-prompts.ts';
 import { geminiQuestions } from './gemini-questions.ts';
 import { geminiRecreations } from './gemini-recreations.ts';
+import { readNamedDish } from './named-dish.ts';
 import type { ReadOutcome, RecipeAi } from './recipe-ai.ts';
 import type { SendRequest } from './send-request.ts';
 
@@ -87,8 +88,9 @@ export function geminiRecipeAi({
         },
       );
       if ('dish_name' in answer) {
-        const { dish_name, maker_name, is_search_needed } = answer;
-        return { kind: 'dish', dish: { dish_name, maker_name }, is_search_needed, spend };
+        const { is_search_needed } = answer;
+        const dish = readNamedDish(answer);
+        if (dish) return { kind: 'dish', dish, is_search_needed, spend };
       }
       if (answer.seen !== 'written_recipe') return { kind: 'no_recipe', seen: answer.seen, spend };
       return { kind: 'recipe', content: recipeContentSchema.parse(answer), spend };

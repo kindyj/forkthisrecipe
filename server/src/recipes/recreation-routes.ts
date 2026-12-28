@@ -23,12 +23,7 @@ export function recreationRecipeRoutes(options: RecipeOptions): Router {
     signedIn(options, async (member, request, response) => {
       const sent = parseBody(recreateDishRequestSchema, request.body);
       countAttempt('recipe_import', request);
-      const free = takePlace(member.id);
-      try {
-        answerRecreated(response, await recreateDish(member, sent));
-      } finally {
-        free();
-      }
+      answerRecreated(response, await recreateDish(member, sent));
     }),
   );
 
