@@ -1,7 +1,45 @@
 /**
  * As much of a browser's document as React needs to put a screen on a page and change it. It has
- * no layout, styles or events: a test works a screen through the props of its controls.
+ * no layout or styles, and its one kind of event is a key: otherwise a test works a screen through
+ * the props of its controls.
  */
+type KeyListener = (event: SmallKeyEvent) => void;
+
+/** As much of a browser's keyboard event as React and react-native-web read. */
+interface SmallKeyEvent {
+  type: 'keydown' | 'keyup';
+  key: string;
+  repeat: boolean;
+  altKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  target: SmallNode;
+  defaultPrevented: boolean;
+  cancelBubble: boolean;
+  preventDefault: () => void;
+  stopPropagation: () => void;
+}
+
+/** What listens for events on one node of the page, or on the document. */
+function smallListeners() {
+  const added: { type: string; listener: KeyListener; is_capture: boolean }[] = [];
+  return {
+    addEventListener(type: string, listener: KeyListener, options?: unknown) {
+      const is_capture = options === true || (options as { capture?: boolean })?.capture === true;
+      added.push({ type, listener, is_capture });
+    },
+    removeEventListener(type: string, listener: KeyListener) {
+      const index = added.findIndex((one) => one.type === type && one.listener === listener);
+      if (index >= 0) added.splice(index, 1);
+    },
+    hear(event: SmallKeyEvent, is_capture: boolean) {
+      for (const one of [...added]) {
+        if (one.type === event.type && one.is_capture === is_capture) one.listener(event);
+      }
+    },
+  };
+}
+
 export class SmallNode {
   childNodes: SmallNode[] = [];
   attributes = new Map<string, string>();
@@ -13,6 +51,7 @@ export class SmallNode {
   nodeName: string;
   nodeValue: string;
   ownerDocument: unknown;
+  listeners = smallListeners();
 
   constructor(nodeType: number, nodeName: string, nodeValue = '') {
     this.nodeType = nodeType;
@@ -78,6 +117,9 @@ export class SmallNode {
   setAttribute(name: string, value: string) {
     this.attributes.set(name, String(value));
   }
+  getAttribute(name: string) {
+    return this.attributes.get(name) ?? null;
+  }
   removeAttribute(name: string) {
     this.attributes.delete(name);
   }
@@ -85,11 +127,17 @@ export class SmallNode {
   focus() {
     if (this.attributes.get('aria-disabled') !== 'true') small_document.activeElement = this;
   }
-  addEventListener() {}
-  removeEventListener() {}
+  addEventListener(type: string, listener: KeyListener, options?: unknown) {
+    this.listeners.addEventListener(type, listener, options);
+  }
+  removeEventListener(type: string, listener: KeyListener) {
+    this.listeners.removeEventListener(type, listener);
+  }
 }
 
 class SmallFrame {}
+
+const document_listeners = smallListeners();
 
 const small_document = {
   nodeType: 9,
@@ -110,9 +158,45 @@ const small_document = {
     selector === 'meta[name="theme-color"]' ? small_document.theme_color : null,
   createElement: (name: string) => new SmallNode(1, name.toUpperCase()),
   createTextNode: (text: string) => new SmallNode(3, '#text', text),
-  addEventListener: () => undefined,
+  addEventListener: document_listeners.addEventListener,
+  removeEventListener: document_listeners.removeEventListener,
   defaultView: { HTMLIFrameElement: SmallFrame, getSelection: () => null },
 };
+
+/** Down or up on a node, heard on the way down to it and on the way back up, as in a browser. */
+function sendKeyEvent(target: SmallNode, type: SmallKeyEvent['type'], init: KeyInit) {
+  const event: SmallKeyEvent = {
+    ...{ repeat: false, altKey: false, ctrlKey: false, metaKey: false },
+    ...init,
+    ...{ type, target, defaultPrevented: false, cancelBubble: false },
+    preventDefault: () => void (event.defaultPrevented = true),
+    stopPropagation: () => void (event.cancelBubble = true),
+  };
+  const path = [document_listeners];
+  for (let node: SmallNode | null = target; node; node = node.parentNode) {
+    path.splice(1, 0, node.listeners);
+  }
+  // The container the screen is in has no parent, so it comes right after the document.
+  for (const listeners of path) if (!event.cancelBubble) listeners.hear(event, true);
+  for (const listeners of path.reverse()) if (!event.cancelBubble) listeners.hear(event, false);
+  return event;
+}
+
+export type KeyInit = Pick<SmallKeyEvent, 'key'> &
+  Partial<Pick<SmallKeyEvent, 'repeat' | 'altKey' | 'ctrlKey' | 'metaKey'>>;
+
+/**
+ * Presses and lets go of a key where the keyboard's focus is. Says whether the page kept the press
+ * from the browser, which would otherwise scroll on a Space or an arrow.
+ */
+export function sendKey(init: KeyInit) {
+  const target = small_document.activeElement;
+  if (!target) throw new Error('Nothing has the focus.');
+  const { defaultPrevented } = sendKeyEvent(target, 'keydown', init);
+  // As in a browser, the key comes up wherever the focus has gone meanwhile.
+  sendKeyEvent(small_document.activeElement ?? target, 'keyup', init);
+  return defaultPrevented;
+}
 
 /** The colour the page last gave the browser's own bar. */
 export const themeColor = () => small_document.theme_color.content;

@@ -13,7 +13,7 @@ interface ChoiceProps {
   onPress: () => void;
 }
 
-/** One of a list to choose from, in a `radiogroup`. */
+/** One of a list to choose from, in a `RadioGroup` or a `radiogroup`. */
 export function Choice({
   spoken_label,
   words,
