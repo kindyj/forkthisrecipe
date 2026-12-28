@@ -10,7 +10,7 @@ import {
 import { z } from 'zod';
 
 import type { Database } from '../ports/index.ts';
-import { dishKey } from './dish-names.ts';
+import { dishKey, isLikelySameMaker } from './dish-names.ts';
 
 /** A recreation as the site keeps it. Nothing in it or beside it says who it was written for. */
 export type KeptRecreation = Omit<Recreation, 'content'> & { content: RecipeContent };
@@ -112,12 +112,14 @@ export function keepRecreation(
 }
 
 /**
- * The maker stays the one the dish was asked for by, so that no name leads to a dish of another. Only
- * a maker's dish has a proper name to be corrected to: nobody's could become any other dish.
+ * The maker stays the one the dish was asked for by, so that no name leads to a dish of another. The
+ * name is corrected only to one that this maker has for a dish: nobody's dish could become any other,
+ * and what another maker calls its dish may be something else here.
  */
 function settleNames(asked: NamedDish, written: NamedDish): NamedDish {
-  const { maker_name } = asked;
-  return maker_name === null ? asked : { maker_name, dish_name: written.dish_name };
+  return isLikelySameMaker(asked.maker_name, written.maker_name)
+    ? { ...asked, dish_name: written.dish_name }
+    : asked;
 }
 
 function findByProperName(database: Database, dish: NamedDish): KeptRecreation | undefined {

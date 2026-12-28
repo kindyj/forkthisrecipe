@@ -57,21 +57,23 @@ export function readStanding(
   if (uses_left === 0) {
     return { tier, uses_allowed, uses_left, renews_at_ms: window.ends_at_ms, spent: 'own' };
   }
-  if (countUses(database, day, "tier <> 'admin'") >= limits.site_uses_per_day) {
+  if (countUses(database, day, "is_free = 0 AND tier <> 'admin'") >= limits.site_uses_per_day) {
     return { tier, uses_allowed, uses_left: 0, renews_at_ms: day.ends_at_ms, spent: 'site' };
   }
   return { tier, uses_allowed, uses_left, renews_at_ms: window.ends_at_ms, spent: null };
 }
 
-/** How many times today the AI was asked something for a member that took none of their uses. */
-export function countFreeToday(database: Database, member_id: string, now_ms: number): number {
-  const { starts_at_ms, ends_at_ms } = utcDay(now_ms);
-  const row = database.get(
-    `SELECT count(*) AS uses FROM ai_uses
-     WHERE is_free = 1 AND used_at_ms >= ? AND used_at_ms < ? AND member_id = ?`,
-    ...[starts_at_ms, ends_at_ms, member_id],
-  );
-  return countRowSchema.parse(row).uses;
+/** How often today the AI was asked something that took no use, for a member and for everybody. */
+export function countFreeToday(
+  database: Database,
+  member_id: string,
+  now_ms: number,
+): { own: number; site: number } {
+  const day = utcDay(now_ms);
+  return {
+    own: countUses(database, day, 'is_free = 1 AND member_id = ?', member_id),
+    site: countUses(database, day, 'is_free = 1'),
+  };
 }
 
 function countUses(

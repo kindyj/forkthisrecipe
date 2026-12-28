@@ -39,8 +39,8 @@ export class AiFailedError extends ReplyError {
   }
 }
 
-/** More than these in a day are uses, because the AI is paid for each. */
-const MAX_FREE_PER_DAY = 20;
+/** More than these in a day are uses of who asks, because the AI is paid for each. */
+const MAX_FREE_PER_DAY = { member: 5, site: 200 };
 
 interface UseOutcome {
   spend: AiSpend;
@@ -77,10 +77,15 @@ export async function useAi<Outcome extends UseOutcome>(
     throw new AiFailedError(kind);
   }
   recordSpend(database, use_id, outcome.spend);
-  if (outcome.is_free && countFreeToday(database, member.id, now_ms) < MAX_FREE_PER_DAY) {
+  if (outcome.is_free && hasFreeLeft(database, member.id, now_ms)) {
     database.run('UPDATE ai_uses SET is_free = 1 WHERE id = ?', use_id);
   }
   return outcome;
+}
+
+function hasFreeLeft(database: Database, member_id: string, now_ms: number): boolean {
+  const free = countFreeToday(database, member_id, now_ms);
+  return free.own < MAX_FREE_PER_DAY.member && free.site < MAX_FREE_PER_DAY.site;
 }
 
 function takeUse(

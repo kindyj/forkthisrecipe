@@ -37,7 +37,8 @@ export function geminiRecreations(
       ...{ may_search, signal },
     });
     if (!answer.is_known) return { kind: 'unknown', ...asked };
-    const dish = readNamedDish(answer);
+    // The maker is settled before the recipe is written, so one that cannot be a name costs nothing.
+    const dish = readNamedDish(answer) ?? readNamedDish({ ...answer, maker_name: null });
     const content = plainRecipe(recipeContentSchema.parse(answer));
     if (!dish || !content) return { kind: 'unknown', ...asked };
     return { kind: 'recreation', dish, content, ...asked };

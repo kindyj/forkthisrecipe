@@ -95,7 +95,7 @@ async function recreateDish(
     free = options.takeRecreationPlace(member.id);
   } catch (error) {
     // Given and not thrown, because the question before it was paid for.
-    if (error instanceof ReplyError) return { refusal: error, spend };
+    if (error instanceof ReplyError) return { refusal: afterUse(error), spend };
     throw error;
   }
   try {
@@ -103,6 +103,14 @@ async function recreateDish(
   } finally {
     free();
   }
+}
+
+/**
+ * A refusal by a limit or for want of a place, which says what it cost. It cannot come before the
+ * question which dish is meant, since a dish that the site has is given all the same.
+ */
+function afterUse({ status, message, retry_after_secs }: ReplyError): ReplyError {
+  return new ReplyError(status, `${message} This took one of your AI uses.`, retry_after_secs);
 }
 
 /** Has the recipe written within the limits, with a search where one is needed, and keeps it. */
@@ -113,14 +121,14 @@ async function writeDish(
   const { database, clock } = options;
   const now_ms = clock.now().getTime();
   const writing = takeWriting(database, { member, now_ms, has_search: is_search_needed });
-  if (writing instanceof ReplyError) return { refusal: writing, spend: spent };
+  if (writing instanceof ReplyError) return { refusal: afterUse(writing), spend: spent };
 
   const asking = { dish, writing, signal };
   let outcome = await writeOnce(options, { ...asking, may_search: is_search_needed, spent });
   // One the AI turns out not to know is looked up before it is refused.
   if (outcome.kind === 'unknown' && !is_search_needed) {
     const refusal = writing.addSearch(clock.now().getTime());
-    if (refusal) return { refusal, spend: outcome.spend };
+    if (refusal) return { refusal: afterUse(refusal), spend: outcome.spend };
     outcome = await writeOnce(options, {
       ...{ ...asking, may_search: true, is_second: true, spent: outcome.spend },
     });

@@ -51,3 +51,14 @@ export function dishKey({ maker_name, dish_name }: NamedDish): string | undefine
   const own_name = is_maker_first ? withoutThe(dish.slice(maker.length + 1)) : dish;
   return `${maker}${SEPARATOR}${own_name}`;
 }
+
+/**
+ * Whether two names can be forms of one maker's, as "Joe's" and "Joe's Sandwiches": the words of one
+ * begin the other.
+ */
+export function isLikelySameMaker(one: string | null, other: string | null): boolean {
+  const [short = '', long = ''] = [textKey(one ?? ''), textKey(other ?? '')].sort(
+    (a, b) => a.length - b.length,
+  );
+  return short !== '' && `${long} `.startsWith(`${short} `);
+}
