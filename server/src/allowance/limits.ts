@@ -13,7 +13,8 @@ export interface AllowanceLimits {
   site_uses_per_day: number;
 }
 
-interface Window {
+/** A span of time that uses are counted in. */
+export interface Window {
   starts_at_ms: number;
   ends_at_ms: number;
 }
@@ -70,7 +71,7 @@ function countUses(
   return countRowSchema.parse(row).uses;
 }
 
-function utcDay(now_ms: number): Window {
+export function utcDay(now_ms: number): Window {
   const now = new Date(now_ms);
   const [year, month, day] = [now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()];
   return { starts_at_ms: Date.UTC(year, month, day), ends_at_ms: Date.UTC(year, month, day + 1) };

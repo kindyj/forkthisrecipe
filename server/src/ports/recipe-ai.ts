@@ -1,4 +1,4 @@
-import type { RecipeContent, VersionFindings } from '@forkthisrecipe/shared';
+import type { NamedDish, RecipeContent, VersionFindings, WebSearch } from '@forkthisrecipe/shared';
 
 import { ReplyError } from '../reply-error.ts';
 import type { VideoFile } from './video-files.ts';
@@ -11,6 +11,20 @@ export interface AiSpend {
   model_id: string | null;
   input_tokens: number | null;
   output_tokens: number | null;
+}
+
+/** For a use that counts though nothing was asked. */
+export const NOTHING_ASKED: AiSpend = { model_id: null, input_tokens: null, output_tokens: null };
+
+/** What two questions cost together. */
+export function addSpend(first: AiSpend, second: AiSpend): AiSpend {
+  const add = (one: number | null, other: number | null) =>
+    one === null && other === null ? null : (one ?? 0) + (other ?? 0);
+  return {
+    model_id: second.model_id ?? first.model_id,
+    input_tokens: add(first.input_tokens, second.input_tokens),
+    output_tokens: add(first.output_tokens, second.output_tokens),
+  };
 }
 
 export type ReadOutcome =
@@ -40,6 +54,27 @@ export interface CheckOutcome {
   spend: AiSpend;
 }
 
+export type DishOutcome =
+  /** `is_search_needed` is whether the AI would have to look up what is in it. */
+  | { kind: 'dish'; dish: NamedDish; is_search_needed: boolean; spend: AiSpend }
+  /** Plainly nothing to eat or drink, or it cannot be told what is meant. */
+  | { kind: 'no_dish'; why: 'no_food' | 'unclear'; spend: AiSpend };
+
+/** `web_search` is null when the web was not searched. */
+export type RecreationOutcome =
+  | {
+      kind: 'recreation';
+      /** By its proper names, which may differ from those it was asked for by. */
+      dish: NamedDish;
+      /** What else the dish is called, of the same maker. */
+      other_names: string[];
+      content: RecipeContent;
+      web_search: WebSearch | null;
+      spend: AiSpend;
+    }
+  /** The AI does not know the dish and, if it may search, did not find it. */
+  | { kind: 'unknown'; web_search: WebSearch | null; spend: AiSpend };
+
 /** Every call is paid for. One that fails throws, an `AiSentError` if it may have been paid for. */
 export interface RecipeAi {
   /** Watches a video on YouTube. */
@@ -56,6 +91,16 @@ export interface RecipeAi {
   rewrite(content: RecipeContent, change_note: string): Promise<RewriteOutcome>;
   /** Looks for problems in a recipe. `earlier` is what it said before it was changed, if known. */
   check(content: RecipeContent, earlier: RecipeContent | null): Promise<CheckOutcome>;
+  /** Says which dish a member's words name. It never searches the web. */
+  nameDish(dish_text: string, signal: AbortSignal): Promise<DishOutcome>;
+  /**
+   * Writes a recipe for making something like a dish. With `may_search` the AI may search the web
+   * first, which is paid for by the search, and it decides itself how many it makes.
+   */
+  recreate(
+    dish: NamedDish,
+    options: { may_search: boolean; signal: AbortSignal },
+  ): Promise<RecreationOutcome>;
 }
 
 /**

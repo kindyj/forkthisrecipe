@@ -292,6 +292,64 @@ const RECIPES_FROM_PICTURES = `
   CREATE INDEX ai_uses_by_time ON ai_uses (used_at_ms);
 `;
 
+/**
+ * A recreation belongs to the site and says nothing of who asked for it. `recreation_names` leads to
+ * it from each name it goes by, and a removed one has none. `recreation_writings` counts what the AI
+ * was asked to write. A recipe is from a source, from pictures or from a recreation, never from two.
+ * `ai_uses` is made again, as it was but for one more kind, because the rule on a column cannot be
+ * changed in place.
+ */
+const RECREATIONS = `
+  CREATE TABLE recreations (
+    id TEXT PRIMARY KEY,
+    maker_name TEXT,
+    dish_name TEXT NOT NULL,
+    content TEXT NOT NULL,
+    is_removed INTEGER NOT NULL DEFAULT 0 CHECK (is_removed IN (0, 1)),
+    created_at_ms INTEGER NOT NULL
+  ) STRICT;
+
+  CREATE TABLE recreation_names (
+    name_key TEXT PRIMARY KEY,
+    recreation_id TEXT NOT NULL REFERENCES recreations (id) ON DELETE CASCADE
+  ) STRICT;
+  CREATE INDEX recreation_names_by_recreation ON recreation_names (recreation_id);
+
+  CREATE TABLE recreation_writings (
+    id TEXT PRIMARY KEY,
+    member_id TEXT REFERENCES members (id) ON DELETE SET NULL,
+    has_search INTEGER NOT NULL CHECK (has_search IN (0, 1)),
+    queries_count INTEGER NOT NULL,
+    asked_at_ms INTEGER NOT NULL
+  ) STRICT;
+  CREATE INDEX recreation_writings_by_member ON recreation_writings (member_id);
+  CREATE INDEX recreation_writings_by_time ON recreation_writings (asked_at_ms);
+
+  ALTER TABLE recipes ADD COLUMN recreation_id TEXT REFERENCES recreations (id) ON DELETE SET NULL
+    CHECK (recreation_id IS NULL OR (source_id IS NULL AND is_from_pictures = 0));
+  CREATE UNIQUE INDEX recipes_by_household_recreation ON recipes (household_id, recreation_id);
+  CREATE INDEX recipes_by_recreation ON recipes (recreation_id);
+
+  CREATE TABLE new_ai_uses (
+    id TEXT PRIMARY KEY,
+    member_id TEXT REFERENCES members (id) ON DELETE SET NULL,
+    tier TEXT NOT NULL CHECK (tier IN ('admin', 'beta', 'free')),
+    kind TEXT NOT NULL CHECK (kind IN ('link', 'text', 'pictures', 'recreation', 'cooking', 'check')),
+    used_at_ms INTEGER NOT NULL,
+    model_id TEXT,
+    input_tokens INTEGER,
+    output_tokens INTEGER
+  ) STRICT;
+  INSERT INTO new_ai_uses (id, member_id, tier, kind, used_at_ms, model_id, input_tokens,
+      output_tokens)
+    SELECT id, member_id, tier, kind, used_at_ms, model_id, input_tokens, output_tokens
+    FROM ai_uses;
+  DROP TABLE ai_uses;
+  ALTER TABLE new_ai_uses RENAME TO ai_uses;
+  CREATE INDEX ai_uses_by_member ON ai_uses (member_id, used_at_ms);
+  CREATE INDEX ai_uses_by_time ON ai_uses (used_at_ms);
+`;
+
 /** Add to the end. A migration that has reached the live site is never edited or moved. */
 export const MIGRATIONS = [
   ACCOUNTS_AND_HOUSEHOLDS,
@@ -302,6 +360,7 @@ export const MIGRATIONS = [
   KROGER_TRIPS,
   KROGER_TRIP_MODALITY,
   RECIPES_FROM_PICTURES,
+  RECREATIONS,
 ];
 
 const versionRowSchema = z.object({ user_version: z.int() });

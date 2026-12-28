@@ -38,8 +38,9 @@ function needSearches({ recipe_ai }: TestServer) {
 /** Puts writings of today in the database, as other members would have made them. */
 function haveWritten(
   { database, clock }: TestServer,
-  { times, has_search = 0, queries_count = 0, member_id = null as string | null },
+  written: { times: number; has_search?: number; queries_count?: number; member_id?: string },
 ) {
+  const { times, has_search = 0, queries_count = 0, member_id = null } = written;
   for (let made = 0; made < times; made += 1) {
     database.run(
       `INSERT INTO recreation_writings (id, member_id, has_search, queries_count, asked_at_ms)

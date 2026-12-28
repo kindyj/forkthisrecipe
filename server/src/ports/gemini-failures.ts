@@ -16,6 +16,9 @@ export function failureMessage(reason: string): string {
   return `Gemini could not be used: ${reason}.`;
 }
 
+/** Answered 400: the model does not take a question of this form, and has done no work on it. */
+export class QuestionRefusedError extends Error {}
+
 /** What an answer with an error status says went wrong. */
 export async function refusalReason(response: Response, signal: AbortSignal): Promise<string> {
   // A proxy in between may answer with something other than JSON.

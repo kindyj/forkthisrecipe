@@ -68,17 +68,45 @@ export function picturePart(jpeg_base64: string): PicturePart {
   return { inline_data: { mime_type: 'image/jpeg', ['data']: jpeg_base64 } };
 }
 
+/** What the model may write for one answer, its thinking included. */
 const MAX_OUTPUT_TOKENS = 16_384;
 
+const NAMED_DISH = { dish_name: TEXT, maker_name: OPTIONAL_TEXT };
+
+/** Whether a member's words name a dish comes first, since the rest is empty unless they do. */
+export const DISH_SCHEMA = objectSchema({
+  names: { type: 'string', enum: ['dish', 'no_food', 'unclear'] },
+  ...NAMED_DISH,
+  is_search_needed: { type: 'boolean' },
+});
+export const RECREATION_SCHEMA = objectSchema({
+  is_known: { type: 'boolean' },
+  ...NAMED_DISH,
+  other_names: { type: 'array', items: TEXT },
+  ...CONTENT_PROPERTIES,
+});
+
+export interface GeminiQuestion {
+  parts: GeminiPart[];
+  /** The shape of JSON to answer in. Without one the answer is plain text. */
+  json_schema?: object;
+  /** Whether the model may search the web with Google, as often as it decides to. */
+  may_search?: boolean;
+}
+
 /**
- * The body of a `generateContent` request that is answered with JSON.
+ * The body of a `generateContent` request.
  * https://ai.google.dev/gemini-api/docs/structured-output
+ * https://ai.google.dev/gemini-api/docs/google-search
  */
-export function geminiBody(parts: GeminiPart[], schema: object): object {
+export function geminiBody({ parts, json_schema, may_search = false }: GeminiQuestion): object {
   return {
     contents: [{ role: 'user', parts }],
+    ...(may_search && { tools: [{ google_search: {} }] }),
     generationConfig: {
-      responseFormat: { text: { mimeType: 'APPLICATION_JSON', schema } },
+      ...(json_schema && {
+        responseFormat: { text: { mimeType: 'APPLICATION_JSON', schema: json_schema } },
+      }),
       maxOutputTokens: MAX_OUTPUT_TOKENS,
       ...resolutionFor(parts),
     },

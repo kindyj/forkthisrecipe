@@ -26,6 +26,8 @@ export function chooseRecipeAi({ gemini_api_key, gemini_model, sendRequest }: Re
         readPictures: refuse,
         rewrite: refuse,
         check: refuse,
+        nameDish: refuse,
+        recreate: refuse,
       },
       description: 'No AI provider is configured. Recipes can only be typed in.',
     };

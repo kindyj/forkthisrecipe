@@ -24,11 +24,15 @@ One word for each concept, the same in the schema, the API, the code and the scr
 | **source**           | A video or web page a recipe came from, read once for the whole site, with its credit.                                                    | original, import, link       |
 | **picture**          | A photo or screenshot a member has a recipe read from. It is sent to the AI and not kept.                                                 | photo, image, scan           |
 | **where it is from** | What a member says of the origin of a recipe read from pictures: a book, a person. Text, never a link.                                    | source, credit               |
+| **recreation**       | A recipe the AI wrote for making something like a dish, once for the whole site. The first one stands until an admin removes it.          | copy, clone, copycat         |
+| **dish**             | What a recreation is modelled on: a name, and a maker where it is somebody's own.                                                         | product, item                |
+| **maker**            | The restaurant, chain or brand a dish belongs to.                                                                                         | brand, creator               |
+| **writing**          | One question to the AI for a recreation's recipe, as it is counted against the limits.                                                    | generation, attempt          |
 | **credit**           | Who a source is by and where it is.                                                                                                       | attribution                  |
 | **reel**             | A video on Facebook or Instagram.                                                                                                         | clip, short                  |
 | **post**             | What one Facebook or Instagram link leads to: a reel or photos, with a caption.                                                           | entry, story                 |
 | **caption**          | The words a creator put with a reel or post.                                                                                              | description, post text       |
-| **public page**      | A source's own page, open to everybody. It shows nothing a household saved.                                                               | share page                   |
+| **public page**      | A source's or a recreation's own page, open to everybody. It shows nothing a household saved.                                             | share page                   |
 | **landing page**     | The page at `/` that a visitor who is not signed in sees. It says what the site is.                                                       | welcome page, intro          |
 | **version**          | What a recipe says at one point, numbered from 1. It never changes; a change makes a new one.                                             | revision, edit, fork         |
 | **current version**  | The one version the household cooks from now. The screens may say "our version".                                                          | latest, active, default      |
@@ -38,8 +42,8 @@ One word for each concept, the same in the schema, the API, the code and the scr
 | **verdict**          | How a cooking went: make again, fine, or never again.                                                                                     | rating, score, stars         |
 | **change note**      | What was done differently in a cooking. The AI makes a version of it.                                                                     | tweak, feedback              |
 | **next-time note**   | What to try at a later cooking. Open until it is done or dismissed.                                                                       | suggestion, reminder, to-do  |
-| **use**              | One thing the AI is asked to do for a member, in one paid question or two. The screens say "import".                                      | credit, request, call        |
+| **use**              | One thing the AI is asked to do for a member, in one paid question or several. The screens say "import".                                  | credit, request, call        |
 | **allowance**        | How many uses a member has in a day or month, by their tier: admin, beta or free.                                                         | quota, plan, balance         |
 | **beta tester**      | An email address an admin has given the larger allowance.                                                                                 | tester, early user           |
-| **admin**            | A member whose address the server's settings name. No limit on uses; chooses the beta testers.                                            | owner, superuser, staff      |
+| **admin**            | A member whose address the server's settings name. No limit on uses; chooses the beta testers and can remove a recreation.                | owner, superuser, staff      |
 | **removal request**  | Somebody asking for a source to be taken off the site. It is hidden at once.                                                              | takedown, report             |

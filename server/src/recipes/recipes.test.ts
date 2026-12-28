@@ -52,6 +52,7 @@ test('a typed recipe needs no AI, and the whole household has it', async (t) => 
     created_at_ms: now_ms,
     added_by_member_id: ada.id,
     source: null,
+    recreation: null,
     where_from: null,
     versions_next_cursor: null,
     open_next_time_notes: [],

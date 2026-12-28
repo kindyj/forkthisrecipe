@@ -3,7 +3,9 @@ import type {
   PasteRecipeRequest,
   Recipe,
   RecipeContent,
+  RecreateDishRequest,
   readPicturesRequestSchema,
+  WebSearch,
 } from '@forkthisrecipe/shared';
 import type { z } from 'zod';
 
@@ -11,6 +13,7 @@ import { useAi } from '../allowance/index.ts';
 import type { SignedInMember } from '../auth/index.ts';
 import { checkStillInHousehold } from '../households/index.ts';
 import type { Database, SeenInstead } from '../ports/index.ts';
+import { recreateFromText } from '../recreations/index.ts';
 import { ReplyError } from '../reply-error.ts';
 import {
   HiddenSourceError,
@@ -31,6 +34,8 @@ import {
 export interface Added {
   recipe: Recipe;
   is_new: boolean;
+  /** Set for the member whose recreation took a search. */
+  web_search?: WebSearch | null;
 }
 
 /** Adds the recipe a link leads to. A link the household has already gives the recipe it has. */
@@ -101,6 +106,15 @@ export function pictureReader(options: SourceReaderOptions): AddRead<SentPicture
   });
 }
 
+/** Adds the recreation of the dish a member names. A household that has it gets the recipe it has. */
+export function dishRecreator(options: SourceReaderOptions): AddRead<RecreateDishRequest> {
+  return readOnceAndAdd(options, async (member, { dish_text }) => {
+    const { recreation, web_search } = await recreateFromText(options, member, dish_text);
+    const { content, recreation_id } = recreation;
+    return { content, origin: { kind: 'recreation', recreation_id }, web_search };
+  });
+}
+
 const OTHER_WAYS = 'You can paste the recipe as text or type it in instead.';
 const NO_RECIPE_WORDS: Record<SeenInstead, string> = {
   food: `Those pictures show food, but no written recipe. ${OTHER_WAYS}`,
@@ -117,7 +131,7 @@ function readOnceAndAdd<Sent extends { id: string }>(
   read: (
     member: SignedInMember,
     sent: Sent,
-  ) => Promise<{ content: RecipeContent; origin: Origin | null }>,
+  ) => Promise<{ content: RecipeContent; origin: Origin | null; web_search?: WebSearch | null }>,
 ): AddRead<Sent> {
   const readings = new Map<string, ReturnType<typeof read>>();
 
@@ -132,8 +146,9 @@ function readOnceAndAdd<Sent extends { id: string }>(
       reading = read(member, sent).finally(() => readings.delete(reading_key));
       readings.set(reading_key, reading);
     }
-    const { content, origin } = await reading;
+    const { content, origin, web_search = null } = await reading;
     const adding = { member, now_ms: clock.now().getTime() };
-    return addRecipe(database, adding, { id, content, made_by: 'import', origin });
+    const added = addRecipe(database, adding, { id, content, made_by: 'import', origin });
+    return { ...added, web_search };
   };
 }
