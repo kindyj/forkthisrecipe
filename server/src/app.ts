@@ -12,7 +12,10 @@ import { krogerRoutes } from './kroger/routes.ts';
 import { landingRoutes } from './landing/routes.ts';
 import type { Ports } from './ports/index.ts';
 import { pictureRoutes } from './recipes/picture-routes.ts';
+import { recreationRecipeRoutes } from './recipes/recreation-routes.ts';
 import { recipeRoutes } from './recipes/routes.ts';
+import { recreationPlaces } from './recreations/index.ts';
+import { recreationRoutes } from './recreations/routes.ts';
 import { ReplyError } from './reply-error.ts';
 import { sourceRoutes } from './sources/routes.ts';
 import { webExportRoutes } from './web-export.ts';
@@ -47,7 +50,10 @@ export function createApp({
     response.set('Cache-Control', 'no-store');
     next();
   });
-  const recipe_options = { ...ports, public_url, countAttempt, allowance_limits, log_error };
+  const recipe_options = {
+    ...{ ...ports, public_url, countAttempt, allowance_limits, log_error },
+    takeRecreationPlace: recreationPlaces(),
+  };
   // Before the reader of JSON, which would refuse pictures for their size.
   app.use('/api', pictureRoutes(recipe_options));
   app.use('/api', express.json());
@@ -56,6 +62,8 @@ export function createApp({
   app.use('/api', householdRoutes({ ...ports, public_url, countAttempt }));
   app.use('/api', allowanceRoutes(recipe_options));
   app.use('/api', sourceRoutes(recipe_options));
+  app.use('/api', recreationRoutes(recipe_options));
+  app.use('/api', recreationRecipeRoutes(recipe_options));
   app.use('/api', recipeRoutes(recipe_options));
   app.use('/api', cookingRoutes(recipe_options));
   app.use('/api', krogerRoutes(recipe_options));

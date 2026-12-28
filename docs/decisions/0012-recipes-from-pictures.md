@@ -3,7 +3,7 @@
 The owner decided on issue #91 what this is to be. It is built in three steps:
 
 1. **A written recipe is read from pictures of it,** such as a cookbook page or a recipe card. This is built, and the rest of this file is about it.
-2. **A dish is recreated from a picture of it or from its name.** Not built. The recipe is marked as written by AI and modelled on the dish, never as the maker's own. The AI may search the web only when it needs to. A recreation of a dish the site has already is given again with no new search, and it may have a public page.
+2. **A dish is recreated from a picture of it or from its name.** See `0013-recreations.md`.
 3. **A member who sends pictures that are plainly not food waits before sending more,** an hour the first time and longer each time after. Not built.
 
 For the later steps the AI already says which of four things it sees: a written recipe, food without one, plainly no food, or something it cannot read. Only the words the member gets depend on it now, and nothing records it.

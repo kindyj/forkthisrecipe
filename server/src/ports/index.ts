@@ -10,9 +10,11 @@ import type { Page, PageReader, PageVideo } from './page-reader.ts';
 import type {
   AiSpend,
   CheckOutcome,
+  DishOutcome,
   PicturesOutcome,
   ReadOutcome,
   RecipeAi,
+  RecreationOutcome,
   SeenInstead,
 } from './recipe-ai.ts';
 import type { Snapshot, Snapshots } from './snapshots.ts';
@@ -39,12 +41,13 @@ export { isWithinAny } from './host-names.ts';
 export { INSTAGRAM_HOSTS } from './instagram-page.ts';
 export { KrogerRefusedError } from './kroger.ts';
 export { PageError } from './page-reader.ts';
-export { AiNotSetUpError, AiSentError } from './recipe-ai.ts';
+export { addSpend, AiNotSetUpError, AiSentError, NOTHING_ASKED } from './recipe-ai.ts';
 export { VideoTooLargeError } from './video-files.ts';
 export type {
   AiSpend,
   BackupStore,
   CheckOutcome,
+  DishOutcome,
   Clock,
   Database,
   Google,
@@ -59,6 +62,7 @@ export type {
   PicturesOutcome,
   ReadOutcome,
   RecipeAi,
+  RecreationOutcome,
   Row,
   SeenInstead,
   Snapshot,

@@ -11,7 +11,8 @@ How recipes, versions, cookings, sources and the AI allowance work on the server
 - **A cooking is one time a version was cooked:** when, a verdict, an optional change note (what was different this time) and an optional next-time note (what to try next).
 - **A change note becomes a version.** The AI rewrites the version that was cooked, which need not be the current one. The new version becomes current. The cooking is saved first, so nothing that goes wrong with the AI loses it, and the reply says what happened.
 - **A next-time note is open until a member marks it done or dismisses it.** It never changes a version.
-- **A public page shows a source only,** never a household's versions, cookings, typed recipes or recipes read from pictures. The website already serves its page for `/r/<source_id>`, which is where the screen belongs.
+- **A recreation is a recipe the AI wrote for a dish somebody named,** once for the whole site. See `0013-recreations.md`.
+- **A public page shows a source or a recreation only,** never a household's versions, cookings, typed recipes or recipes read from pictures. The website already serves its page for `/r/<source_id>`, which is where the screen belongs.
 - **Anybody can have a source removed.** It is hidden at once and nobody can import it again. Households that saved it keep their copies and the credit.
 
 ## Rules for every route
@@ -31,7 +32,7 @@ How recipes, versions, cookings, sources and the AI allowance work on the server
 
 ## Recipes
 
-A reply called **Recipe** is `recipeSchema`: the recipe's place in the box, its `source` credit or null, `where_from` or null, `current_version` with its content and check, the newest 50 `versions` without content, and the newest 50 `open_next_time_notes`.
+A reply called **Recipe** is `recipeSchema`: the recipe's place in the box, its `source` credit or null, its `recreation` or null, `where_from` or null, `current_version` with its content and check, the newest 50 `versions` without content, and the newest 50 `open_next_time_notes`.
 
 | Method and path                                           | Request                       | Reply                                                           |
 | --------------------------------------------------------- | ----------------------------- | --------------------------------------------------------------- |
@@ -40,6 +41,8 @@ A reply called **Recipe** is `recipeSchema`: the recipe's place in the box, its 
 | `POST /api/recipes/import`                                | `importRecipeRequestSchema`   | 201 or 200 Recipe. One use, if the site has no such source      |
 | `POST /api/recipes/from-pictures`                         | `readPicturesRequestSchema`   | 201 or 200 Recipe. One use. See `0012-recipes-from-pictures.md` |
 | `POST /api/recipes/from-text`                             | `pasteRecipeRequestSchema`    | 201 or 200 Recipe. One use                                      |
+| `POST /api/recipes/from-dish`                             | `recreateDishRequestSchema`   | 201 or 200 Recipe. One use. See `0013-recreations.md`           |
+| `POST /api/recipes/from-recreation`                       | `saveRecreationRequestSchema` | 201 or 200 Recipe. No use. See `0013-recreations.md`            |
 | `GET /api/recipes/:recipe_id`                             |                               | 200 Recipe                                                      |
 | `DELETE /api/recipes/:recipe_id`                          |                               | 204. Its versions and cookings go with it                       |
 | `GET /api/recipes/:recipe_id/versions`                    | `?cursor=`                    | 200 `versionListSchema`, the newest first                       |
@@ -49,7 +52,7 @@ A reply called **Recipe** is `recipeSchema`: the recipe's place in the box, its 
 | `PUT /api/recipes/:recipe_id/current-version`             | `currentVersionRequestSchema` | 200 Recipe                                                      |
 
 - `versions_next_cursor` in a Recipe is the cursor for `GET …/versions`.
-- `made_by` is `import` for what the AI read from a link, pasted text or pictures, `member` for what was written by hand, and `ai` for a rewrite after a cooking.
+- `made_by` is `import` for what the AI read from a link, pasted text or pictures, or wrote as a recreation, `member` for what was written by hand, and `ai` for a rewrite after a cooking.
 - `made_from_version_id` in `addVersionRequestSchema` is the version of this recipe that the new one was written from. It is optional. A version added by hand, which is what "Fork it" does, sends the version that was ours as the screen opened. An older app leaves it out, and then none is recorded.
 - `check` is null until the version is checked. It is the latest one: `summary`, `findings` and `checked_at_ms`. An empty `findings` means that the AI found nothing. The lists of versions do not have it.
 - `last_cooking` is the one with the latest `cooked_at_ms`, not the last one logged.
@@ -149,7 +152,7 @@ Logging a cooking answers `{ cooking, version_outcome, message }`. **The cooking
 
 ## AI allowance
 
-A **use** is one thing the AI is asked to do: read a link the site had not read, read pasted text, read the pictures of one recipe, follow a cooking's change note, or check a version. It is one paid question, except for a Facebook reel or Instagram post whose words hold no recipe: that takes a second, about its video, and is still one use.
+A **use** is one thing the AI is asked to do: read a link the site had not read, read pasted text, read the pictures of one recipe, recreate a dish, follow a cooking's change note, or check a version. It is one paid question, except for a recreation, which can take several or none, and for a Facebook reel or Instagram post whose words hold no recipe: that takes a second, about its video, and is still one use.
 
 | Tier    | Who                                         | Uses                                                |
 | ------- | ------------------------------------------- | --------------------------------------------------- |
@@ -162,16 +165,17 @@ A **use** is one thing the AI is asked to do: read a link the site had not read,
 - A use is taken before the AI is asked, so requests sent together cannot pass the limit. It is given back if the AI did no work: no connection was made, or the AI answered with an error status such as 429 or 500. Otherwise it may have been paid for, so it counts: also when the AI times out, loses the connection, or answers something of no use or "not a recipe".
 - When the second question about a post fails, or cannot be asked, the first was paid for, so the use counts.
 - Once a post's video was opened the use counts, whatever comes of it and also when there was no caption to ask about. Its row has no model and no tokens if nothing was asked.
-- Each use is a row in `ai_uses`: the member (null once deleted), tier, kind, time, model, and input and output tokens, which are those of both questions together where there were two. Output includes the model's thinking, which is billed as output.
-- 429 `You have used your 5 AI uses for this month. More are available from 2027-01-01 at 00:00 UTC. You can still type recipes in.` For a beta tester it says `today`.
+- Each use is a row in `ai_uses`: the member (null once deleted), tier, kind, time, model, and input and output tokens, which are those of all its questions together. `is_free` marks one that took none of the member's uses (`0013-recreations.md`). Output includes the model's thinking, which is billed as output.
+- 429 `You have used your 5 imports for this month. More are available from 2027-01-01 at 00:00 UTC. You can still type recipes in.` For a beta tester it says `today`.
 - 429 `Everybody together has used up what the site can read with AI today. More are available from … UTC. You can still type recipes in.`
 
-| Method and path                  | Request                   | Reply                                           |
-| -------------------------------- | ------------------------- | ----------------------------------------------- |
-| `GET /api/ai-allowance`          |                           | 200 `aiAllowanceSchema`                         |
-| `GET /api/admin/beta-testers`    | `?cursor=`                | 200 `betaTesterListSchema`, in order of address |
-| `PUT /api/admin/beta-testers`    | `betaTesterRequestSchema` | 204, also if the address was there              |
-| `DELETE /api/admin/beta-testers` | `betaTesterRequestSchema` | 204, also if the address was not there          |
+| Method and path                                | Request                   | Reply                                           |
+| ---------------------------------------------- | ------------------------- | ----------------------------------------------- |
+| `GET /api/ai-allowance`                        |                           | 200 `aiAllowanceSchema`                         |
+| `GET /api/admin/beta-testers`                  | `?cursor=`                | 200 `betaTesterListSchema`, in order of address |
+| `PUT /api/admin/beta-testers`                  | `betaTesterRequestSchema` | 204, also if the address was there              |
+| `DELETE /api/admin/beta-testers`               | `betaTesterRequestSchema` | 204, also if the address was not there          |
+| `DELETE /api/admin/recreations/:recreation_id` |                           | 204. See `0013-recreations.md`                  |
 
 - `uses_allowed`, `uses_left` and `renews_at_ms` are null for an admin. When the site's limit is what stands in the way, `uses_left` is 0 and `renews_at_ms` is the next UTC day.
 - The admin routes answer anybody else 403 `Only an admin can do that.` before looking at the address. Show the admin screen when `tier` is `admin`.

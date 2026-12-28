@@ -145,9 +145,9 @@ const RECIPE_BOX_ROWS = `
   INSERT INTO sources VALUES ('s', 'web', 'https://example.com/', 'T', NULL, NULL, '{}', 0, 1, 'c');
   INSERT INTO removal_requests VALUES ('q', 's', 'mine', NULL, 1);
   INSERT INTO beta_testers VALUES ('ada@example.test', 1);
-  INSERT INTO ai_uses VALUES ('u', 'c', 'beta', 'link', 1, 'model', 1, 1);
+  INSERT INTO ai_uses VALUES ('u', 'c', 'beta', 'link', 1, 'model', 1, 1, 0);
   BEGIN;
-  INSERT INTO recipes VALUES ('h', 'r', 's', 'v', 1, 'c', 0, NULL);
+  INSERT INTO recipes VALUES ('h', 'r', 's', 'v', 1, 'c', 0, NULL, NULL);
   INSERT INTO recipe_versions VALUES ('h', 'v', 'r', 1, '{}', NULL, 'import', 1, 'c', NULL);
   INSERT INTO cookings VALUES ('h', 'k', 'r', 'v', 1, 0, 'fine', 'a', 'b', 'open', 'v', 'c');
   INSERT INTO version_checks VALUES ('h', 'v', 'r', '{}', 1);
@@ -265,9 +265,9 @@ test('a version is made from one of its own recipe and household', () => {
   database.exec(`
     INSERT INTO households VALUES ('i', 1);
     BEGIN;
-    INSERT INTO recipes VALUES ('h', 'other', NULL, 'x', 1, NULL, 0, NULL);
+    INSERT INTO recipes VALUES ('h', 'other', NULL, 'x', 1, NULL, 0, NULL, NULL);
     INSERT INTO recipe_versions VALUES ('h', 'x', 'other', 1, '{}', NULL, 'member', 1, NULL, NULL);
-    INSERT INTO recipes VALUES ('i', 'r', NULL, 'y', 1, NULL, 0, NULL);
+    INSERT INTO recipes VALUES ('i', 'r', NULL, 'y', 1, NULL, 0, NULL, NULL);
     INSERT INTO recipe_versions VALUES ('i', 'y', 'r', 1, '{}', NULL, 'member', 1, NULL, NULL);
     COMMIT;`);
   const add = (made_from_version_id: string) =>
@@ -306,7 +306,7 @@ test('a recipe always has a current version, and it is one of its own', () => {
   const change = (sql: string) => () => database.transaction(() => database.run(sql));
 
   assert.throws(
-    change("INSERT INTO recipes VALUES ('h', 'x', NULL, 'v', 1, NULL, 0, NULL)"),
+    change("INSERT INTO recipes VALUES ('h', 'x', NULL, 'v', 1, NULL, 0, NULL, NULL)"),
     /FOREIGN KEY/,
   );
   assert.throws(change("UPDATE recipes SET current_version_id = 'none'"), /FOREIGN KEY/);

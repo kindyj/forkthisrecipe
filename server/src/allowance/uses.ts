@@ -4,9 +4,15 @@ import type { SignedInMember } from '../auth/index.ts';
 import { checkStillInHousehold } from '../households/index.ts';
 import { AiSentError, type AiSpend, type Database, type Ports } from '../ports/index.ts';
 import { ReplyError } from '../reply-error.ts';
-import { readStanding, type AllowanceLimits, type Standing } from './limits.ts';
+import {
+  countFreeToday,
+  isAdmin,
+  readStanding,
+  type AllowanceLimits,
+  type Standing,
+} from './limits.ts';
 
-export type UseKind = 'link' | 'text' | 'pictures' | 'cooking' | 'check';
+export type UseKind = 'link' | 'text' | 'pictures' | 'recreation' | 'cooking' | 'check';
 
 export interface AllowanceOptions extends Pick<Ports, 'database' | 'clock'> {
   allowance_limits: AllowanceLimits;
@@ -21,7 +27,7 @@ export class OutOfAllowanceError extends ReplyError {
     const what =
       spent === 'site'
         ? 'Everybody together has used up what the site can read with AI today.'
-        : `You have used your ${uses_allowed} AI uses for ${tier === 'beta' ? 'today' : 'this month'}.`;
+        : `You have used your ${uses_allowed} imports for ${tier === 'beta' ? 'today' : 'this month'}.`;
     const wait_secs = Math.ceil(((renews_at_ms ?? now_ms) - now_ms) / 1000);
     super(
       429,
@@ -33,9 +39,30 @@ export class OutOfAllowanceError extends ReplyError {
 
 /** The AI could not be reached or its answer was no use. */
 export class AiFailedError extends ReplyError {
-  constructor() {
-    super(503, 'The AI could not read that just now. Try again later, or type the recipe in.');
+  constructor(kind: UseKind) {
+    const what = kind === 'recreation' ? 'write a recipe for that dish' : 'read that';
+    super(503, `The AI could not ${what} just now. Try again later, or type the recipe in.`);
   }
+}
+
+/** A refusal that took a use, and says so. An admin is told nothing, whose uses are not counted. */
+export function afterUse(
+  { allowance_limits }: Pick<AllowanceOptions, 'allowance_limits'>,
+  member: SignedInMember,
+  refusal: ReplyError,
+): ReplyError {
+  if (isAdmin(allowance_limits, member)) return refusal;
+  const { status, message, retry_after_secs } = refusal;
+  return new ReplyError(status, `${message} This took one of your imports.`, retry_after_secs);
+}
+
+/** More than these in a day are uses of who asks, because the AI is paid for each. */
+const MAX_FREE_PER_DAY = { member: 5, site: 200 };
+
+interface UseOutcome {
+  spend: AiSpend;
+  /** Whether it takes none of the member's uses. */
+  is_free?: boolean;
 }
 
 /**
@@ -43,7 +70,7 @@ export class AiFailedError extends ReplyError {
  * requests sent together cannot pass the limit, and given back unless the AI may have been paid.
  * The caller may have waited for a page first, so the member is checked again as it is taken.
  */
-export async function useAi<Outcome extends { spend: AiSpend }>(
+export async function useAi<Outcome extends UseOutcome>(
   { database, clock, allowance_limits, log_error }: AllowanceOptions,
   { member, kind }: { member: SignedInMember; kind: UseKind },
   ask: () => Promise<Outcome>,
@@ -64,10 +91,22 @@ export async function useAi<Outcome extends { spend: AiSpend }>(
     else database.run('DELETE FROM ai_uses WHERE id = ?', use_id);
     if (error instanceof ReplyError) throw error;
     log_error(error);
-    throw new AiFailedError();
+    const failed = new AiFailedError(kind);
+    const is_kept = error instanceof AiSentError;
+    throw is_kept && kind === 'recreation'
+      ? afterUse({ allowance_limits }, member, failed)
+      : failed;
   }
   recordSpend(database, use_id, outcome.spend);
+  if (outcome.is_free && hasFreeLeft(database, member.id, now_ms)) {
+    database.run('UPDATE ai_uses SET is_free = 1 WHERE id = ?', use_id);
+  }
   return outcome;
+}
+
+function hasFreeLeft(database: Database, member_id: string, now_ms: number): boolean {
+  const free = countFreeToday(database, member_id, now_ms);
+  return free.own < MAX_FREE_PER_DAY.member && free.site < MAX_FREE_PER_DAY.site;
 }
 
 function takeUse(

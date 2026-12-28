@@ -13,7 +13,8 @@ export interface AllowanceLimits {
   site_uses_per_day: number;
 }
 
-interface Window {
+/** A span of time that uses are counted in. */
+export interface Window {
   starts_at_ms: number;
   ends_at_ms: number;
 }
@@ -45,15 +46,34 @@ export function readStanding(
     ? { tier: 'beta' as const, uses_allowed: limits.beta_uses_per_day, window: day }
     : { tier: 'free' as const, uses_allowed: limits.free_uses_per_month, window: utcMonth(now_ms) };
 
-  const own_uses = countUses(database, window, 'member_id = ? AND tier = ?', member.id, tier);
+  const own_uses = countUses(
+    database,
+    window,
+    'is_free = 0 AND member_id = ? AND tier = ?',
+    member.id,
+    tier,
+  );
   const uses_left = Math.max(0, uses_allowed - own_uses);
   if (uses_left === 0) {
     return { tier, uses_allowed, uses_left, renews_at_ms: window.ends_at_ms, spent: 'own' };
   }
-  if (countUses(database, day, "tier <> 'admin'") >= limits.site_uses_per_day) {
+  if (countUses(database, day, "is_free = 0 AND tier <> 'admin'") >= limits.site_uses_per_day) {
     return { tier, uses_allowed, uses_left: 0, renews_at_ms: day.ends_at_ms, spent: 'site' };
   }
   return { tier, uses_allowed, uses_left, renews_at_ms: window.ends_at_ms, spent: null };
+}
+
+/** How often today the AI was asked something that took no use, for a member and for everybody. */
+export function countFreeToday(
+  database: Database,
+  member_id: string,
+  now_ms: number,
+): { own: number; site: number } {
+  const day = utcDay(now_ms);
+  return {
+    own: countUses(database, day, 'is_free = 1 AND member_id = ?', member_id),
+    site: countUses(database, day, 'is_free = 1'),
+  };
 }
 
 function countUses(
@@ -70,7 +90,7 @@ function countUses(
   return countRowSchema.parse(row).uses;
 }
 
-function utcDay(now_ms: number): Window {
+export function utcDay(now_ms: number): Window {
   const now = new Date(now_ms);
   const [year, month, day] = [now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()];
   return { starts_at_ms: Date.UTC(year, month, day), ends_at_ms: Date.UTC(year, month, day + 1) };

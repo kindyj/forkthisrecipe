@@ -196,6 +196,7 @@ export function smallRecipeBox() {
       created_at_ms: recipe.created_at_ms,
       added_by_member_id: null,
       source: recipe.source,
+      recreation: null,
       where_from: recipe.where_from,
       current_version,
       versions,

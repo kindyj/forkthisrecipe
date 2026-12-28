@@ -3,14 +3,15 @@ import {
   type AiAllowance,
   type BetaTesterList,
 } from '@forkthisrecipe/shared';
-import { Router, type Request, type RequestHandler, type Response } from 'express';
+import { Router } from 'express';
 import { z } from 'zod';
 
 import { signedIn } from '../auth/index.ts';
 import type { Database } from '../ports/index.ts';
 import { PAGE_SIZE, pageOf, sentCursor } from '../pages.ts';
 import { parseBody, ReplyError } from '../reply-error.ts';
-import { isAdmin, readStanding } from './limits.ts';
+import { adminOnly } from './admin-only.ts';
+import { readStanding } from './limits.ts';
 import type { AllowanceOptions } from './uses.ts';
 
 const testerRowsSchema = z.array(z.object({ email: z.string(), added_at_ms: z.int() }));
@@ -30,25 +31,16 @@ export function allowanceRoutes(options: AllowanceOptions): Router {
     }),
   );
 
-  /** Refuses before it reads anything of the request, so that the answer tells nothing about it. */
-  const adminOnly = (answer: (request: Request, response: Response) => void): RequestHandler =>
-    signedIn(options, (member, request, response) => {
-      if (!isAdmin(allowance_limits, member)) {
-        throw new ReplyError(403, 'Only an admin can do that.');
-      }
-      answer(request, response);
-    });
-
   router.get(
     '/admin/beta-testers',
-    adminOnly((request, response) => {
+    adminOnly(options, (request, response) => {
       response.json(listBetaTesters(database, sentCursor(request)));
     }),
   );
 
   router.put(
     '/admin/beta-testers',
-    adminOnly((request, response) => {
+    adminOnly(options, (request, response) => {
       const { email } = parseBody(betaTesterRequestSchema, request.body);
       database.run(
         'INSERT INTO beta_testers (email, added_at_ms) VALUES (?, ?) ON CONFLICT DO NOTHING',
@@ -60,7 +52,7 @@ export function allowanceRoutes(options: AllowanceOptions): Router {
 
   router.delete(
     '/admin/beta-testers',
-    adminOnly((request, response) => {
+    adminOnly(options, (request, response) => {
       const { email } = parseBody(betaTesterRequestSchema, request.body);
       database.run('DELETE FROM beta_testers WHERE email = ?', email);
       response.status(204).end();
