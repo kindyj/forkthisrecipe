@@ -9,7 +9,7 @@ import { DESKTOP_WIDTH, openScreen, PHONE_WIDTH, smallServer } from '../testing/
 import { HomeScreen } from './index.ts';
 
 const home = createElement(HomeScreen);
-const { pitch, steps, cost_heading, cost } = LANDING_WORDS;
+const { pitch, steps, kroger_heading, kroger, cost_heading, cost } = LANDING_WORDS;
 
 for (const [device, window_width] of [
   ['a phone', PHONE_WIDTH],
@@ -17,7 +17,10 @@ for (const [device, window_width] of [
 ] as const) {
   test(`a visitor on ${device} reads what the site is, in order, and asks the server nothing`, async () => {
     const { text, links, pictures, requests } = await openScreen(home, { window_width });
-    const in_order = [pitch, ...steps.map(({ words }) => words), cost_heading, cost, 'Sign up'];
+    const in_order = [
+      ...[pitch, ...steps.map(({ words }) => words)],
+      ...[kroger_heading, kroger, cost_heading, cost, 'Sign up'],
+    ];
     const places = in_order.map((words) => text().indexOf(words));
     assert.ok(!places.includes(-1), text());
     assert.deepEqual(
@@ -47,6 +50,17 @@ test('the three steps stand beside each other on a wide window only', async () =
   assert.ok(hasRow(...starts));
   await resize(PHONE_WIDTH);
   assert.ok(!hasRow(...starts));
+});
+
+test('the page names every kind of link that can be brought in, and whose Kroger cart it is', () => {
+  const [bring_in] = steps;
+  for (const words of [bring_in.words, LANDING_WORDS.description]) {
+    assert.match(words, /from YouTube, Facebook, Instagram, a web page or your own text\./);
+  }
+  assert.equal(
+    kroger,
+    'Add a recipe’s ingredients to your own Kroger cart, for pickup or delivery.',
+  );
 });
 
 test('a member opens their recipe box at home', async () => {

@@ -55,7 +55,8 @@ function writeTags(public_url: string): string {
 }
 
 function writeWords(): string {
-  const { site_name, pitch, steps, cost_heading, cost, sign_up, sign_in } = LANDING_WORDS;
+  const { site_name, pitch, steps, sign_up, sign_in, ...sections } = LANDING_WORDS;
+  const { kroger_heading, kroger, cost_heading, cost } = sections;
   const { privacy, terms } = LEGAL_LINK_WORDS;
   const { width_px, height_px } = LANDING_PICTURE_SIZE;
   // Loaded late, a picture that is never drawn is never fetched.
@@ -71,6 +72,8 @@ function writeWords(): string {
       <h1>${escapeHtml(pitch)}</h1>
       <ol>${items.join('')}
       </ol>
+      <h2>${escapeHtml(kroger_heading)}</h2>
+      <p>${escapeHtml(kroger)}</p>
       <h2>${escapeHtml(cost_heading)}</h2>
       <p>${escapeHtml(cost)}</p>
       <p>${writeLink('/sign-up', sign_up)} ${writeLink('/sign-in', sign_in)}</p>
