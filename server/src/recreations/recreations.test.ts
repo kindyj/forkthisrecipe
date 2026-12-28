@@ -140,7 +140,9 @@ test('that name leads there within one maker only', async (t) => {
 
   for (const [asked, dish_name, maker_name] of [
     ['Large One', 'Large One', null],
-    ['Another Diner: Large One', 'Big One', 'Another Diner'],
+    // The recipe was named after another maker's dish, whose name is not taken for this one's.
+    ['Another Diner: Large One', 'Large One', 'Another Diner'],
+    ['Another Diner: Big One', 'Big One', 'Another Diner'],
     ['Example Diner: Large One', 'Large One', 'Example Diner'],
   ] as const) {
     const { recreation } = await recreatedRecipe(eve, asked);

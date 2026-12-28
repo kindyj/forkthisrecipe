@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { dishKey } from './dish-names.ts';
+import { dishKey, isLikelySameMaker } from './dish-names.ts';
 
 const key = (maker_name: string | null, dish_name: string) => dishKey({ maker_name, dish_name });
 
@@ -84,4 +84,19 @@ test('a dish is told by a name that is only an article or the maker’s own', ()
 test('a name with no letter or digit is no name', () => {
   assert.equal(key(null, '🍔'), undefined);
   assert.equal(key('Example', '!!'), undefined);
+});
+
+test('two forms of a maker’s name are told from two makers', () => {
+  for (const [one, other, is_same] of [
+    ['Example Joe’s', 'The EXAMPLE JOES®', true],
+    ['Joe’s', 'Joe’s Sandwiches', true],
+    ['Joe’s Sandwiches', 'Joes', true],
+    ['Joe’s', 'Moe’s', false],
+    ['Joe’s Sandwiches', 'Joe’s Burgers', false],
+    ['Joe', 'Joe’s Sandwiches', false],
+    ['Joe’s', null, false],
+    ['Joe’s', '!!', false],
+  ] as const) {
+    assert.equal(isLikelySameMaker(one, other), is_same, `${one}, ${other}`);
+  }
 });

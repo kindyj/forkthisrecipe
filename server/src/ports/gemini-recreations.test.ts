@@ -106,6 +106,13 @@ test('a recipe for a dish whose names cannot be names is of an unknown dish', as
   assert.equal(outcome.kind, 'unknown');
 });
 
+test('a maker that cannot be one costs no recipe, since the dish has its maker already', async () => {
+  const { recipe_ai } = gemini(() => answering({ ...RECIPE, maker_name: 'https://a.example' }));
+  const outcome = await recipe_ai.recreate(BIG_ONE, { may_search: false, signal });
+  assert.ok(outcome.kind === 'recreation');
+  assert.deepEqual(outcome.dish, { dish_name: 'Big One', maker_name: null });
+});
+
 const isPaidWithQueries = (queries_count: number | null) => (error: unknown) => {
   assert.ok(error instanceof AiSentError);
   assert.equal(error.queries_count, queries_count);

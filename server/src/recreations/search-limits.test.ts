@@ -90,7 +90,7 @@ test('while searches wait for their answers, the site is busy and the day is not
     assert.equal(busy.headers.get('retry-after'), '60');
     assert.match(
       await refusalOf(Promise.resolve(busy), 503),
-      /^The site is looking up other dishes just now\. Try again in a minute\.$/,
+      /^The site is looking up other dishes just now\. Try again in a minute\. This took one of your AI uses\.$/,
     );
     server.recipe_ai.invent = invent;
     return { ...(await invent(...asked)), queries_count: 0 };
@@ -103,6 +103,15 @@ test('while searches wait for their answers, the site is busy and the day is not
     await refusalOf(askForDish(eve, 'Pie'), 429),
     /the site has looked up as many today as it can/,
   );
+});
+
+test('a dish written without a search, whose answer was no use, was not looked up', async (t) => {
+  const { server, ada } = await start(t);
+  server.recipe_ai.invent = async () => {
+    throw new AiSentError('its answer broke off', SPEND);
+  };
+  await refusalOf(askForDish(ada, 'Soup'), 503);
+  assert.deepEqual(writingsOf(server), [{ member_id: ada.id, has_search: 0, queries_count: 0 }]);
 });
 
 test('a search whose answer nobody waits for any more counts as one that did not say', async (t) => {

@@ -107,7 +107,7 @@ test('a request sent again after it was refused asks the AI again, and is a use 
 test('a member has so many of them free a day, and then they are uses', async (t) => {
   const { server, ada } = await start(t);
   await recreatedRecipe(ada, 'Omelette');
-  for (let asked = 0; asked < 20; asked += 1) {
+  for (let asked = 0; asked < 5; asked += 1) {
     assert.equal((await askForDish(ada, 'Omelette')).status, 200);
   }
   assert.equal(await usesLeft(ada), 4);
@@ -123,13 +123,35 @@ test('a member has so many of them free a day, and then they are uses', async (t
   assert.equal(await usesLeft(ada), 3);
 });
 
-test('what is free is among the uses of the whole site', async (t) => {
+test('what is free is not among the uses of the whole site', async (t) => {
   const { server, ada } = await start(t, { site_uses_per_day: 2 });
   await recreatedRecipe(ada, 'Omelette');
-  await askForDish(ada, 'Omelette');
-  assert.equal(await usesLeft(ada), 0);
+  for (let asked = 0; asked < 5; asked += 1) await askForDish(ada, 'Omelette');
   const eve = addMember(server, 'eve@example.test');
-  assert.match(await refusalOf(askForDish(eve, 'Soup'), 429), /^Everybody together/);
+  await recreatedRecipe(eve, 'Soup');
+  assert.match(await refusalOf(askForDish(eve, 'Pie'), 429), /^Everybody together/);
+});
+
+test('the site has so many free ones a day, and then they are uses of who asks', async (t) => {
+  const { server, ada } = await start(t);
+  await recreatedRecipe(ada, 'Omelette');
+  const haveFree = (count: number) => {
+    for (let made = 0; made < count; made += 1) {
+      server.database.run(
+        `INSERT INTO ai_uses (id, member_id, tier, kind, used_at_ms, is_free)
+         VALUES (?, NULL, 'free', 'recreation', ?, 1)`,
+        ...[randomUUID(), server.clock.now().getTime()],
+      );
+    }
+  };
+  haveFree(199);
+  assert.equal((await askForDish(ada, 'Omelette')).status, 200);
+  assert.equal(await usesLeft(ada), 4);
+  assert.equal((await askForDish(ada, 'Omelette')).status, 200);
+  assert.equal(await usesLeft(ada), 3);
+  server.clock.advance(DAY_MS);
+  await askForDish(ada, 'Omelette');
+  assert.equal(await usesLeft(ada), 3);
 });
 
 test('a use does not say which recipe it was for', async (t) => {

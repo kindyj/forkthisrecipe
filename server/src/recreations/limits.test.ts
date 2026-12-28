@@ -52,7 +52,7 @@ test('a member has so many new recreations a day, and a kept one is not among th
 
   assert.match(
     await refused(ada),
-    /^You have asked for 10 new dishes today, counting any that could not be recreated\. .*2026-01-03/,
+    /^You have asked for 10 new dishes today, counting any that could not be recreated\. .*2026-01-03.* This took one of your AI uses\.$/,
   );
 
   await recreatedRecipe(ada, 'Omelette');
@@ -73,6 +73,15 @@ test('a refusal by a limit says when to come back, asks for no recipe, and is a 
     ['dish'],
   );
   assert.equal(server.database.all('SELECT id FROM ai_uses').length, 1);
+});
+
+test('a dish that needed no search is refused with the same words when it turns out to need one', async (t) => {
+  const { server, ada } = await start(t);
+  haveWritten(server, { times: site_searches_per_day, has_search: 1 });
+  server.recipe_ai.invent = async () => ({
+    ...{ kind: 'unknown', web_search: null, queries_count: 0, spend: SPEND },
+  });
+  assert.match(await refused(ada), /the site has looked up .* This took one of your AI uses\.$/);
 });
 
 test('a member has so many searches a day, and dishes that need none still come', async (t) => {
@@ -106,7 +115,10 @@ for (const [name, written, words] of [
     haveWritten(server, written);
     const refusal = await refused(admin);
     assert.match(refusal, words);
-    assert.match(refusal, /today as it can\. Try again from 2026-01-03 at 00:00 UTC\.$/);
+    assert.match(
+      refusal,
+      /today as it can\. Try again from 2026-01-03 at 00:00 UTC\. This took one of your AI uses\.$/,
+    );
     server.clock.advance(DAY_MS);
     await recreatedRecipe(admin, 'Soup');
   });
@@ -274,7 +286,10 @@ test('a dish the site has needs no place, and a new one without a place is refus
   const busy = await askForDish(ada, 'Pie');
   assert.equal(busy.status, 503);
   assert.equal(busy.headers.get('retry-after'), '60');
-  assert.match(await busy.text(), /Too many dishes/);
+  assert.match(
+    await busy.text(),
+    /Too many dishes .* in a minute\. This took one of your AI uses\./,
+  );
   assert.equal(uses(), uses_before + 1);
   assert.equal(server.recipe_ai.asked.at(-1)?.kind, 'dish');
 
