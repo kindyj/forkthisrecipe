@@ -18,7 +18,7 @@ import { clearExpiredTrips, snapshotsWithoutExpiredTrips } from './expired-trips
 import { startTrip } from './trips.ts';
 
 const HOUR_MS = 60 * 60 * 1000;
-const NOBODYS = { outcome: 'expired', items_count: null, recipe_id: null };
+const NOBODYS = { outcome: 'expired', items_count: null, modality: null, recipe_id: null };
 
 test('only the hash of the state is kept, for ten minutes', async (t) => {
   const { server, ada, recipe_id } = await startWithKroger(t);

@@ -115,7 +115,7 @@ export function smallRecipeBox() {
     /** How many of a recipe's ingredients are looked for at Kroger. */
     kroger_limit: 40,
     /** How a trip to Kroger ends, or the server's refusal to finish it. */
-    kroger_end: { outcome: 'expired', items_count: null, recipe_id: null } as
+    kroger_end: { outcome: 'expired', items_count: null, modality: null, recipe_id: null } as
       KrogerTripEnd | Response,
 
     /** Puts a recipe in the box, typed unless it has a source. */

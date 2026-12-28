@@ -128,6 +128,8 @@ export const krogerTripEndSchema = z.object({
   outcome: krogerOutcomeSchema,
   /** How many items were added, or null when none were or nobody can tell. */
   items_count: z.int().positive().nullable(),
+  /** What they were added for, or null when none were or the trip did not say. */
+  modality: krogerModalitySchema.nullable(),
   /** The recipe the trip was for, or null when the trip is unknown or the recipe has been removed. */
   recipe_id: z.uuid().nullable(),
 });
