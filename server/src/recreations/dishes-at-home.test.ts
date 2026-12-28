@@ -63,15 +63,20 @@ test('a dish that only another household has costs a use', async (t) => {
   assert.equal(await usesLeft(ada), 4);
 });
 
-test('a dish that had to be written again to be told from one at home is a use', async (t) => {
+test('a dish that turns out, once written, to be one the household has costs no use', async (t) => {
   const { server, ada } = await start(t);
   const { invent } = server.recipe_ai;
-  const first = await recreatedRecipe(ada, 'Omelette');
+  const maker_name = 'Example Diner';
+  server.recipe_ai.identify = async (dish_name) => ({
+    ...{ kind: 'dish', dish: { maker_name, dish_name } },
+    ...{ is_search_needed: false, spend: SPEND },
+  });
+  const first = await recreatedRecipe(ada, 'Big One');
   server.recipe_ai.invent = (_dish, may_search) =>
-    invent({ dish_name: 'Omelette', maker_name: null }, may_search);
-  const again = await askForDish(ada, 'Omelet');
+    invent({ maker_name, dish_name: 'Big One' }, may_search);
+  const again = await askForDish(ada, 'Large One');
   assert.equal(recipeSchema.parse(await again.json()).id, first.id);
-  assert.equal(await usesLeft(ada), 3);
+  assert.equal(await usesLeft(ada), 4);
 });
 
 test('a request sent again after it was refused asks the AI again, and is a use again', async (t) => {
@@ -108,6 +113,10 @@ test('a member has so many of them free a day, and then they are uses', async (t
   assert.equal(await usesLeft(ada), 4);
   await askForDish(ada, 'Omelette');
   assert.equal(await usesLeft(ada), 3);
+  // Those of another member are counted apart.
+  const bob = addMember(server, 'bob@example.test', ada.household_id);
+  await askForDish(bob, 'Omelette');
+  assert.equal(await usesLeft(bob), 5);
 
   server.clock.advance(DAY_MS);
   await askForDish(ada, 'Omelette');

@@ -51,6 +51,8 @@ test('a country or year that is put after a dish in brackets makes no other dish
     'Big One (2024)',
     'Big One (U.S. version)',
     'big one (Canada)',
+    'Big One (Mexico)',
+    'Big One (1999)',
   ]) {
     assert.equal(key(null, name), key(null, 'Big One'), name);
   }

@@ -35,6 +35,14 @@ test('a dish asked for by the proper name of another does not take it', () => {
   assert.equal(find(of('Big One')), first);
 });
 
+test('a name that another was asked for by is a dish’s own once it is its proper name', () => {
+  const { keep, find } = start();
+  keep(of('Big One'), of('Large One'));
+  const large_one = keep(of('Large One'), of('The Largest'));
+  assert.equal(find(of('Large One')), large_one);
+  assert.equal(keep(of('Large One')), large_one);
+});
+
 test('a recreation is kept with its names or not at all', () => {
   const { database, keep } = start();
   const { run } = database;

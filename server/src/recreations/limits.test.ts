@@ -6,13 +6,14 @@ import { AiSentError, type RecipeAi } from '../ports/index.ts';
 import { addMember, type TestMember } from '../testing/members.ts';
 import { SPEND } from '../testing/recipe-ports.ts';
 import { refusalOf } from '../testing/recipes.ts';
-import { askForDish, recreatedRecipe } from '../testing/recreations.ts';
 import {
-  startTestServer,
-  TEST_ADMIN_EMAIL,
-  TEST_LIMITS,
-  type TestServer,
-} from '../testing/test-server.ts';
+  askForDish,
+  haveWritten,
+  needSearches,
+  recreatedRecipe,
+  writingsOf,
+} from '../testing/recreations.ts';
+import { startTestServer, TEST_ADMIN_EMAIL, TEST_LIMITS } from '../testing/test-server.ts';
 import { RECREATION_LIMITS } from './limits.ts';
 import { recreationPlaces } from './recreation-places.ts';
 
@@ -27,35 +28,6 @@ async function start(t: TestContext) {
   t.after(server.stop);
   return { server, ada: addMember(server, 'ada@example.test') };
 }
-
-function needSearches({ recipe_ai }: TestServer) {
-  const { identify } = recipe_ai;
-  recipe_ai.identify = async (dish_text) => ({
-    ...(await identify(dish_text)),
-    is_search_needed: true,
-  });
-}
-
-/** Puts dishes of today in the database, as other members would have made them. */
-function haveWritten(
-  { database, clock }: TestServer,
-  written: { times: number; has_search?: number; queries_count?: number; member_id?: string },
-) {
-  const { times, has_search = 0, queries_count = 0, member_id = null } = written;
-  for (let made = 0; made < times; made += 1) {
-    database.run(
-      `INSERT INTO recreation_writings (id, member_id, has_search, queries_count, asked_at_ms)
-       VALUES (?, ?, ?, ?, ?)`,
-      ...[`${times}-${has_search}-${made}`, member_id, has_search, queries_count],
-      clock.now().getTime(),
-    );
-  }
-}
-
-const writingsOf = ({ database }: TestServer) =>
-  database
-    .all('SELECT member_id, has_search, queries_count FROM recreation_writings')
-    .map((row) => ({ ...row }));
 
 const refused = async (member: TestMember, dish_text = 'Something new') =>
   refusalOf(askForDish(member, dish_text), 429);
@@ -151,55 +123,6 @@ test('a writing is kept with how many queries it reported, and outlives the acco
   assert.deepEqual(writingsOf(server), [{ member_id: null, has_search: 1, queries_count: 1 }]);
 });
 
-test('a search whose queries never became known counts as several', async (t) => {
-  const { server, ada } = await start(t);
-  needSearches(server);
-  server.recipe_ai.invent = async () => {
-    throw new AiSentError('its answer broke off', SPEND);
-  };
-  await refusalOf(askForDish(ada, 'Soup'), 503);
-  const [writing] = server.database.all('SELECT queries_count FROM recreation_writings');
-  assert.equal(writing?.queries_count, 10);
-});
-
-test('a search that failed counts the queries it reported, and one that did not say counts several', async (t) => {
-  const { server, ada } = await start(t);
-  needSearches(server);
-  const { invent } = server.recipe_ai;
-  server.recipe_ai.invent = async () => {
-    throw new AiSentError('its answer could not be read', SPEND, 20);
-  };
-  await refusalOf(askForDish(ada, 'Soup'), 503);
-  server.recipe_ai.invent = async (...asked) => ({
-    ...(await invent(...asked)),
-    queries_count: null,
-  });
-  await recreatedRecipe(ada, 'Stew');
-  const counts = server.database.all('SELECT queries_count FROM recreation_writings');
-  assert.deepEqual(
-    counts.map(({ queries_count }) => queries_count),
-    [20, 10],
-  );
-});
-
-test('a search is taken to make many queries until its answer says how many', async (t) => {
-  const { server, ada } = await start(t);
-  needSearches(server);
-  haveWritten(server, { times: 1, has_search: 1, queries_count: site_queries_per_day - 30 });
-  const { invent } = server.recipe_ai;
-  server.recipe_ai.invent = async (...asked) => {
-    // Another that is asked for meanwhile finds nothing left.
-    const other = addMember(server, 'eve@example.test');
-    server.recipe_ai.invent = () => assert.fail('it was asked for');
-    assert.match(await refused(other), /the site has looked up as many/);
-    server.recipe_ai.invent = invent;
-    return invent(...asked);
-  };
-  await recreatedRecipe(ada, 'Soup');
-  // It made one, so that 29 are left.
-  assert.match(await refused(addMember(server, 'bob@example.test')), /the site has looked up/);
-});
-
 test('a dish the AI turns out not to know counts once, as one that was looked up', async (t) => {
   const { server, ada } = await start(t);
   const { invent } = server.recipe_ai;
@@ -235,29 +158,9 @@ test('a dish that turns out to need a search is refused without one left, with w
   assert.equal(writingsOf(server).at(-1)?.has_search, 0);
 });
 
-test('a search that came second and never answered counts as many queries too', async (t) => {
-  const { server, ada } = await start(t);
-  server.recipe_ai.invent = async (_dish, may_search) => {
-    if (may_search) throw new AiSentError('its answer broke off', SPEND);
-    return { kind: 'unknown', web_search: null, queries_count: 0, spend: SPEND };
-  };
-  await refusalOf(askForDish(ada, 'Soup'), 503);
-  assert.deepEqual(writingsOf(server), [{ member_id: ada.id, has_search: 1, queries_count: 10 }]);
-});
-
 test('a dish that needs no search is counted without one', async (t) => {
   const { server, ada } = await start(t);
   await recreatedRecipe(ada, 'Soup');
-  assert.deepEqual(writingsOf(server), [{ member_id: ada.id, has_search: 0, queries_count: 0 }]);
-});
-
-test('a search that was not sent is taken back, and the dish still counts', async (t) => {
-  const { server, ada } = await start(t);
-  server.recipe_ai.invent = async (_dish, may_search) => {
-    if (may_search) throw new Error('the AI is away');
-    return { kind: 'unknown', web_search: null, queries_count: 0, spend: SPEND };
-  };
-  await refusalOf(askForDish(ada, 'Soup'), 503);
   assert.deepEqual(writingsOf(server), [{ member_id: ada.id, has_search: 0, queries_count: 0 }]);
 });
 

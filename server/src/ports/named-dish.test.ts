@@ -31,6 +31,7 @@ for (const [what, name] of [
   ['an address with a scheme', 'https://example'],
   ['an email address', 'ada@example'],
   ['angle brackets', 'Big <b>One</b>'],
+  ['a slash between letters', 'Big/One'],
   ['a line break', 'Big\nOne'],
   ['a line separator', 'Big\u2028One'],
   ['an invisible character', 'Big\u200bOne'],

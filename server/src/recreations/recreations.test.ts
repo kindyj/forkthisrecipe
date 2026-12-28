@@ -138,16 +138,46 @@ test('that name leads there within one maker only', async (t) => {
   await recreatedRecipe(addMember(server, 'bob@example.test'), 'Another Diner: Large One');
   server.recipe_ai.invent = invent;
 
-  for (const [asked, maker_name] of [
-    ['Large One', null],
-    ['Another Diner: Large One', 'Another Diner'],
+  for (const [asked, dish_name, maker_name] of [
+    ['Large One', 'Large One', null],
+    ['Another Diner: Large One', 'Big One', 'Another Diner'],
+    ['Example Diner: Large One', 'Large One', 'Example Diner'],
   ] as const) {
     const { recreation } = await recreatedRecipe(eve, asked);
-    assert.deepEqual([recreation?.dish_name, recreation?.maker_name], ['Large One', maker_name]);
+    assert.deepEqual([recreation?.dish_name, recreation?.maker_name], [dish_name, maker_name]);
   }
 });
 
-test('nobody’s dish is found by its proper name only', async (t) => {
+for (const [name, asked, written, kept] of [
+  [
+    'no maker',
+    'Big One',
+    { maker_name: 'Example Joe’s', dish_name: 'Big One' },
+    { maker_name: null, dish_name: 'Big One' },
+  ],
+  [
+    'another form of its maker’s name',
+    'Example Joe’s: Large One',
+    { maker_name: 'Example Joe’s Sandwiches', dish_name: 'Big One' },
+    { maker_name: 'Example Joe’s', dish_name: 'Big One' },
+  ],
+] as const) {
+  test(`a dish first named with ${name} is written once, and keeps that maker`, async (t) => {
+    const { server, ada, eve } = await start(t);
+    readMakers(server);
+    writeAs(server, () => written);
+    const { recreation } = await recreatedRecipe(ada, asked);
+    server.recipe_ai.asked = [];
+
+    assert.deepEqual((await recreatedRecipe(eve, asked)).recreation, recreation);
+
+    assert.deepEqual(askedKinds(server), ['dish']);
+    const { maker_name, dish_name } = recreation ?? {};
+    assert.deepEqual({ maker_name, dish_name }, kept);
+  });
+}
+
+test('nobody’s dish keeps the name it was asked for by', async (t) => {
   const { server, ada, eve } = await start(t);
   readMakers(server);
   const { invent } = server.recipe_ai;
@@ -183,14 +213,15 @@ test('a dish’s proper name takes the place of the same name that another was a
 test('when the AI learns that a dish is one the site has, the one that is kept stands', async (t) => {
   const { server, ada, eve } = await start(t);
   const { invent } = server.recipe_ai;
+  readMakers(server);
   server.recipe_ai.invent = (_dish, may_search) => invent(BIG_ONE, may_search);
-  const first = await recreatedRecipe(ada, 'Big Old One');
+  const first = await recreatedRecipe(ada, 'Example Diner: Big Old One');
   server.recipe_ai.invent = async (dish, may_search) => ({
     ...(await invent(BIG_ONE, may_search)),
     content: { ...PANCAKES, title: `Another ${dish.dish_name}` },
   });
 
-  const second = await recreatedRecipe(eve, 'Large One');
+  const second = await recreatedRecipe(eve, 'Example Diner: Large One');
 
   assert.equal(second.title, first.title);
   assert.deepEqual(second.recreation, first.recreation);

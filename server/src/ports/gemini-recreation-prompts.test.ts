@@ -58,6 +58,17 @@ haveRule(
   /adds a story, wishes or directions to the name, leave all of that out/,
 );
 haveRule('a misspelt name is still one', { DISH_PROMPT }, /A misspelt or unknown name is not this/);
+haveRule(
+  'a search is asked for unless the dish is surely known',
+  { DISH_PROMPT },
+  /"is_search_needed" is true unless you are sure what is in the dish and how it is put together\./,
+);
+haveRule('an everyday dish needs no search', { DISH_PROMPT }, /For an everyday dish it is false\./);
+haveRule(
+  'the maker is the one that was given',
+  WRITING,
+  /The maker is settled[^]*never write the recipe for another maker's dish/,
+);
 haveRule('the title says it is homemade', WRITING, /says that this is a homemade one/);
 haveRule('no links', WRITING, /Give no links and name no web pages/);
 haveRule('plain words of its own', WRITING, /in plain words of your own/);
