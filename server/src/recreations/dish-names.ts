@@ -23,7 +23,6 @@ function plainWords(text: string): string {
     .replace(/[™®©℠]/g, '')
     .normalize('NFKD')
     .replace(/[\u0300-\u036f]/g, '')
-    .normalize('NFC')
     .toLowerCase()
     .replace(/(?<=\d)\.(?=\d)/g, ' point ')
     .replace(/['’‘`´.]/g, '')
@@ -34,7 +33,7 @@ function plainWords(text: string): string {
     .trim();
 }
 
-const withoutThe = (key: string) => key.replace(/^the (?=.)/, '');
+const withoutThe = (key: string) => key.replace(/^the /, '');
 
 /** Between the maker and the dish. No name has it once it is written to be compared. */
 const SEPARATOR = '|';

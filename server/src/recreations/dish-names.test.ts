@@ -69,6 +69,8 @@ test('a country or year that is put after a dish in brackets makes no other dish
 
 test('a name in another script keeps its letters and their marks', () => {
   assert.notEqual(key(null, 'かき'), key(null, 'かぎ'));
+  assert.notEqual(key(null, 'भेल पूरी'), key(null, 'भल पर'));
+  assert.equal(key(null, 'か\u3099き'), key(null, 'がき'));
   assert.equal(key(null, '麻婆豆腐'), '|麻婆豆腐');
 });
 

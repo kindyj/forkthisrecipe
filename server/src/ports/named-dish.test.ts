@@ -16,6 +16,10 @@ test('names as makers spell them are taken', () => {
   }
 });
 
+test('a letter and its mark become one character', () => {
+  assert.equal(read('Pure\u0301e')?.dish_name, 'Pur\u00e9e');
+});
+
 test('spaces of every kind become one', () => {
   assert.deepEqual(read('  Big\u00a0 One ', ' '), { dish_name: 'Big One', maker_name: null });
 });

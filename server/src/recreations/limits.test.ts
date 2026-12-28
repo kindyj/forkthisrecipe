@@ -223,6 +223,28 @@ test('a dish the AI turns out not to know counts once, as one that was looked up
   assert.match(await refused(ada), /^You have asked for 10 new dishes today/);
 });
 
+test('a dish that turns out to need a search is refused without one left, with what it cost', async (t) => {
+  const { server, ada } = await start(t);
+  haveWritten(server, { times: member_searches_per_day, has_search: 1, member_id: ada.id });
+  server.recipe_ai.invent = async () => ({
+    ...{ kind: 'unknown', web_search: null, queries_count: 0, spend: SPEND },
+  });
+  assert.match(await refused(ada), /you have had 5 looked up today/);
+  const [use] = server.database.all('SELECT input_tokens FROM ai_uses');
+  assert.equal(use?.input_tokens, 2 * (SPEND.input_tokens ?? 0));
+  assert.equal(writingsOf(server).at(-1)?.has_search, 0);
+});
+
+test('a search that came second and never answered counts as many queries too', async (t) => {
+  const { server, ada } = await start(t);
+  server.recipe_ai.invent = async (_dish, may_search) => {
+    if (may_search) throw new AiSentError('its answer broke off', SPEND);
+    return { kind: 'unknown', web_search: null, queries_count: 0, spend: SPEND };
+  };
+  await refusalOf(askForDish(ada, 'Soup'), 503);
+  assert.deepEqual(writingsOf(server), [{ member_id: ada.id, has_search: 1, queries_count: 30 }]);
+});
+
 test('a dish that needs no search is counted without one', async (t) => {
   const { server, ada } = await start(t);
   await recreatedRecipe(ada, 'Soup');

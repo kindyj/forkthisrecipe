@@ -84,6 +84,16 @@ test('a request that was refused costs one use, however often it is sent', async
   assert.match(await refusalOf(askForDish(ada, 'Soup'), 429), /You have used your 1 AI uses/);
 });
 
+test('a request that is sent more than 20 times a day is a use again', async (t) => {
+  const { server, ada } = await start(t);
+  server.recipe_ai.identify = async () => ({ kind: 'no_dish', why: 'unclear', spend: SPEND });
+  const id = randomUUID();
+  for (let sent = 0; sent < 21; sent += 1) await refusalOf(askForDish(ada, 'Soup', id), 422);
+  assert.equal(await usesLeft(ada), 4);
+  await refusalOf(askForDish(ada, 'Soup', id), 422);
+  assert.equal(await usesLeft(ada), 3);
+});
+
 test('the same id from another member is another request', async (t) => {
   const { server, ada } = await start(t);
   const eve = addMember(server, 'eve@example.test');

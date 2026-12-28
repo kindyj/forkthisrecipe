@@ -91,11 +91,18 @@ test('a household has one recipe from a recreation', () => {
   );
 });
 
-test('the dishes of a day are found by their time', () => {
-  const database = databaseInUse();
-  migrate(database);
-  const plan = database.all(
-    'EXPLAIN QUERY PLAN SELECT id FROM recreation_writings WHERE asked_at_ms >= 1 AND asked_at_ms < 2',
-  );
-  assert.match(JSON.stringify(plan), /recreation_writings_by_time/);
-});
+for (const [index, query] of [
+  [
+    'recreation_writings_by_time',
+    'SELECT id FROM recreation_writings WHERE asked_at_ms >= 1 AND asked_at_ms < 2',
+  ],
+  // What the database looks for as a member or a recreation is deleted.
+  ['recreation_writings_by_member', "SELECT id FROM recreation_writings WHERE member_id = 'c'"],
+  ['recipes_by_recreation', "SELECT id FROM recipes WHERE recreation_id = 'n'"],
+] as const) {
+  test(`there is an index to find rows by: ${index}`, () => {
+    const database = databaseInUse();
+    migrate(database);
+    assert.match(JSON.stringify(database.all(`EXPLAIN QUERY PLAN ${query}`)), new RegExp(index));
+  });
+}
