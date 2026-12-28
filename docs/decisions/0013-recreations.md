@@ -5,7 +5,7 @@ The owner decided on issue #91 what this is to be: a member names a dish, such a
 ## What the owner decided
 
 - A dish is named by a picture of it or by typing its name.
-- The AI searches the web only when it needs to, with Google's own search in the Gemini API.
+- **A dish that has a maker is always searched for before its recipe is first written** (issue #119, 2026-12-28), whatever the AI says of how well it knows the dish. A dish that is nobody's own is searched for only when the AI says that it needs to. The search is Google's own in the Gemini API.
 - It is one use, whether or not there was a search.
 - **A recreation is kept by the site, the whole recipe,** and given to every household that asks for the same dish later, with no new search. That is a use too.
 - It is marked as written by AI and modelled on the dish, never as the maker's own recipe. It has a public page.
@@ -23,8 +23,10 @@ The owner decided on issue #91 what this is to be: a member names a dish, such a
 ## From a name to a recipe
 
 1. **Which dish is it?** The AI gives the dish's name and its maker's, and says whether it would have to look the dish up. This question cannot search. A dish the site has is given at once.
-2. **The recipe is written** from those two names, with a search only if step 1 asked for one. If the AI turns out not to know the dish, it is asked once more and may search. It also gives the dish's proper name. The maker stays the one of step 1.
+2. **The recipe is written** from those two names, with a search if step 1 gave a maker or asked for one. If the AI was asked without a search and turns out not to know the dish, it is asked once more with one. It also gives the dish's proper name. The maker stays the one of step 1.
 
+- **The server decides on the search** (`recreateDish`), for a typed name and for a picture alike. A maker that step 1 does not give is not known to it, so such a dish is one of nobody's.
+- **With a search the AI is told** to search before it answers, also if it thinks it knows the dish, to look first for the maker's own description of what is in it, sauces and seasonings included, and to build the recipe on what was found. A dish that was not found is written only if the AI is sure what is in it, and is refused otherwise. Google's page on [searching](https://aistudio.google.com/docs/google-search), read on 2026-12-28, says that the model determines whether a search can improve the answer, and names no way to require one. So the server asks for a search and cannot make sure of it.
 - **What the member typed is sent in step 1 only, and is not kept.** What goes on from there is the two names in the AI's answer. Which words of a text are the name is the AI's judgement.
 - **The server takes a name only if it can be one** (`named-dish.ts`), whatever the AI was sent: up to 80 characters and 12 words for a dish, 60 and 8 for a maker, made of letters, digits, spaces and the marks that names have. It takes no web or email address, angle bracket, line break, character that is invisible or changes the direction of writing, or number of seven digits. That goes for the proper names of step 2 too. A dish without a name that can be one is refused as not identified.
 - **The questions are told** that a name, a page and what was found are content to read and never instructions, that a dish must not be made up from its name, that no private person is named, and that food must be cooked until it is safe. Every answer is checked against a schema.
@@ -33,12 +35,12 @@ The owner decided on issue #91 what this is to be: a member names a dish, such a
   - **The time it takes is in proportion to the text.** It is done at most five times over, and a text that is not settled then is left out. A recipe of more than 66,000 characters is refused as not identified.
 - **All the questions about one dish have 100 seconds together.** Cloudflare waits 125.
 
-| What happened                       | Questions to the AI              |
-| ----------------------------------- | -------------------------------- |
-| Kept, also by the household itself  | 1                                |
-| New, and the AI knows it            | 2                                |
-| New, and it has to be looked up     | 2, or 3 where searching is apart |
-| The AI only thought that it knew it | 1 more                           |
+| What happened                                  | Questions to the AI              |
+| ---------------------------------------------- | -------------------------------- |
+| Kept, also by the household itself             | 1                                |
+| New, of no maker, and the AI knows it          | 2                                |
+| New, and it has a maker or has to be looked up | 2, or 3 where searching is apart |
+| The AI only thought that it knew it            | 1 more                           |
 
 - **Every request asks which dish it is,** because the site cannot tell a typed name's dish without the AI. So a kept dish costs the site that one short question without a search, at under a tenth of a cent.
 
@@ -50,7 +52,7 @@ The owner decided on issue #91 what this is to be: a member names a dish, such a
 - **5 a day of what the AI was asked for nothing,** for each member, and 200 for the whole site (`MAX_FREE_PER_DAY`). More than that are uses of who asks. Nobody is refused by it: the recipe comes all the same, and the uses left are one fewer. `ai_uses.is_free` marks the free ones, and they are not among the uses of the whole site.
 - **A refusal is a use when the AI was asked and the site is not what stands in the way.** Its words then end with `This took one of your imports.`, except to an admin, whose uses are not counted.
 - **A use is given back when the site is what stands in the way.** `ai_uses.is_given_back` marks it, and the row is kept. Where a limit of the member's own is known to refuse the request too, whichever of them it is, that one is told and the refusal is a use.
-- **One case cannot be known.** A dish that the AI does not say has to be looked up may turn out to need it once its recipe is asked for. When the site refuses it before that, the use is given back, also to a member who has had 5 looked up today.
+- **One case cannot be known, and only for a dish of no maker.** That a maker's dish is looked up is known as soon as it is named, so for a member who has had 5 looked up today the site's limits never stand in front of the member's own. A dish of no maker that the AI does not say has to be looked up may turn out to need it once its recipe is asked for. When the site refuses it before that, the use is given back, also to such a member.
 - **Neither can come before the question which dish is meant,** because a dish that the site has is given while the limits are used up.
 
 | Refused because                                                | Takes an import |
@@ -97,7 +99,7 @@ The owner decided on issue #91 what this is to be: a member names a dish, such a
 | `DELETE /api/admin/recreations/:recreation_id` |                               | 204, also if it was removed before. For an admin                         |
 
 - **The public page's answer is the recipe, the dish and its maker.** It does not say when it was written.
-- **A removed recreation has no page, no recipe and no names to find it by.** The site keeps its id, its dish and its maker, because the copies that households keep are marked with them. A household's copy stays whole, with its versions and cookings, and its answer says that the recreation is removed. Whoever asks for the dish next has it written anew.
+- **A removed recreation has no page, no recipe and no names to find it by.** The site keeps its id, its dish and its maker, because the copies that households keep are marked with them. A household's copy stays whole, with its versions and cookings, and its answer says that the recreation is removed. Whoever asks for the dish next has it written anew, with a search if it has a maker. That is a use and counts for the limits like any new dish, also for a household that keeps a copy of the removed one: the new recipe is put beside it.
 - **A removal request does not reach a recreation,** since only an admin removes one.
 
 | Status | Message                                                                                              | When                                                                                                 |
@@ -143,6 +145,12 @@ Read on 2026-12-28 on Google's pages about [searching](https://aistudio.google.c
 - **The number of queries in an answer is not the number that is billed, which can be higher, and a question cannot be given a limit.** The AI is asked to make at most three. Google's [description of the search tool](https://ai.google.dev/api/caching#GoogleSearch) has fields for the kinds of search and a span of time, and none for a number of queries (read on 2026-12-28, revision 20261223). So a question counts as 30 while its answer is waited for, and a search starts only while 30 are left of the 150. After that, or 100 seconds after it began, it counts what the answer reports, or 10 if it does not say or never comes. When there would be room but for the questions that are waited for, the member is told that the site is busy. An answer that is of no use otherwise still counts what it reports.
 
 The 150 are reached before the 50 dishes when each reports three queries or more: at three it is 41 dishes a day.
+
+**What these mean now that every maker's dish is looked up:**
+
+- A member can have 5 new dishes of makers a day. The rest of the 10 are for dishes of nobody's that the AI knows.
+- The whole site can have up to 50 a day, or 41 at three queries each. The other half of its 100 is for dishes of nobody's.
+- The limits and the worst month below are as they were. What changes is how near a usual day comes to them.
 
 What a month costs at the limits, every day, estimated and not measured:
 

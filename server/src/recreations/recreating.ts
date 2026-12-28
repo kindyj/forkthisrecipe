@@ -76,6 +76,7 @@ export async function recreateFromText(
 export interface RecreatingRequest {
   member: SignedInMember;
   dish: NamedDish;
+  /** What the AI says. A dish that has a maker is searched for whatever it says. */
   is_search_needed: boolean;
   /** What finding out which dish it is has cost. */
   spend: AiSpend;
@@ -91,7 +92,9 @@ export async function recreateDish(
   options: RecreationOptions,
   request: RecreatingRequest,
 ): Promise<RecreatingOutcome> {
-  const outcome = await giveOrWrite(options, request);
+  // The AI cannot tell how well it knows what a maker puts in a dish.
+  const is_search_needed = request.is_search_needed || request.dish.maker_name !== null;
+  const outcome = await giveOrWrite(options, { ...request, is_search_needed });
   if (!('refusal' in outcome)) return outcome;
   if (outcome.refusal instanceof SiteFullError) return { ...outcome, is_given_back: true };
   return { ...outcome, refusal: afterUse(options, request.member, outcome.refusal) };

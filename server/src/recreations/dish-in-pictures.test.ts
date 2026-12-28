@@ -45,10 +45,10 @@ test('a dish in pictures is recreated for the same one use, from its name alone'
   const recipe = recreatedRecipeSchema.parse(await response.json());
   assert.equal(recipe.title, 'Homemade Big One');
   assert.equal(recipe.recreation?.maker_name, 'Example Burger');
-  assert.deepEqual([recipe.source, recipe.where_from, recipe.web_search], [null, null, null]);
+  assert.deepEqual([recipe.source, recipe.where_from], [null, null]);
   assert.deepEqual(
     server.recipe_ai.asked.map(({ kind }) => kind),
-    ['pictures', 'recreation'],
+    ['pictures', 'searching recreation'],
   );
   assert.equal(server.recipe_ai.asked[1]?.about, 'Example Burger Big One');
   assert.equal(await usesLeft(ada), 4);

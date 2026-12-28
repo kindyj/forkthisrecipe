@@ -40,7 +40,7 @@ export type SeenInstead =
   /** Blurred, dark or cut off, or it cannot be told what they show. */
   | 'unreadable';
 
-/** `is_search_needed` is whether the AI would have to look up what is in the dish. */
+/** `is_search_needed` is whether the AI says that it would have to look up what is in the dish. */
 interface DishFound {
   kind: 'dish';
   dish: NamedDish;
@@ -108,8 +108,8 @@ export interface RecipeAi {
   /** Says which dish a member's words name. It never searches the web. */
   nameDish(dish_text: string, signal: AbortSignal): Promise<DishOutcome>;
   /**
-   * Writes a recipe for making something like a dish. With `may_search` the AI may search the web
-   * first, which is paid for by the search, and it decides itself how many it makes.
+   * Writes a recipe for making something like a dish. With `may_search` the AI is told to search the
+   * web first, which is paid for by the search. Whether it does, and how often, is up to it.
    */
   recreate(
     dish: NamedDish,
