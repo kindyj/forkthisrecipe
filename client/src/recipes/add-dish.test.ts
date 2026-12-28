@@ -152,6 +152,11 @@ test('the field keeps the lines of what is pasted, as a browser does only where 
   assert.equal(field('Dish').multiline, true);
 });
 
+test('the field is little taller than one of a single line', async () => {
+  const { field } = await openNaming();
+  assert.equal(field('Dish').rows, 2);
+});
+
 test('Enter on the website sends the name, adds no line, and leaves the focus where it is', async () => {
   const { server, type, pressKey, field, visited } = await openNaming(
     smallServer(),
@@ -171,6 +176,20 @@ test('Enter on the website sends the name, adds no line, and leaves the focus wh
   );
   assert.equal(visited.length, 1);
   assert.ok(!field('Dish').blurOnSubmit);
+});
+
+test('Enter that is held down sends once, and adds no line', async () => {
+  const words = 'That dish could not be identified.';
+  const server = smallServer();
+  server.box.recreate = async () => refusal(422, words);
+  const { type, pressKey, text } = await openNaming(server, smallBrowser());
+  await type('Dish', NAME);
+  await pressKey('Dish', { key: 'Enter' });
+  assert.ok(text().includes(words));
+  for (let repeats = 0; repeats < 3; repeats += 1) {
+    assert.equal(await pressKey('Dish', { key: 'Enter', repeat: true }), true);
+  }
+  assert.equal(server.writes().length, 1);
 });
 
 test('Enter does not send a recipe of several lines as a dish', async () => {

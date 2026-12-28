@@ -16,11 +16,13 @@ export function DishField({ value, is_sending, onChange, onSubmit }: DishFieldPr
 
   /** In a field of several lines react-native-web sends on Enter only if it takes the focus away too. */
   const sendOnEnter = (event: TextInputKeyPressEvent) => {
-    const { key, shiftKey, isComposing, keyCode } = event.nativeEvent as Partial<KeyboardEvent>;
+    const { key, shiftKey, isComposing, keyCode, repeat } =
+      event.nativeEvent as Partial<KeyboardEvent>;
     // Enter also ends the writing of a character from several keys, which Safari tells by the 229.
     if (key !== 'Enter' || shiftKey || isComposing || keyCode === 229) return;
     event.preventDefault();
-    onSubmit();
+    // A key that is held down would send again after each refusal.
+    if (!repeat) onSubmit();
   };
   return (
     <TextField
