@@ -16,6 +16,7 @@ The owner decided on issue #91 what this is to be: a member names a dish, such a
 
 - **`POST /api/recipes/from-pictures` recreates the dish** when the pictures show food and no written recipe. The question about the pictures also asks for the dish's name and its maker's, in place of step 2 below, so a dish in a picture is one use and no question more.
 - **The recipe is written from the two names,** so nothing else of the picture reaches it. What the member wrote about where it is from is for written recipes only and is left out.
+- What it costs a member is the same as for a name: nothing for a dish the household has, and nothing for a request that is sent again. The second goes for pictures of a written recipe too.
 - Such a recipe is a recreation and not a recipe from pictures: `is_from_pictures` is 0.
 - It has until 115 seconds after the request began, its arrival included.
 

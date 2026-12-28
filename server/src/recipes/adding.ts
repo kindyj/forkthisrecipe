@@ -106,15 +106,17 @@ export type SentPictures = z.output<typeof readPicturesRequestSchema>;
 export function pictureReader(
   options: RecreationOptions,
 ): AddRead<SentPictures & { /** Ends a recreation that takes too long. */ signal: AbortSignal }> {
-  return readOnceAndAdd(options, async (member, { pictures, where_from, signal }) => {
-    const use = { member, kind: 'pictures' as const };
+  return readOnceAndAdd(options, async (member, { id, pictures, where_from, signal }) => {
+    const use = { member, kind: 'pictures' as const, request_id: id };
     const outcome = await useAi(options, use, async () => {
       const seen = await options.recipe_ai.readPictures(pictures);
+      if (seen.kind === 'no_recipe') {
+        return { refusal: new ReplyError(422, NO_RECIPE_WORDS[seen.seen]), spend: seen.spend };
+      }
       return seen.kind === 'dish' ? recreateDish(options, { ...seen, member, signal }) : seen;
     });
     if ('refusal' in outcome) throw outcome.refusal;
     if ('recreation' in outcome) return fromRecreation(outcome);
-    if (outcome.kind === 'no_recipe') throw new ReplyError(422, NO_RECIPE_WORDS[outcome.seen]);
     return { content: outcome.content, origin: { kind: 'pictures', where_from } };
   });
 }

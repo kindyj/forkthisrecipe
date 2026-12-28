@@ -135,3 +135,27 @@ test('dishes in pictures share the places of the named ones, and a refused one c
   await Promise.all(waiting);
   assert.equal(await usesLeft(ada), 2);
 });
+
+test('a dish in pictures that the household has costs no use', async (t) => {
+  const { server, ada } = await start(t);
+  const first = recreatedRecipeSchema.parse(await (await send(ada)).json());
+  const again = await send(ada);
+  assert.equal(again.status, 200);
+  assert.equal(recreatedRecipeSchema.parse(await again.json()).id, first.id);
+  assert.equal(await usesLeft(ada), 4);
+  assert.deepEqual(
+    server.database.all('SELECT is_free FROM ai_uses').map(({ is_free }) => is_free),
+    [0, 1],
+  );
+});
+
+test('pictures that were refused cost one use, however often they are sent', async (t) => {
+  const { server, ada } = await start(t);
+  server.recipe_ai.look = async () => ({ kind: 'no_recipe', seen: 'food', spend: SPEND });
+  const id = randomUUID();
+  await refusalOf(send(ada, { id }), 422);
+  await refusalOf(send(ada, { id }), 422);
+  assert.equal(await usesLeft(ada), 4);
+  await refusalOf(send(ada), 422);
+  assert.equal(await usesLeft(ada), 3);
+});
