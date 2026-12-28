@@ -133,7 +133,7 @@ test('a recipe from pictures makes no public page, and stays in its household', 
 });
 
 for (const [seen, words] of [
-  ['food', /show food, but no written recipe/],
+  ['food', /show food, but it could not be told which dish it is, .*name the dish/],
   ['not_food', /^No recipe was found in those pictures\./],
   ['unreadable', /could not be read\. Take them again/],
 ] as const) {
