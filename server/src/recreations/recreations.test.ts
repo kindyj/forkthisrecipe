@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test, type TestContext } from 'node:test';
 
-import { aiAllowanceSchema, recipeSchema, type NamedDish } from '@forkthisrecipe/shared';
+import { aiAllowanceSchema, type NamedDish } from '@forkthisrecipe/shared';
 
 import { AiSentError } from '../ports/index.ts';
 import { addMember, type TestMember } from '../testing/members.ts';

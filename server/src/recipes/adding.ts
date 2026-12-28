@@ -108,8 +108,8 @@ export function pictureReader(options: SourceReaderOptions): AddRead<SentPicture
 
 /** Adds the recreation of the dish a member names. A household that has it gets the recipe it has. */
 export function dishRecreator(options: RecreationOptions): AddRead<RecreateDishRequest> {
-  return readOnceAndAdd(options, async (member, { dish_text }) => {
-    const { recreation, web_search } = await recreateFromText(options, member, dish_text);
+  return readOnceAndAdd(options, async (member, sent) => {
+    const { recreation, web_search } = await recreateFromText(options, member, sent);
     const { content, recreation_id } = recreation;
     return { content, origin: { kind: 'recreation', recreation_id }, web_search };
   });

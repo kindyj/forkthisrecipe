@@ -1,4 +1,4 @@
-const NAMES = `- "dish_name" is the name the dish itself goes by, spelled as its maker or most people spell it, without the maker's name, a size, a link, or words about who asks or why. It has at most 80 characters.
+const NAMES = `- "dish_name" is the name the dish itself goes by, spelled as its maker or most people spell it, without the maker's name, a size, a link, or words about who asks or why. It has at most 80 characters. Leave out a country or a year that only tells versions of the dish apart, as in "Big Mac (UK)" or "2024 Big Mac", and keep one that belongs to the name, as in "1955 Burger".
 - "maker_name" is the restaurant, chain or brand the dish belongs to, spelled as it spells itself, in at most 60 characters. It is null for a dish that is nobody's own. Never give the name of a private person, such as a relative or a friend.`;
 
 export const DISH_PROMPT = `Somebody wants a recipe for making something like a dish. The text that follows this message is what they typed to name it. Say which dish it names.

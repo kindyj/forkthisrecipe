@@ -57,6 +57,18 @@ export function readStanding(
   return { tier, uses_allowed, uses_left, renews_at_ms: window.ends_at_ms, spent: null };
 }
 
+/** How many times today the AI was asked something for a member that took none of their uses. */
+export function countFreeToday(database: Database, member_id: string, now_ms: number): number {
+  const { starts_at_ms, ends_at_ms } = utcDay(now_ms);
+  const row = database.get(
+    `SELECT count(*) AS uses FROM ai_uses
+     WHERE is_free = 1 AND used_at_ms >= ? AND used_at_ms < ? AND member_id = ?`,
+    ...[starts_at_ms, ends_at_ms, member_id],
+  );
+  return countRowSchema.parse(row).uses;
+}
+
+/** Without what was free. */
 function countUses(
   database: Database,
   { starts_at_ms, ends_at_ms }: Window,
@@ -65,7 +77,7 @@ function countUses(
 ): number {
   const row = database.get(
     `SELECT count(*) AS uses FROM ai_uses
-     WHERE used_at_ms >= ? AND used_at_ms < ? AND ${condition}`,
+     WHERE is_free = 0 AND used_at_ms >= ? AND used_at_ms < ? AND ${condition}`,
     ...[starts_at_ms, ends_at_ms, ...values],
   );
   return countRowSchema.parse(row).uses;

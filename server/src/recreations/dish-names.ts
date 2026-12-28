@@ -1,23 +1,37 @@
 import type { NamedDish } from '@forkthisrecipe/shared';
 
+/** Written after a dish in brackets, they tell its versions apart. A word such as "Turkey" is none. */
+const VERSION = new RegExp(
+  `^(?:(?:19|20)\\d\\d|us|usa|united states|uk|united kingdom|great britain|eu|europe|canada|australia|new zealand|ireland|germany|france|japan|mexico)(?: version)?$`,
+);
+
 /**
  * A name as it is compared: without case, accents, apostrophes, dots and trade marks, and with one
  * space for whatever else stands between words. Only the marks of the Latin alphabet are dropped,
- * because in others a mark makes another letter. A "the" before the rest is dropped too.
+ * because in others a mark makes another letter. The dot in a number, a plus and a percent sign tell
+ * dishes apart, so they become words. A "the" before the rest is dropped too, and a country or year
+ * in brackets after it.
  */
 function textKey(text: string): string {
-  return withoutThe(
-    text
-      .replace(/[™®©℠]/g, '')
-      .normalize('NFKD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .normalize('NFC')
-      .toLowerCase()
-      .replace(/['’‘`´.]/g, '')
-      .replaceAll('&', ' and ')
-      .replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ')
-      .trim(),
-  );
+  const [, rest, bracketed] = /^(.*\S)\s*\(([^()]*)\)\s*$/.exec(text) ?? [];
+  const is_version = rest !== undefined && VERSION.test(plainWords(bracketed ?? ''));
+  return withoutThe(plainWords(is_version ? rest : text));
+}
+
+function plainWords(text: string): string {
+  return text
+    .replace(/[™®©℠]/g, '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/(?<=\d)\.(?=\d)/g, ' point ')
+    .replace(/['’‘`´.]/g, '')
+    .replaceAll('&', ' and ')
+    .replaceAll('+', ' plus ')
+    .replaceAll('%', ' percent ')
+    .replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ')
+    .trim();
 }
 
 const withoutThe = (key: string) => key.replace(/^the (?=.)/, '');

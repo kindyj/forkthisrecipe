@@ -1,4 +1,4 @@
-import type { NamedDish, WebSearch } from '@forkthisrecipe/shared';
+import type { NamedDish, RecreateDishRequest, WebSearch } from '@forkthisrecipe/shared';
 
 import { useAi, type AllowanceOptions } from '../allowance/index.ts';
 import type { SignedInMember } from '../auth/index.ts';
@@ -12,8 +12,13 @@ import {
 } from '../ports/index.ts';
 import type { TakePlace } from '../places.ts';
 import { ReplyError } from '../reply-error.ts';
-import { takeWriting } from './limits.ts';
-import { findRecreationOf, keepRecreation, type KeptRecreation } from './recreations.ts';
+import { takeWriting, type Writing } from './limits.ts';
+import {
+  findRecreationOf,
+  isInHousehold,
+  keepRecreation,
+  type KeptRecreation,
+} from './recreations.ts';
 
 /**
  * For every question about one dish together, up to four. Cloudflare waits 125 seconds for the
@@ -27,6 +32,8 @@ export interface RecreationOptions extends Ports, AllowanceOptions {
 }
 
 export interface GivenRecreation {
+  /** The household has it already, so it takes no use. */
+  is_free: boolean;
   recreation: KeptRecreation;
   /** For the member who asked, and nobody else. Null when this answer took no search. */
   web_search: WebSearch | null;
@@ -50,13 +57,13 @@ const NO_DISH_WORDS = {
 export async function recreateFromText(
   options: RecreationOptions,
   member: SignedInMember,
-  dish_text: string,
+  { id, dish_text }: RecreateDishRequest,
 ): Promise<GivenRecreation> {
   const { recipe_ai } = options;
   const signal = AbortSignal.timeout(RECREATION_TIMEOUT_MS);
   const outcome = await useAi(
     options,
-    { member, kind: 'recreation' },
+    { member, kind: 'recreation', request_id: id },
     async (): Promise<RecreatingOutcome> => {
       const named = await recipe_ai.nameDish(dish_text, signal);
       if (named.kind === 'no_dish') {
@@ -83,8 +90,12 @@ async function recreateDish(
   options: RecreationOptions,
   { member, dish, is_search_needed, spend, signal }: RecreatingRequest,
 ): Promise<RecreatingOutcome> {
-  const kept = findRecreationOf(options.database, dish);
-  if (kept) return { recreation: kept, web_search: null, spend };
+  const { database } = options;
+  const kept = findRecreationOf(database, dish);
+  if (kept) {
+    const is_free = isInHousehold(database, member.household_id, kept.recreation_id);
+    return { recreation: kept, web_search: null, spend, is_free };
+  }
   let free;
   try {
     free = options.takeRecreationPlace(member.id);
@@ -100,58 +111,64 @@ async function recreateDish(
   }
 }
 
-/** Has the recipe written, with a search where one is needed, and keeps it. */
+/** Has the recipe written within the limits, with a search where one is needed, and keeps it. */
 async function writeDish(
   options: RecreationOptions,
   { member, dish, is_search_needed, spend: spent, signal }: RecreatingRequest,
 ): Promise<RecreatingOutcome> {
   const { database, clock } = options;
+  const now_ms = clock.now().getTime();
+  const writing = takeWriting(database, { member, now_ms, has_search: is_search_needed });
+  if (writing instanceof ReplyError) return { refusal: writing, spend: spent };
 
-  let spend = spent;
+  const asking = { dish, writing, signal };
+  let outcome = await writeOnce(options, { ...asking, may_search: is_search_needed, spent });
   // One the AI turns out not to know is looked up before it is refused.
-  for (const may_search of is_search_needed ? [true] : [false, true]) {
-    const outcome = await writeOnce(options, { member, dish, may_search, spent: spend, signal });
-    if (outcome instanceof ReplyError) return { refusal: outcome, spend };
-    spend = outcome.spend;
-    if (outcome.kind === 'unknown') continue;
-    const recreation = keepRecreation(database, {
-      ...{ ...outcome, asked_dish: dish },
-      now_ms: clock.now().getTime(),
+  if (outcome.kind === 'unknown' && !is_search_needed) {
+    const refusal = writing.addSearch(clock.now().getTime());
+    if (refusal) return { refusal, spend: outcome.spend };
+    outcome = await writeOnce(options, {
+      ...{ ...asking, may_search: true, is_second: true, spent: outcome.spend },
     });
-    return { recreation, web_search: outcome.web_search, spend };
   }
-  return { refusal: new ReplyError(422, NOT_IDENTIFIED), spend };
+  const { spend } = outcome;
+  if (outcome.kind === 'unknown') return { refusal: new ReplyError(422, NOT_IDENTIFIED), spend };
+  const recreation = keepRecreation(database, {
+    ...{ ...outcome, asked_dish: dish },
+    now_ms: clock.now().getTime(),
+  });
+  const is_free = isInHousehold(database, member.household_id, recreation.recreation_id);
+  return { recreation, web_search: outcome.web_search, spend, is_free };
 }
 
-/** Asks for the recipe once, within the limits. Its spend includes what was spent before. */
+interface WritingQuestion {
+  dish: NamedDish;
+  writing: Writing;
+  may_search: boolean;
+  /** Whether the AI was asked for this recipe before. */
+  is_second?: boolean;
+  spent: AiSpend;
+  signal: AbortSignal;
+}
+
+/** Asks for the recipe once. Its spend includes what was spent before. */
 async function writeOnce(
-  { database, clock, recipe_ai }: RecreationOptions,
-  {
-    member,
-    dish,
-    may_search,
-    spent,
-    signal,
-  }: Omit<RecreatingRequest, 'is_search_needed' | 'spend'> & {
-    may_search: boolean;
-    spent: AiSpend;
-  },
-): Promise<RecreationOutcome | ReplyError> {
-  const now_ms = clock.now().getTime();
-  const writing = takeWriting(database, { member, may_search, now_ms });
-  if (writing instanceof ReplyError) return writing;
-  // What it was taken to be stays where the answer does not say.
+  { recipe_ai }: RecreationOptions,
+  { dish, writing, may_search, is_second = false, spent, signal }: WritingQuestion,
+): Promise<RecreationOutcome> {
+  // What a search was taken to make stays where the answer does not say.
   const setQueries = (queries_count: number | null) => {
-    if (queries_count !== null) writing.setQueries(queries_count);
+    if (may_search && queries_count !== null) writing.setQueries(queries_count);
   };
   try {
     const outcome = await recipe_ai.recreate(dish, { may_search, signal });
-    if (may_search) setQueries(outcome.queries_count);
+    setQueries(outcome.queries_count);
     return { ...outcome, spend: addSpend(spent, outcome.spend) };
   } catch (error) {
     const is_sent = error instanceof AiSentError;
-    if (!is_sent) writing.giveBack();
-    else if (may_search) setQueries(error.queries_count);
+    if (is_sent) setQueries(error.queries_count);
+    else if (is_second) writing.giveSearchBack();
+    else writing.giveBack();
     const message = error instanceof Error ? error.message : 'The dish was not recreated.';
     throw new AiSentError(message, addSpend(spent, is_sent ? error.spend : NOTHING_ASKED));
   }

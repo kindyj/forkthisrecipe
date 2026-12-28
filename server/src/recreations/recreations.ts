@@ -64,6 +64,19 @@ export function findRecreationOf(database: Database, dish: NamedDish): KeptRecre
   return row && keptSchema.parse(row);
 }
 
+/** Whether a household has a recipe from a recreation. */
+export function isInHousehold(
+  database: Database,
+  household_id: string,
+  recreation_id: string,
+): boolean {
+  const row = database.get(
+    'SELECT id FROM recipes WHERE household_id = ? AND recreation_id = ?',
+    ...[household_id, recreation_id],
+  );
+  return row !== undefined;
+}
+
 interface NewRecreation {
   /** By its proper names. */
   dish: NamedDish;
