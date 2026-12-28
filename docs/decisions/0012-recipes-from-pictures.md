@@ -11,7 +11,7 @@ For the later steps the AI already says which of four things it sees: a written 
 ## What the owner decided for this step
 
 - Up to 4 pictures make one recipe, for one use.
-- The pictures are not kept, only the recipe.
+- The site does not keep the pictures, only the recipe.
 - The member may say where the recipe is from. It is shown as a note with no link.
 - A written recipe read from pictures has no public page, out of respect for whoever wrote the book.
 - The iPhone app uses `expo-image-picker`.
@@ -29,6 +29,7 @@ For the later steps the AI already says which of four things it sees: a written 
 | Status | Message                                                                               | When                                                                             |
 | ------ | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
 | 400    | `pictures: …`                                                                         | None, more than four, or not Base64                                              |
+| 400    | `That request does not hold pictures as they are sent here.`                          | More between its values than a valid request can have                            |
 | 400    | `The pictures took too long to arrive. Try again on a better connection.`             | Over 60 seconds                                                                  |
 | 413    | `One of those pictures is too large. Each can have 5 MB.`                             |                                                                                  |
 | 413    | `Those pictures are too large together. Send fewer, or smaller ones.`                 | Over 12 MB                                                                       |
@@ -40,6 +41,7 @@ For the later steps the AI already says which of four things it sees: a written 
 
 - **A use counts as it does for a link or pasted text:** also when no recipe is found, because the AI was asked. Refusals before that cost nothing.
 - **The route reads its own body** (`picture-request.ts`) and is mounted before the reader of JSON that all other routes share, whose limit is 100 kB. The member is known, the attempt is counted and a place is taken before anything of it is read.
+- **What else a request holds is bounded too, before it is parsed:** the marks that JSON puts between values are counted as they come, and more than the largest valid request can have, its note included, are refused. A new field in `readPicturesRequestSchema` needs `MAX_MARKS` in `picture-request.ts` raised.
 - **12 MB in all is 16 MB as Base64,** below the 20 MB that Google's [page on pictures](https://ai.google.dev/gemini-api/docs/image-understanding) gives for a question with pictures in it. Another of its pages says 100 MB.
 - **A request of 12 MB took about 65 MB of the server's memory** when measured on a PC, so the site holds three at once. What the website sends is far smaller.
 - **Time:** 60 seconds for the pictures to arrive and 60 for the AI, together below the 125 that Cloudflare waits.
@@ -61,6 +63,7 @@ Read on 2026-12-27: Google's pages on [pictures](https://ai.google.dev/gemini-ap
 - **The iPhone app sends every pixel at a low JPEG quality.** `expo-image-picker` cannot make a picture smaller, and doing so would need another package, `expo-image-manipulator`. With `base64: true` it gives a JPEG also for a HEIC picture. How large those are on a real phone is not known: if four are refused as too large, that package is the answer.
 - **"Take a picture" is offered in the app and where a finger is the main pointer.** On a computer it would only open the files.
 - **The camera asks for permission. Choosing does not,** because the system's own chooser gives the app only what was picked. The sentences are in `client/app.json`.
+- **On the iPhone the picker leaves a copy of each picture in the app's own cache folder,** for a HEIC picture from the library the original file. The app does not send it. The picker has no way to turn this off or to delete the copy (its documentation and types for SDK 58, read on 2026-12-28); iOS may clear that folder when it needs room. Deleting it takes `expo-file-system`, which would be a new package of the client's own. The website leaves no copy. So the screen says that the pictures are not kept on our server, and not that no copy exists.
 - **None of it has been tried on an iPhone.**
 
 ## Not built

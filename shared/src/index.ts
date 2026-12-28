@@ -109,6 +109,7 @@ export {
   MAX_PICTURE_BYTES,
   MAX_PICTURES,
   MAX_PICTURES_BYTES,
+  MAX_WHERE_FROM_LENGTH,
   readPicturesRequestSchema,
   type ReadPicturesRequest,
 } from './pictures.ts';

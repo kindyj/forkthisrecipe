@@ -7,6 +7,7 @@ import {
   aiAllowanceSchema,
   MAX_PICTURE_BYTES,
   MAX_PICTURES_BYTES,
+  MAX_WHERE_FROM_LENGTH,
   recipeSchema,
 } from '@forkthisrecipe/shared';
 import type { Request } from 'express';
@@ -18,7 +19,7 @@ import { addMember, type TestMember } from '../testing/members.ts';
 import { jpeg } from '../testing/pictures.ts';
 import { PANCAKES, slowDown, SPEND } from '../testing/recipe-ports.ts';
 import { readRecipe, refusalOf } from '../testing/recipes.ts';
-import { startTestServer, type TestServer } from '../testing/test-server.ts';
+import { startTestServer, TEST_ADMIN_EMAIL, type TestServer } from '../testing/test-server.ts';
 import { MAX_AT_ONCE, MAX_OF_ONE_MEMBER, picturePlaces } from './picture-places.ts';
 import { readSentPictures } from './picture-request.ts';
 
@@ -251,6 +252,43 @@ test('one that is too large without saying so is refused as it comes', async () 
   const sending = setInterval(() => body.write(chunk));
   await assert.rejects(reading, /too large together/);
   clearInterval(sending);
+});
+
+for (const [name, start] of [
+  ['lists in lists', '['.repeat(300)],
+  ['many empty objects', `[${'{},'.repeat(300)}`],
+  ['many empty lists', `[${'[],'.repeat(300)}`],
+  ['many numbers', `[${'1,'.repeat(300)}`],
+  ['many fields', `{${'"a":1'.repeat(300)}`],
+] as const) {
+  test(`${name} are refused as they come, before the rest is waited for`, async (t) => {
+    const { body, request } = openRequest();
+    t.after(() => body.destroy());
+    body.write(start);
+    // Its own time limit would be the other way out, with other words.
+    const waiting = setInterval(() => {}, 1000);
+    t.after(() => clearInterval(waiting));
+    await assert.rejects(readSentPictures(request, 1000), {
+      status: 400,
+      message: 'That request does not hold pictures as they are sent here.',
+    });
+  });
+}
+
+test('the largest request a member can make is read, whatever its note is made of', async (t) => {
+  const { server } = await start(t);
+  // An admin has uses enough for every mark.
+  const admin = addMember(server, TEST_ADMIN_EMAIL);
+  const pictures = Array(4).fill(jpeg(MAX_PICTURES_BYTES / 4));
+  for (const mark of [',', ':', '[', '{', '"', '\\', '\u0001', '字']) {
+    const where_from = mark.repeat(MAX_WHERE_FROM_LENGTH);
+    const response = await send(admin, {
+      pictures: mark === '{' ? pictures : [jpeg()],
+      where_from,
+    });
+    assert.equal(response.status, 201, mark);
+    assert.equal(recipeSchema.parse(await response.json()).where_from, where_from);
+  }
 });
 
 test('the site holds a few requests with pictures at once, and one member not all', () => {

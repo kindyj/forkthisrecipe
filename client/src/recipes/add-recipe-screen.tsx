@@ -1,4 +1,4 @@
-import type { Recipe } from '@forkthisrecipe/shared';
+import { MAX_WHERE_FROM_LENGTH, type Recipe } from '@forkthisrecipe/shared';
 import { useRouter } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 
@@ -107,13 +107,13 @@ export function AddRecipeScreen() {
               <TextField
                 label="Where it is from (optional)"
                 hint="A book or a person, for example. It is shown with the recipe."
-                maxLength={200}
+                maxLength={MAX_WHERE_FROM_LENGTH}
                 value={where_from}
                 onChangeText={setWhereFrom}
               />
             </>
           }
-          about="The pictures are used to read the recipe and are not kept here. The recipe is for your household only and gets no public page."
+          about="The pictures are used to read the recipe and are not kept on our server. The recipe is for your household only and gets no public page."
           waiting_words="Sending the pictures and reading the recipe. This can take two minutes. Keep this page open."
           onSubmit={async () => {
             if (pictures.length === 0) throw new ShownError('Take or choose a picture first.');

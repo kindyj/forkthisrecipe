@@ -282,7 +282,8 @@ const RECIPES_FROM_PICTURES = `
     input_tokens INTEGER,
     output_tokens INTEGER
   ) STRICT;
-  INSERT INTO new_ai_uses
+  INSERT INTO new_ai_uses (id, member_id, tier, kind, used_at_ms, model_id, input_tokens,
+      output_tokens)
     SELECT id, member_id, tier, kind, used_at_ms, model_id, input_tokens, output_tokens
     FROM ai_uses;
   DROP TABLE ai_uses;

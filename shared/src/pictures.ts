@@ -11,6 +11,9 @@ export const MAX_PICTURE_BYTES = 5_000_000;
  */
 export const MAX_PICTURES_BYTES = 12_000_000;
 
+/** How long what a member says of where a recipe is from may be. */
+export const MAX_WHERE_FROM_LENGTH = 200;
+
 /** How many bytes a Base64 text stands for. */
 export function base64ByteCount(text: string): number {
   const padding = text.endsWith('==') ? 2 : text.endsWith('=') ? 1 : 0;
@@ -31,7 +34,7 @@ export const readPicturesRequestSchema = z.object({
   id: z.uuid(),
   pictures: z.array(base64Schema).min(1).max(MAX_PICTURES),
   /** What the member says of where the recipe is from, such as a book or a person. */
-  where_from: optionalText(200),
+  where_from: optionalText(MAX_WHERE_FROM_LENGTH),
 });
 
 export type ReadPicturesRequest = z.input<typeof readPicturesRequestSchema>;

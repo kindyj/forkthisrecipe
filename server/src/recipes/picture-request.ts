@@ -1,7 +1,9 @@
 import {
   base64ByteCount,
   MAX_PICTURE_BYTES,
+  MAX_PICTURES,
   MAX_PICTURES_BYTES,
+  MAX_WHERE_FROM_LENGTH,
   readPicturesRequestSchema,
 } from '@forkthisrecipe/shared';
 import type { Request } from 'express';
@@ -13,7 +15,16 @@ import type { SentPictures } from './adding.ts';
 const MAX_BODY_BYTES = (MAX_PICTURES_BYTES / 3) * 4 + 10_000;
 export const ARRIVAL_TIMEOUT_MS = 60_000;
 
+/**
+ * How many of the marks `[`, `{`, `,` and `:` a request has at most. Outside its texts: the object
+ * and the list, a colon for each of three fields, and the commas between fields and between pictures.
+ * Inside them only the note can have any, one for each character: an id and Base64 have none, and
+ * neither has an escape such as `\u005b`, nor any byte of a character beyond ASCII.
+ */
+const MAX_MARKS = 2 + 3 + 2 + (MAX_PICTURES - 1) + MAX_WHERE_FROM_LENGTH;
+
 const TOO_LARGE = 'Those pictures are too large together. Send fewer, or smaller ones.';
+const NOT_PICTURES = 'That request does not hold pictures as they are sent here.';
 
 /** Reads the pictures a member sent, or answers with what is wrong with them. */
 export async function readSentPictures(
@@ -52,13 +63,30 @@ function parseJson(body: Buffer): unknown {
 }
 
 /**
- * Collects a request's body in memory, up to the limit and until `signal` ends it. After a refusal
+ * Each value in JSON but the first comes after one of these marks, so they bound how many it makes.
+ * Counts no further than one too many. `indexOf` is far faster than looking at each byte here.
+ */
+function countMarks(chunk: Buffer): number {
+  let marks_count = 0;
+  for (const mark of [',', ':', '[', '{']) {
+    let index = chunk.indexOf(mark);
+    while (index >= 0 && marks_count <= MAX_MARKS) {
+      marks_count += 1;
+      index = chunk.indexOf(mark, index + 1);
+    }
+  }
+  return marks_count;
+}
+
+/**
+ * Collects a request's body in memory, up to the limits and until `signal` ends it. After a refusal
  * what still comes is let go of and not cut off, or the sender would never read the answer.
  */
 function readWholeBody(request: Request, signal: AbortSignal): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size_bytes = 0;
+    let marks_count = 0;
 
     function stop() {
       request.off('data', keep).off('end', finish).off('close', leave);
@@ -71,7 +99,9 @@ function readWholeBody(request: Request, signal: AbortSignal): Promise<Buffer> {
     }
     function keep(chunk: Buffer) {
       size_bytes += chunk.length;
+      marks_count += countMarks(chunk);
       if (size_bytes > MAX_BODY_BYTES) refuse(413, TOO_LARGE);
+      else if (marks_count > MAX_MARKS) refuse(400, NOT_PICTURES);
       else chunks.push(chunk);
     }
     function finish() {
