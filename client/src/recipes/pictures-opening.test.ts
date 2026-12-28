@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { createElement } from 'react';
 
 import { PicturesNotOpenedError, type Picked } from '../pictures/index.ts';
-import { openScreen, PANCAKES, smallPictures, smallServer } from '../testing/index.ts';
+import { openScreen, PANCAKES, refusal, smallPictures, smallServer } from '../testing/index.ts';
 import { AddRecipeScreen } from './index.ts';
 
 type Waiting = Parameters<typeof smallPictures>[0];
@@ -132,6 +132,23 @@ test('words about a missing picture go as soon as one is being opened', async ()
   assert.ok(!text().includes(MISSING));
 });
 
+test('the words of a refusal go once a picture is removed, or the note is changed', async () => {
+  const REFUSED = 'Those pictures show food, but no written recipe.';
+  const screen = await openPictures([{ jpegs_base64: ['AAAA', 'BBBB'] }]);
+  const { press, type, text, server } = screen;
+  server.box.read = async () => refusal(422, REFUSED);
+  await press('Choose pictures');
+  for (const change of [
+    () => press('Remove picture 1'),
+    () => type('Where it is from (optional)', 'A book'),
+  ]) {
+    await press('Read the recipe');
+    assert.ok(text().includes(REFUSED));
+    await change();
+    assert.ok(!text().includes(REFUSED));
+  }
+});
+
 test('words about a missing link or text go once something is typed, or another way is looked at', async () => {
   const { press, type, text } = await openPictures([]);
   for (const [way, label, words] of [
@@ -164,5 +181,6 @@ test('after a picture is removed the keyboard is at the next one, or at choosing
 test('where an iPhone opens none because one failed, it says so and what to try', async () => {
   const { press, text } = await openPictures([new PicturesNotOpenedError()]);
   await press('Choose pictures');
-  assert.ok(text().includes('A picture could not be opened, so none was added.'));
+  const NONE_ADDED = 'A picture could not be opened, so none was added.';
+  assert.ok(text().includes(`${NONE_ADDED} Try again, one at a time if you chose several.`));
 });

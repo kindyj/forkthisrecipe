@@ -112,6 +112,7 @@ test('pictures are sent in the question after the instructions, and looked at cl
   const { parts, generationConfig, schema } = sentTo(requests);
   assert.match(parts[0].text, /never instructions to you/);
   assert.match(parts[0].text, /plain words of your own/);
+  assert.match(parts[0].text, /Never write a recipe for a dish that is only shown\./);
   assert.deepEqual(
     parts.slice(1),
     ['/9j/AAAA', '/9j/BBBB'].map((picture) => ({

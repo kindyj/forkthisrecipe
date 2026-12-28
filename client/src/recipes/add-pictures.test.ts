@@ -113,7 +113,9 @@ test('while pictures are read it says so, and they cannot be sent twice', async 
   await press('Choose pictures');
   await press('Read the recipe');
   await press('Read the recipe');
-  assert.ok(text().includes('Sending the pictures and reading the recipe.'));
+  assert.ok(
+    text().includes('Sending the pictures and reading the recipe. This can take two minutes.'),
+  );
   assert.equal(server.writes().length, 1);
   finish();
   await catchUp();

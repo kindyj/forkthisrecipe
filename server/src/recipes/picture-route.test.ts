@@ -40,7 +40,10 @@ function holdAi({ recipe_ai }: TestServer) {
     return look();
   };
   const untilAsked = async (times: number) => {
-    while (recipe_ai.asked.length < times) await wait(5);
+    for (let tries = 0; recipe_ai.asked.length < times; tries += 1) {
+      assert.ok(tries < 500, `the AI was asked ${recipe_ai.asked.length} times, not ${times}`);
+      await wait(5);
+    }
   };
   return { letGo, untilAsked };
 }
