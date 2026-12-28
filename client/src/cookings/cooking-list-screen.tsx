@@ -61,9 +61,12 @@ export function CookingListScreen() {
 function CookingCard({ cooking, onChange }: { cooking: Cooking; onChange: () => Promise<void> }) {
   const { api } = useServices();
   const [open_part, setOpenPart] = useState<'edit' | 'delete'>();
-  const { is_sending, problem, send } = useSend();
+  const { is_sending, problem, send, forgetProblem } = useSend();
   const day = showDay(cooking.cooked_at_ms, cooking.utc_offset_mins);
-  const close = () => setOpenPart(undefined);
+  const close = () => {
+    forgetProblem();
+    setOpenPart(undefined);
+  };
 
   if (open_part === 'edit') {
     return (

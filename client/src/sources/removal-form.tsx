@@ -57,7 +57,8 @@ export function RemovalForm({ address, onHidden, onCancel }: RemovalFormProps) {
       />
       <Problem words={problem} />
       <Button label="Remove this page" is_disabled={is_sending} onPress={() => void send(ask)} />
-      <Button label="Keep it" tone="plain" onPress={onCancel} />
+      {/* Closing now would hide a refusal, and the request would go through all the same. */}
+      <Button label="Keep it" tone="plain" is_disabled={is_sending} onPress={onCancel} />
     </>
   );
 }
