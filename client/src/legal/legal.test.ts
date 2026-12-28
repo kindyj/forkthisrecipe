@@ -114,12 +114,12 @@ function assertSays(words: typeof PRIVACY_POLICY, phrases: string[], wanted_head
 test('the privacy policy says what is collected, where it comes from and why', () => {
   const phrases = [
     'Account details: your email address, your password and, if you sign in with Google, your Google account number and whether Google says the address is verified and belongs to a workspace.',
-    'Household details:',
+    'Household details: who is in your household, since when, and who is invited and by whom.',
     'What you enter, upload, link to, choose or report, and what AI makes from it.',
     'Records of use:',
-    'Technical details: your IP address, time zone and kind of browser or device.',
-    'About other people: the name and page of whoever made a recipe you link to, and the email addresses of people invited, chosen as beta testers or asking for a page to be removed.',
-    'This comes from you, somebody who gives us your address, your device, Google',
+    'Technical details: your IP address, your clock’s difference from UTC and your kind of browser or device.',
+    'About other people: the name and page of whoever made a recipe you link to or a dish you name, and the email addresses of people invited, chosen as beta testers or asking for a page to be removed.',
+    'This comes from you, somebody who gives us your address, your device, Google if you sign in with it, the pages that links lead to, and what Google’s AI finds on the web.',
     'We use it to run the service, keep it safe, count its costs, choose beta testers, publish recipes, credit their makers and handle removal requests.',
   ];
   assertSays(PRIVACY_POLICY, phrases, 'What we collect');
@@ -133,9 +133,10 @@ test('the privacy policy names everybody who receives something, and what is pub
     ...['we use YouTube API Services', 'any ads in it', 'store or read information on your device'],
     'collect information about you over time and across sites',
     'Sites that links lead to, such as YouTube, Facebook and Instagram: the link.',
-    'such as Kroger: the ingredient names, the ZIP code you enter, and the store, products and pickup or delivery you choose',
+    'Shops whose page you open here, such as Kroger: the ingredient names, the ZIP code you enter, and the store, products and pickup or delivery you choose',
     'Product pictures load from the shop, which receives your IP address',
     ...['Microsoft Azure', 'Cloudflare', 'Resend', 'Amazon Web Services'],
+    'Between them they handle everything we store or send.',
   ];
   assertSays(PRIVACY_POLICY, phrases, 'Who receives it');
 });
@@ -150,9 +151,10 @@ test('the privacy policy says what is kept on the device, and that there may be 
 
 test('the privacy policy says how long things are kept, and what outlives an account', () => {
   const kept = [
-    'until deleted by you or your household',
+    'Your account and what your household saves: until deleted.',
     'at most 180 days',
     'Text, pictures and ZIP codes sent only to get an answer: until it is given.',
+    'Words of an ingredient searched for at a shop, with nothing saying whose they were: 30 days.',
     'until we delete them',
     'in memory only, until cleared',
     ...['up to 55 days at Google', '30 days at Resend'],
