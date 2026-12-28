@@ -112,6 +112,27 @@ test('a search whose answer nobody waits for any more counts as one that did not
   await refusalOf(askForDish(ada, 'Soup'), 503);
   server.clock.advance(100_000);
   await recreatedRecipe(ada, 'Soup');
+
+  // Ten each: with one more query reported, those of today leave no room.
+  haveWritten(server, { times: 1, has_search: 1, queries_count: site_queries_per_day - 80 });
+  assert.match(await refusalOf(askForDish(ada, 'Stew'), 429), /the site has looked up as many/);
+});
+
+test('a search that comes second is one that is waited for too', async (t) => {
+  const { server, ada } = await start(t);
+  const waiting: unknown[] = [];
+  server.recipe_ai.invent = async (_dish, may_search) => {
+    waiting.push(...writingsOf(server));
+    return {
+      ...{ kind: 'unknown', web_search: null, spend: SPEND },
+      queries_count: may_search ? 2 : 0,
+    };
+  };
+  await refusalOf(askForDish(ada, 'Soup'), 422);
+  assert.deepEqual(waiting, [
+    { member_id: ada.id, has_search: 0, queries_count: 0 },
+    { member_id: ada.id, has_search: 1, queries_count: null },
+  ]);
 });
 
 test('five searches that did not say leave the others of the day', async (t) => {
