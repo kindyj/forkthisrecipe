@@ -9,6 +9,7 @@ import {
 import { z } from 'zod';
 
 import type { Database, Row } from '../ports/index.ts';
+import { wholeTextSchema } from '../whole-text.ts';
 import type { ReadableLink } from './links.ts';
 
 const sourceRowSchema = z
@@ -16,8 +17,8 @@ const sourceRowSchema = z
     id: z.string(),
     kind: z.enum(['youtube', 'web']),
     canonical_url: z.string(),
-    title: z.string(),
-    creator_name: z.string().nullable(),
+    title: wholeTextSchema,
+    creator_name: wholeTextSchema.nullable(),
     creator_url: z.string().nullable(),
     content: z.string(),
     is_hidden: z.int(),
@@ -31,8 +32,9 @@ const sourceRowSchema = z
     is_hidden: is_hidden === 1,
   }));
 
-const SELECT_SOURCE = `SELECT id, kind, canonical_url, title, creator_name, creator_url, content,
-  is_hidden, created_at_ms FROM sources`;
+const SELECT_SOURCE = `SELECT id, kind, canonical_url, CAST(title AS BLOB) AS title,
+  CAST(creator_name AS BLOB) AS creator_name, creator_url, content, is_hidden, created_at_ms
+  FROM sources`;
 
 function parseSource(row: Row | undefined): Source | undefined {
   return row && sourceRowSchema.parse(row);

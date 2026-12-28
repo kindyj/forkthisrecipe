@@ -11,6 +11,7 @@ import type { Database } from '../ports/index.ts';
 import { PAGE_SIZE, pageOf, readTimeCursor, timeCursor } from '../pages.ts';
 import type { RecipeKey } from '../recipes/index.ts';
 import { ReplyError } from '../reply-error.ts';
+import { wholeTextSchema } from '../whole-text.ts';
 
 const cookingRowSchema = z.object({
   id: z.string(),
@@ -20,8 +21,8 @@ const cookingRowSchema = z.object({
   cooked_at_ms: z.int(),
   utc_offset_mins: z.int(),
   verdict: verdictSchema,
-  change_note: z.string().nullable(),
-  next_time_note: z.string().nullable(),
+  change_note: wholeTextSchema.nullable(),
+  next_time_note: wholeTextSchema.nullable(),
   next_time_state: nextTimeStateSchema,
   new_version_id: z.string().nullable(),
   new_version_number: z.int().nullable(),
@@ -30,8 +31,10 @@ const cookingRowSchema = z.object({
 
 const SELECT_COOKINGS = `
   SELECT cookings.id, cookings.recipe_id, cookings.version_id, cooked.version_number,
-    cookings.cooked_at_ms, cookings.utc_offset_mins, cookings.verdict, cookings.change_note,
-    cookings.next_time_note, cookings.next_time_state, cookings.new_version_id,
+    cookings.cooked_at_ms, cookings.utc_offset_mins, cookings.verdict,
+    CAST(cookings.change_note AS BLOB) AS change_note,
+    CAST(cookings.next_time_note AS BLOB) AS next_time_note,
+    cookings.next_time_state, cookings.new_version_id,
     made.version_number AS new_version_number, cookings.logged_by_member_id
   FROM cookings
   JOIN recipe_versions AS cooked
