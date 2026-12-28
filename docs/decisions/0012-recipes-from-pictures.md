@@ -31,6 +31,7 @@ For the later steps the AI already says which of four things it sees: a written 
 | 400    | `A recipe can be read from 1 to 4 pictures.`                                          |                                                                                            |
 | 400    | `Where it is from can have 200 characters at most.`                                   |                                                                                            |
 | 400    | `That request does not hold pictures as they are sent here.`                          | Anything else the schema refuses, or more between its values than a valid request can have |
+| 400    | `The pictures did not arrive.`                                                        | The request ended early, or was not read to its end                                        |
 | 400    | `The pictures took too long to arrive. Try again on a better connection.`             | Over 60 seconds                                                                            |
 | 413    | `One of those pictures is too large. Each can have 5 MB.`                             |                                                                                            |
 | 413    | `Those pictures are too large together. Send fewer, or smaller ones.`                 | Over 12 MB                                                                                 |
@@ -43,6 +44,7 @@ For the later steps the AI already says which of four things it sees: a written 
 - **A use counts as it does for a link or pasted text:** also when no recipe is found, because the AI was asked. Refusals before that cost nothing.
 - **Every refusal is written for a member,** since the app shows it as it is. That is why this route does not use `parseBody`, which answers with the schema's own words.
 - **The route reads its own body** (`picture-request.ts`) and is mounted before the reader of JSON that all other routes share, whose limit is 100 kB. The member is known, the attempt is counted and a place is taken before anything of it is read.
+- **A request is read into one buffer** that grows to at most what the largest valid request needs.
 - **What else a request holds is bounded too, before it is parsed:** the marks that JSON puts between values are counted as they come, and more than the largest valid request can have, its note included, are refused. A new field in `readPicturesRequestSchema` needs `MAX_MARKS` in `picture-request.ts` raised.
 - **12 MB in all is 16 MB as Base64,** below the 20 MB that Google's [page on pictures](https://ai.google.dev/gemini-api/docs/image-understanding) gives for a question with pictures in it. Another of its pages says 100 MB.
 - **A request of 12 MB took about 65 MB of the server's memory** when measured on a PC, so the site holds three at once. What the website sends is far smaller.

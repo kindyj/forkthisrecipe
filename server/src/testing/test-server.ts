@@ -1,5 +1,5 @@
 import type { Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
+import { connect, type AddressInfo } from 'node:net';
 import { join } from 'node:path';
 
 import type { Express } from 'express';
@@ -94,6 +94,22 @@ export async function startTestServer(
           ...headers,
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
+    /**
+     * Posts a body in pieces of one byte, which `fetch` is far too slow for, and never ends it.
+     * Gives what was answered once the server has closed the connection.
+     */
+    postInBytes: (path: string, token: string, size_bytes: number) =>
+      new Promise<string>((resolve) => {
+        let answer = '';
+        const socket = connect(port, '127.0.0.1');
+        socket.on('data', (part) => (answer += part.toString()));
+        // The server may close it before all is sent.
+        socket.on('error', () => {});
+        socket.on('close', () => resolve(answer));
+        const headers = ['Host: x', `Authorization: Bearer ${token}`, 'Transfer-Encoding: chunked'];
+        socket.write([`POST ${path} HTTP/1.1`, ...headers, '', ''].join('\r\n'));
+        socket.write('1\r\nA\r\n'.repeat(size_bytes));
       }),
     async stop() {
       server.closeAllConnections();

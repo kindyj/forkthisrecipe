@@ -4,7 +4,7 @@ import { PassThrough } from 'node:stream';
 import { setTimeout as wait } from 'node:timers/promises';
 import { test, type TestContext } from 'node:test';
 
-import { recipeSchema } from '@forkthisrecipe/shared';
+import { MAX_PICTURES_BYTES, recipeSchema } from '@forkthisrecipe/shared';
 import type { Request } from 'express';
 
 import { addMember, type TestMember } from '../testing/members.ts';
@@ -13,7 +13,7 @@ import { SPEND } from '../testing/recipe-ports.ts';
 import { refusalOf } from '../testing/recipes.ts';
 import { cutLimits } from '../testing/stalling-server.ts';
 import { startTestServer, type TestServer } from '../testing/test-server.ts';
-import { readSentPictures } from './picture-request.ts';
+import { MAX_CHUNKS, readSentPictures } from './picture-request.ts';
 
 async function start(t: TestContext) {
   const server = await startTestServer();
@@ -177,4 +177,49 @@ test('what still comes after a refusal is let go of, also when nothing of it was
   const request = Object.assign(body, { get: () => '99999999' }) as unknown as Request;
   await assert.rejects(readSentPictures(request), /too large together/);
   assert.equal(body.readableFlowing, true);
+});
+
+test('the largest request is read when it arrives a kilobyte at a time', async (t) => {
+  const { server, ada } = await start(t);
+  const pictures = Array(4).fill(jpeg(MAX_PICTURES_BYTES / 4));
+  const whole = Buffer.from(JSON.stringify({ id: randomUUID(), pictures }));
+  let start_byte = 0;
+  const body = new ReadableStream({
+    pull(controller) {
+      if (start_byte >= whole.length) return controller.close();
+      controller.enqueue(whole.subarray(start_byte, start_byte + 1000));
+      start_byte += 1000;
+    },
+  });
+  const { status } = await server.request('/api/recipes/from-pictures', {
+    ...{ method: 'POST', body, duplex: 'half' },
+    headers: { authorization: `Bearer ${ada.token}` },
+  });
+  assert.equal(status, 201);
+  assert.equal(server.recipe_ai.asked[0]?.about, pictures.join(' '));
+});
+
+test(
+  'a request is read up to a number of pieces, and the connection ends there',
+  limit,
+  async (t) => {
+    const { server, ada } = await start(t);
+    const path = '/api/recipes/from-pictures';
+    const answer = await server.postInBytes(path, ada.token, 3 * MAX_CHUNKS);
+    // The connection may end before the answer has arrived.
+    if (answer) assert.match(answer, /^HTTP\/1\.1 400 [^]*Connection: close/);
+    assert.equal((await send(ada)).status, 201);
+  },
+);
+
+test('what comes after the last piece that is read is not taken', async () => {
+  const body = new PassThrough();
+  const request = Object.assign(body, { get: () => undefined }) as unknown as Request;
+  const reading = assert.rejects(readSentPictures(request), {
+    status: 400,
+    message: 'The pictures did not arrive.',
+  });
+  for (let sent = 0; sent <= MAX_CHUNKS; sent += 1) body.write('A');
+  await reading;
+  assert.equal(body.isPaused(), true);
 });

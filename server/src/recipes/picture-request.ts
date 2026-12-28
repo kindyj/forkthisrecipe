@@ -14,6 +14,12 @@ import type { SentPictures } from './adding.ts';
 /** The pictures as Base64, which is a third larger, and room for what is sent with them. */
 const MAX_BODY_BYTES = (MAX_PICTURES_BYTES / 3) * 4 + 10_000;
 export const ARRIVAL_TIMEOUT_MS = 60_000;
+/**
+ * How many pieces a request may arrive in. A phone's network carries about 1,200 bytes at a time, so
+ * the largest request comes in some 13,000, and twice that if each of them is split.
+ */
+export const MAX_CHUNKS = 32_000;
+const FIRST_BUFFER_BYTES = 64 * 1024;
 
 /**
  * How many of the marks `[`, `{`, `,` and `:` a request has at most. Outside its texts: the object
@@ -23,6 +29,10 @@ export const ARRIVAL_TIMEOUT_MS = 60_000;
  */
 const MAX_MARKS = 2 + 3 + 2 + (MAX_PICTURES - 1) + MAX_WHERE_FROM_LENGTH;
 
+/** The rest of the request is not read, so the connection cannot be used for another. */
+export class UnfinishedRequestError extends ReplyError {}
+
+const NOT_ARRIVED = 'The pictures did not arrive.';
 const TOO_LARGE = 'Those pictures are too large together. Send fewer, or smaller ones.';
 const NOT_PICTURES = 'That request does not hold pictures as they are sent here.';
 
@@ -98,15 +108,36 @@ function countMarks(chunk: Buffer): number {
   return marks_count;
 }
 
+/** One buffer that grows as it is filled. It is never given more than `MAX_BODY_BYTES`. */
+function growingBuffer() {
+  let buffer = Buffer.allocUnsafe(FIRST_BUFFER_BYTES);
+  let size_bytes = 0;
+  return {
+    append(chunk: Buffer) {
+      const needed_bytes = size_bytes + chunk.length;
+      if (needed_bytes > buffer.length) {
+        const grown_bytes = Math.max(needed_bytes, 2 * buffer.length);
+        const larger = Buffer.allocUnsafe(Math.min(grown_bytes, MAX_BODY_BYTES));
+        buffer.copy(larger, 0, 0, size_bytes);
+        buffer = larger;
+      }
+      chunk.copy(buffer, size_bytes);
+      size_bytes = needed_bytes;
+    },
+    filled: () => buffer.subarray(0, size_bytes),
+  };
+}
+
 /**
- * Collects a request's body in memory, up to the limits and until `signal` ends it. After a refusal
- * what still comes is let go of and not cut off, or the sender would never read the answer.
+ * Reads a request's body into one buffer, up to the limits and until `signal` ends it. After most
+ * refusals what still comes is let go of and not cut off, or the sender would never read the answer.
  */
 function readWholeBody(request: Request, signal: AbortSignal): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = [];
+    const body = growingBuffer();
     let size_bytes = 0;
     let marks_count = 0;
+    let chunks_count = 0;
 
     function stop() {
       request.off('data', keep).off('end', finish).off('close', leave);
@@ -117,18 +148,25 @@ function readWholeBody(request: Request, signal: AbortSignal): Promise<Buffer> {
       request.resume();
       reject(new ReplyError(status, message));
     }
+    function breakOff() {
+      stop();
+      request.pause();
+      reject(new UnfinishedRequestError(400, NOT_ARRIVED));
+    }
     function keep(chunk: Buffer) {
+      chunks_count += 1;
       size_bytes += chunk.length;
       marks_count += countMarks(chunk);
-      if (size_bytes > MAX_BODY_BYTES) refuse(413, TOO_LARGE);
+      if (chunks_count > MAX_CHUNKS) breakOff();
+      else if (size_bytes > MAX_BODY_BYTES) refuse(413, TOO_LARGE);
       else if (marks_count > MAX_MARKS) refuse(400, NOT_PICTURES);
-      else chunks.push(chunk);
+      else body.append(chunk);
     }
     function finish() {
       stop();
-      resolve(Buffer.concat(chunks));
+      resolve(body.filled());
     }
-    const leave = () => refuse(400, 'The pictures did not arrive.');
+    const leave = () => refuse(400, NOT_ARRIVED);
     const expire = () =>
       refuse(400, 'The pictures took too long to arrive. Try again on a better connection.');
 

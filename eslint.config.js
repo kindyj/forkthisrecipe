@@ -18,12 +18,14 @@ const NETWORK = {
   globals: ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource'],
   modules: [
     'expo/fetch',
-    // It sends and fetches files too.
-    'expo-file-system',
-    'expo-file-system/legacy',
     'undici',
     ...bothSpellings('http', 'https', 'http2', 'net', 'tls', 'dgram'),
   ],
+};
+/** A package that also sends and fetches files, by its name and by every path in it. */
+const PHONE_FILES = {
+  message: 'Only client/src/pictures/phone-pictures.ts reaches the files on the phone.',
+  module_patterns: ['^expo-file-system(?![-\\w])'],
 };
 const CLOCK = {
   message: 'Take the time from the Clock port.',
@@ -85,13 +87,23 @@ function forbid(...kinds) {
     // A type is erased, so importing one reaches nothing.
     '@typescript-eslint/no-restricted-imports': [
       'error',
-      { paths: list(({ modules }) => modules.map((name) => ({ name, allowTypeImports: true }))) },
+      {
+        paths: list(({ modules = [] }) =>
+          modules.map((name) => ({ name, allowTypeImports: true })),
+        ),
+        patterns: list(({ module_patterns = [] }) =>
+          module_patterns.map((regex) => ({ regex, allowTypeImports: true })),
+        ),
+      },
     ],
     'no-restricted-syntax': [
       'error',
       ...UNTRACEABLE_IMPORTS,
-      ...list(({ modules, syntax = [] }) => [
+      ...list(({ modules = [], module_patterns = [], syntax = [] }) => [
         ...modules.map((name) => ({ selector: `ImportExpression[source.value='${name}']` })),
+        ...module_patterns.map((regex) => ({
+          selector: `ImportExpression[source.value=/${regex}/]`,
+        })),
         ...syntax.map((selector) => ({ selector })),
       ]),
     ],
@@ -117,21 +129,30 @@ export default defineConfig(
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       'id-denylist': ['error', ...PLACEHOLDER_NAMES],
       'max-lines': ['error', { max: 400 }],
-      ...forbid(NETWORK, CLOCK, SQLITE),
+      ...forbid(NETWORK, PHONE_FILES, CLOCK, SQLITE),
     },
   },
-  { files: ['client/src/**'], rules: forbid(NETWORK, CLOCK, SQLITE, CONSOLE) },
+  { files: ['client/src/**'], rules: forbid(NETWORK, PHONE_FILES, CLOCK, SQLITE, CONSOLE) },
   // The implementations behind the interfaces, each let off its own rule only.
-  { files: ['client/src/api/**'], rules: forbid(CLOCK, SQLITE, CONSOLE) },
-  // It deletes a file of the picker's, and sends nothing.
-  { files: ['client/src/pictures/phone-pictures.ts'], rules: forbid(CLOCK, SQLITE, CONSOLE) },
-  { files: ['client/src/device/system-device.ts'], rules: forbid(NETWORK, SQLITE, CONSOLE) },
+  { files: ['client/src/api/**'], rules: forbid(PHONE_FILES, CLOCK, SQLITE, CONSOLE) },
+  // It deletes the files that the picker leaves.
+  {
+    files: ['client/src/pictures/phone-pictures.ts'],
+    rules: forbid(NETWORK, CLOCK, SQLITE, CONSOLE),
+  },
+  {
+    files: ['client/src/device/system-device.ts'],
+    rules: forbid(NETWORK, PHONE_FILES, SQLITE, CONSOLE),
+  },
   // Tests use it to see that nothing was written.
-  { files: ['client/src/testing/console-calls.ts'], rules: forbid(NETWORK, CLOCK, SQLITE) },
+  {
+    files: ['client/src/testing/console-calls.ts'],
+    rules: forbid(NETWORK, PHONE_FILES, CLOCK, SQLITE),
+  },
   // Tests reach the running app over HTTP.
-  { files: ['server/src/testing/test-server.ts'], rules: forbid(CLOCK, SQLITE) },
-  { files: ['server/src/ports/system-clock.ts'], rules: forbid(NETWORK, SQLITE) },
-  { files: ['server/src/ports/sqlite-database.ts'], rules: forbid(NETWORK, CLOCK) },
+  { files: ['server/src/testing/test-server.ts'], rules: forbid(PHONE_FILES, CLOCK, SQLITE) },
+  { files: ['server/src/ports/system-clock.ts'], rules: forbid(NETWORK, PHONE_FILES, SQLITE) },
+  { files: ['server/src/ports/sqlite-database.ts'], rules: forbid(NETWORK, PHONE_FILES, CLOCK) },
   {
     files: [
       'server/src/ports/azure-backup-store.ts',
@@ -149,6 +170,6 @@ export default defineConfig(
       'server/src/ports/resend-mail.ts',
       'server/src/ports/youtube-video-facts.ts',
     ],
-    rules: forbid(CLOCK, SQLITE),
+    rules: forbid(PHONE_FILES, CLOCK, SQLITE),
   },
 );

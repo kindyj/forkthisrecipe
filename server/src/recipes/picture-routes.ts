@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { signedIn } from '../auth/index.ts';
 import { pictureReader } from './adding.ts';
 import { picturePlaces } from './picture-places.ts';
-import { readSentPictures } from './picture-request.ts';
+import { readSentPictures, UnfinishedRequestError } from './picture-request.ts';
 import { answerAdded, type RecipeOptions } from './routes.ts';
 
 /**
@@ -23,6 +23,10 @@ export function pictureRoutes(options: RecipeOptions): Router {
       try {
         const sent = await readSentPictures(request);
         answerAdded(response, await readPictures(member, sent));
+      } catch (error) {
+        // Express's own answer to the error then closes the connection behind it.
+        if (error instanceof UnfinishedRequestError) response.set('Connection', 'close');
+        throw error;
       } finally {
         free();
       }
