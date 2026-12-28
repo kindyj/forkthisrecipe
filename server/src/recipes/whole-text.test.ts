@@ -2,8 +2,9 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 
-import { recipeListSchema, versionListSchema } from '@forkthisrecipe/shared';
+import { recipeListSchema, recipeSchema, versionListSchema } from '@forkthisrecipe/shared';
 
+import { jpeg } from '../testing/pictures.ts';
 import { PANCAKES } from '../testing/recipe-ports.ts';
 import { start } from '../testing/cooking-server.ts';
 import { readRecipe, typeRecipe } from '../testing/recipes.ts';
@@ -33,4 +34,17 @@ test("a member's change summary with a NUL is read back whole", async (t) => {
   const { versions } = versionListSchema.parse(await response.json());
   assert.equal(versions[0]?.change_summary, change_summary);
   assert.equal((await readRecipe(ada, recipe)).current_version.change_summary, change_summary);
+});
+
+test('where a recipe is from is read back whole, with a NUL in it', async (t) => {
+  const { ada } = await start(t);
+  const where_from = 'Crêpes\u0000 from the "blue" book';
+  const sent = { id: randomUUID(), pictures: [jpeg()], where_from };
+
+  const added = await ada.api('POST', '/recipes/from-pictures', sent);
+
+  assert.equal(added.status, 201);
+  const recipe = recipeSchema.parse(await added.json());
+  assert.equal(recipe.where_from, where_from);
+  assert.equal((await readRecipe(ada, recipe)).where_from, where_from);
 });

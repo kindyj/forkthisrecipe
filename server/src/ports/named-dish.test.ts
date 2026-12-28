@@ -65,3 +65,8 @@ test('a dish has up to 80 characters and 12 words, and a maker up to 60 and 8', 
 test('no name at all is no dish', () => {
   assert.equal(read(null), undefined);
 });
+
+test('a NUL is in no name, so none is saved with one', () => {
+  assert.equal(read('Big\u0000One'), undefined);
+  assert.equal(read('Big One', 'Example\u0000Diner'), undefined);
+});

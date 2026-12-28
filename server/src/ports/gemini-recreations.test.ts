@@ -90,6 +90,8 @@ test('a dish whose names cannot be names is unclear', async () => {
     { dish_name: ' ', maker_name: null },
     { dish_name: 'Big <One>', maker_name: null },
     { dish_name: 'Big One', maker_name: 'example.com' },
+    { dish_name: 'Big\u0000One', maker_name: null },
+    { dish_name: 'Big One', maker_name: 'Example\u0000Diner' },
   ]) {
     const { recipe_ai } = gemini(() =>
       answering({ names: 'dish', ...names, is_search_needed: false }),
