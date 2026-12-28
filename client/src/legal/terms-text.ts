@@ -41,6 +41,7 @@ export const TERMS_OF_USE: LegalDocument = {
     {
       heading: 'Copyright',
       paragraphs: [
+        `Our designated agent for notices of claimed infringement: Joshua Kindy, ForkThisRecipe.com, 21525 Canterbury, Grosse Ile, MI 48138. Phone: 660-624-1463. Email: ${CONTACT_EMAIL}.`,
         `Notices and counter-notices under the United States Digital Millennium Copyright Act go to ${CONTACT_EMAIL}. We terminate, in appropriate circumstances, the accounts of repeat infringers.`,
       ],
     },

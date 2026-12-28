@@ -205,6 +205,14 @@ test('the terms say who may use the site, what may be submitted, and where a cop
   ]);
 });
 
+test('the terms name the designated agent for notices, with the contact address', () => {
+  const copyright = TERMS_OF_USE.sections.find(({ heading }) => heading === 'Copyright');
+  const agent_line = copyright?.paragraphs.find((words) =>
+    words.startsWith('Our designated agent for notices of claimed infringement:'),
+  );
+  assert.ok(agent_line?.includes(CONTACT_EMAIL));
+});
+
 test('the terms keep what protects the person who runs the site', () => {
   assertSays(TERMS_OF_USE, [
     'at any time and without notice',
