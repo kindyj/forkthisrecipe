@@ -37,7 +37,10 @@ test('pictures taken and chosen are shown, sent in order as one import, and the 
   assert.ok(text().includes('Reading a recipe uses one import.'));
   assert.ok(text().includes('Google’s Gemini AI reads what you submit here.'));
   assert.ok(text().includes('are used to read the recipe and are not kept on our server.'));
-  assert.ok(text().includes('for your household only and gets no public page.'));
+  assert.ok(
+    text().includes('A written recipe is for your household only and gets no public page.'),
+  );
+  assert.ok(text().includes('If they show a dish instead, the AI writes its own recipe'));
   await press('Take a picture');
   await press('Choose pictures');
   assert.deepEqual(asked, ['camera', 3]);
@@ -124,7 +127,7 @@ test('while pictures are read it says so, and they cannot be sent twice', async 
 
 for (const [status, words] of [
   [413, 'Those pictures are too large together. Send fewer, or smaller ones.'],
-  [422, 'Those pictures show food, but no written recipe.'],
+  [422, 'Those pictures could not be read.'],
   [503, 'Too many pictures are being read just now. Try again in a minute.'],
 ] as const) {
   test(`shows "${words}" as written, and keeps the pictures`, async () => {

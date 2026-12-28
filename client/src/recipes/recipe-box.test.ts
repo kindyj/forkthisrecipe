@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { createElement } from 'react';
 
 import {
+  BIG_ONE,
   DESKTOP_WIDTH,
   memoryStorage,
   offline,
@@ -78,6 +79,13 @@ test('somebody who signed up to save a public recipe is taken back to it, once',
   const { visited } = await openBox(smallServer(), memoryStorage(texts));
   assert.deepEqual(visited, [`push /r/${VIDEO.source_id}`]);
   assert.equal(texts.get('wanted_source_id'), '');
+  assert.deepEqual((await openBox(smallServer(), memoryStorage(texts))).visited, []);
+});
+
+test('somebody who signed up to save a recreation is taken back to it, once', async () => {
+  const texts = new Map([['wanted_recreation_id', BIG_ONE.recreation_id]]);
+  const { visited } = await openBox(smallServer(), memoryStorage(texts));
+  assert.deepEqual(visited, [`push /recreations/${BIG_ONE.recreation_id}`]);
   assert.deepEqual((await openBox(smallServer(), memoryStorage(texts))).visited, []);
 });
 
