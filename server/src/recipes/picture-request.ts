@@ -8,7 +8,7 @@ import {
 } from '@forkthisrecipe/shared';
 import type { Request } from 'express';
 
-import { parseBody, ReplyError } from '../reply-error.ts';
+import { ReplyError } from '../reply-error.ts';
 import type { SentPictures } from './adding.ts';
 
 /** The pictures as Base64, which is a third larger, and room for what is sent with them. */
@@ -32,7 +32,7 @@ export async function readSentPictures(
   arrival_timeout_ms = ARRIVAL_TIMEOUT_MS,
 ): Promise<SentPictures> {
   const body = await readWholeBody(request, AbortSignal.timeout(arrival_timeout_ms));
-  const sent = parseBody(readPicturesRequestSchema, parseJson(body));
+  const sent = parsePictures(parseJson(body));
   const sizes_bytes = sent.pictures.map(base64ByteCount);
   if (sizes_bytes.some((size_bytes) => size_bytes > MAX_PICTURE_BYTES)) {
     throw new ReplyError(
@@ -47,6 +47,26 @@ export async function readSentPictures(
     throw new ReplyError(415, 'One of those is not a JPEG picture, so it cannot be read.');
   }
   return sent;
+}
+
+/**
+ * Unlike `parseBody` it answers in words for a member: the app shows them, and a member could send
+ * what the schema refuses.
+ */
+function parsePictures(body: unknown): SentPictures {
+  const parsed = readPicturesRequestSchema.safeParse(body);
+  if (parsed.success) return parsed.data;
+  const [issue] = parsed.error.issues;
+  const is_size = issue?.code === 'too_big' || issue?.code === 'too_small';
+  const field = is_size ? issue.path.join('.') : undefined;
+  if (field === 'pictures') {
+    throw new ReplyError(400, `A recipe can be read from 1 to ${MAX_PICTURES} pictures.`);
+  }
+  if (field === 'where_from') {
+    const words = `Where it is from can have ${MAX_WHERE_FROM_LENGTH} characters at most.`;
+    throw new ReplyError(400, words);
+  }
+  throw new ReplyError(400, NOT_PICTURES);
 }
 
 /** By how it starts, whatever it was called: https://www.w3.org/Graphics/JPEG/itu-t81.pdf, annex B. */

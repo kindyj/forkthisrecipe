@@ -36,6 +36,8 @@ test('pictures taken and chosen are shown, sent in order as one import, and the 
   const { text, press, type, server, visited, asked } = screen;
   assert.ok(text().includes('Reading a recipe uses one import.'));
   assert.ok(text().includes('Google’s Gemini AI reads what you submit here.'));
+  assert.ok(text().includes('are used to read the recipe and are not kept on our server.'));
+  assert.ok(text().includes('for your household only and gets no public page.'));
   await press('Take a picture');
   await press('Choose pictures');
   assert.deepEqual(asked, ['camera', 3]);

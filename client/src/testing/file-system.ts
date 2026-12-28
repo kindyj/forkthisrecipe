@@ -1,15 +1,20 @@
 /** Stands in for `expo-file-system` under tsconfig.test.json: the files on the phone, by address. */
 export const phone_files_stub = new Set<string>();
 
-export class File {
+export class Directory {
   readonly uri: string;
 
-  constructor(uri: string) {
-    this.uri = uri;
+  constructor(...parts: (string | Directory)[]) {
+    const addresses = parts.map((part) => (typeof part === 'string' ? part : part.uri));
+    this.uri = addresses.map((address) => address.replace(/\/$/, '')).join('/');
   }
 
-  /** As the real one, it throws for a file that is not there. */
+  /** Deletes all that is in it. As the real one, it throws where there is none. */
   delete() {
-    if (!phone_files_stub.delete(this.uri)) throw new Error(`No file at ${this.uri}`);
+    const inside = [...phone_files_stub].filter((uri) => uri.startsWith(`${this.uri}/`));
+    if (inside.length === 0) throw new Error(`Nothing at ${this.uri}`);
+    for (const uri of inside) phone_files_stub.delete(uri);
   }
 }
+
+export const Paths = { cache: new Directory('file:///Caches/') };

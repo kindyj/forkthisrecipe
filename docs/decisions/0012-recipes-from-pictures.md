@@ -26,20 +26,22 @@ For the later steps the AI already says which of four things it sees: a written 
 
 `POST /api/recipes/from-pictures` takes `readPicturesRequestSchema`: the recipe's `id`, one to four `pictures` as JPEG in Base64, in order, and `where_from` or nothing. It answers as pasted text does. JSON needs no package to parse, and the iPhone's picker gives Base64 anyway. The price is a third more to send.
 
-| Status | Message                                                                               | When                                                                             |
-| ------ | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| 400    | `pictures: …`                                                                         | None, more than four, or not Base64                                              |
-| 400    | `That request does not hold pictures as they are sent here.`                          | More between its values than a valid request can have                            |
-| 400    | `The pictures took too long to arrive. Try again on a better connection.`             | Over 60 seconds                                                                  |
-| 413    | `One of those pictures is too large. Each can have 5 MB.`                             |                                                                                  |
-| 413    | `Those pictures are too large together. Send fewer, or smaller ones.`                 | Over 12 MB                                                                       |
-| 415    | `One of those is not a JPEG picture, so it cannot be read.`                           | By its first bytes, not by a name                                                |
-| 422    | `Those pictures show food, but no written recipe. …`                                  | A use                                                                            |
-| 422    | `No recipe was found in those pictures. …`                                            | Plainly not food. A use                                                          |
-| 422    | `Those pictures could not be read. Take them again from closer or in better light. …` | A use                                                                            |
-| 503    | `Too many pictures are being read just now. Try again in a minute.`                   | Three requests are held already, or two of the same member's. With `Retry-After` |
+| Status | Message                                                                               | When                                                                                       |
+| ------ | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| 400    | `A recipe can be read from 1 to 4 pictures.`                                          |                                                                                            |
+| 400    | `Where it is from can have 200 characters at most.`                                   |                                                                                            |
+| 400    | `That request does not hold pictures as they are sent here.`                          | Anything else the schema refuses, or more between its values than a valid request can have |
+| 400    | `The pictures took too long to arrive. Try again on a better connection.`             | Over 60 seconds                                                                            |
+| 413    | `One of those pictures is too large. Each can have 5 MB.`                             |                                                                                            |
+| 413    | `Those pictures are too large together. Send fewer, or smaller ones.`                 | Over 12 MB                                                                                 |
+| 415    | `One of those is not a JPEG picture, so it cannot be read.`                           | By its first bytes, not by a name                                                          |
+| 422    | `Those pictures show food, but no written recipe. …`                                  | A use                                                                                      |
+| 422    | `No recipe was found in those pictures. …`                                            | Plainly not food. A use                                                                    |
+| 422    | `Those pictures could not be read. Take them again from closer or in better light. …` | A use                                                                                      |
+| 503    | `Too many pictures are being read just now. Try again in a minute.`                   | Three requests are held already, or two of the same member's. With `Retry-After`           |
 
 - **A use counts as it does for a link or pasted text:** also when no recipe is found, because the AI was asked. Refusals before that cost nothing.
+- **Every refusal is written for a member,** since the app shows it as it is. That is why this route does not use `parseBody`, which answers with the schema's own words.
 - **The route reads its own body** (`picture-request.ts`) and is mounted before the reader of JSON that all other routes share, whose limit is 100 kB. The member is known, the attempt is counted and a place is taken before anything of it is read.
 - **What else a request holds is bounded too, before it is parsed:** the marks that JSON puts between values are counted as they come, and more than the largest valid request can have, its note included, are refused. A new field in `readPicturesRequestSchema` needs `MAX_MARKS` in `picture-request.ts` raised.
 - **12 MB in all is 16 MB as Base64,** below the 20 MB that Google's [page on pictures](https://ai.google.dev/gemini-api/docs/image-understanding) gives for a question with pictures in it. Another of its pages says 100 MB.
@@ -63,7 +65,9 @@ Read on 2026-12-27: Google's pages on [pictures](https://ai.google.dev/gemini-ap
 - **The iPhone app sends every pixel at a low JPEG quality.** `expo-image-picker` cannot make a picture smaller, and doing so would need another package, `expo-image-manipulator`. With `base64: true` it gives a JPEG also for a HEIC picture. How large those are on a real phone is not known: if four are refused as too large, that package is the answer.
 - **"Take a picture" is offered in the app and where a finger is the main pointer.** On a computer it would only open the files.
 - **The camera asks for permission. Choosing does not,** because the system's own chooser gives the app only what was picked. The sentences are in `client/app.json`.
-- **On the iPhone the picker also writes a copy of each picture to the app's own cache folder,** for a HEIC picture from the library the original file. It has no way to turn this off. The app has the picture as Base64 as soon as it is picked and never opens the file, so it deletes the copy then, with `expo-file-system`: before the picture is shown, and so also when it is removed, not sent, or refused. If a deletion fails the picture is used all the same, and iOS clears that folder when it needs room. The website writes no copy.
+- **On the iPhone the picker also writes a copy of each picture to a folder of its own in the app's cache,** for a HEIC picture from the library the original file. It has no way to turn this off. The app has the pictures as Base64 when the picker is done and never opens the files, so it deletes that whole folder then, with `expo-file-system`: before a picture is shown, and also when the picker failed at one of them after writing others, since it does not say where those are. Copies stay behind only if the app is closed while the picker is still at work, or a deletion fails. The next time pictures are picked they go too, and iOS clears the cache when it needs room. The folder's name is from the source of `expo-image-picker` 58.0.10, and a test in `tooling/` fails if a later version names another. The website writes no copy.
+- **An iPhone gives all the pictures chosen or none.** The picker opens them one after another and stops at the first it cannot, without saying which. The member is told that none was added and to try one at a time. The website adds the ones it can open and says that a file could not be.
+- **The recipe cannot be read while pictures are opening,** or a page would be missing without a word. The screen keeps the pictures, not the field that shows them, so this and the limit of four hold also after a look at another way to add a recipe. While the recipe is being read, the pictures and the note cannot be changed.
 - **None of it has been tried on an iPhone.**
 
 ## Not built

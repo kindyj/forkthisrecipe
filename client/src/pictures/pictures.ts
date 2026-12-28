@@ -10,7 +10,7 @@ export interface Pictures {
 
 export interface Picked {
   jpegs_base64: string[];
-  /** How many files could not be opened as a picture. */
+  /** How many files the browser could not open as a picture. An iPhone gives none at all then. */
   unreadable_count: number;
   /** How many were chosen beyond what was asked for. */
   left_out_count: number;
@@ -18,3 +18,9 @@ export interface Picked {
 
 /** The member has not let the app use the camera. */
 export class CameraNotAllowedError extends Error {}
+
+/**
+ * The iPhone's picker gives none of the pictures when one of them cannot be opened, and does not say
+ * which. The website adds the others.
+ */
+export class PicturesNotOpenedError extends Error {}

@@ -18,7 +18,7 @@ import { app_state_listeners, shown_buttons, shown_inputs, shown_window } from '
 import { recordedServer } from './recorded-server';
 import { stillDevice } from './still-device';
 import { router_stub } from './screen-stubs';
-import { smallContainer } from './small-document';
+import { focusedLabel, smallContainer } from './small-document';
 import { smallPictures } from './small-pictures';
 
 interface Opening {
@@ -193,6 +193,14 @@ export async function openScreen(
     field: findField,
     /** Whether a button with this label is on the page. */
     hasButton: (label: string) => findButton(label) !== undefined,
+    /** Whether that button takes no press now. `press` does not look: a press may be on its way. */
+    isDisabled(label: string) {
+      const button = findButton(label);
+      assert.ok(button, `a button labelled ${label}`);
+      return button.disabled === true;
+    },
+    /** The label of the control that has the keyboard's focus. */
+    focusedLabel,
     type(label: string, text: string) {
       const { onChangeText } = findField(label);
       assert.ok(onChangeText, `a field to type in labelled ${label}`);

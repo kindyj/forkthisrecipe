@@ -1,40 +1,34 @@
 import { MAX_PICTURES } from '@forkthisrecipe/shared';
-import { Image, StyleSheet, Text, View } from 'react-native';
+import { useRef } from 'react';
+import { Image, StyleSheet, Text, View, type HostInstance } from 'react-native';
 
-import { CameraNotAllowedError, type Picked } from '@/pictures';
 import { useServices } from '@/services';
 import { useTheme } from '@/theme';
-import { Actions, Button, Problem, Quiet, ShownError, Status, useSend } from '@/ui';
-
-export interface ChosenPicture {
-  id: string;
-  jpeg_base64: string;
-}
+import { Actions, Button, Problem, Quiet, Status } from '@/ui';
+import type { ChosenPictures } from './use-chosen-pictures';
 
 interface PicturesFieldProps {
-  pictures: ChosenPicture[];
-  onChange: (change: (pictures: ChosenPicture[]) => ChosenPicture[]) => void;
+  chosen: ChosenPictures;
+  /** While they are sent they stay as they are. */
+  is_sending: boolean;
 }
 
 /** The pictures one recipe is to be read from, and the ways to add one or take one away. */
-export function PicturesField({ pictures, onChange }: PicturesFieldProps) {
-  const { pictures: device_pictures, device } = useServices();
+export function PicturesField({ chosen, is_sending }: PicturesFieldProps) {
+  const { pictures: device_pictures } = useServices();
   const theme = useTheme();
-  const { is_sending: is_adding, problem, send } = useSend();
-  const room_count = MAX_PICTURES - pictures.length;
+  const { pictures, is_opening } = chosen;
+  const is_disabled = is_opening || is_sending;
+  const remove_buttons = useRef(new Map<string, HostInstance | null>());
+  const choose_button = useRef<HostInstance>(null);
 
-  const add = (pick: () => Promise<Picked>) =>
-    send(async () => {
-      const { jpegs_base64, unreadable_count, left_out_count } = await pick().catch(explain);
-      const added = jpegs_base64.map((jpeg_base64) => ({ id: device.makeId(), jpeg_base64 }));
-      onChange((before) => [...before, ...added]);
-      const words = [
-        unreadable_count > 0 && UNREADABLE,
-        left_out_count > 0 &&
-          `One recipe can have ${MAX_PICTURES} pictures. ${left_out_count} more ${left_out_count === 1 ? 'was' : 'were'} left out.`,
-      ].filter((line) => line !== false);
-      if (words.length > 0) throw new ShownError(words.join(' '));
-    });
+  /** The button pressed goes with its picture, so the keyboard's focus moves on to another first. */
+  const remove = (id: string, index: number) => {
+    const neighbour = pictures[index + 1] ?? pictures[index - 1];
+    const next = neighbour ? remove_buttons.current.get(neighbour.id) : choose_button.current;
+    next?.focus();
+    chosen.remove(id);
+  };
 
   return (
     <View style={styles.field}>
@@ -54,45 +48,42 @@ export function PicturesField({ pictures, onChange }: PicturesFieldProps) {
                 style={[styles.picture, { backgroundColor: theme.raised }]}
               />
               <Button
+                ref={(button) => {
+                  remove_buttons.current.set(id, button);
+                  return () => void remove_buttons.current.delete(id);
+                }}
                 label="Remove"
                 spoken_label={`Remove picture ${index + 1}`}
                 tone="plain"
-                onPress={() => onChange((before) => before.filter((picture) => picture.id !== id))}
+                is_disabled={is_disabled}
+                onPress={() => remove(id, index)}
               />
             </View>
           ))}
         </View>
       )}
-      <Status words={is_adding ? 'Opening…' : countWords(pictures.length)} />
-      <Problem words={problem} />
-      {room_count > 0 && (
+      <Status words={is_opening ? 'Opening…' : countWords(pictures.length)} />
+      <Problem words={chosen.problem} />
+      {chosen.room_count > 0 && (
         <Actions>
           {device_pictures.hasCamera() && (
             <Button
               label="Take a picture"
               tone="plain"
-              is_disabled={is_adding}
-              onPress={() => void add(() => device_pictures.take())}
+              is_disabled={is_disabled}
+              onPress={() => void chosen.take()}
             />
           )}
           <Button
+            ref={choose_button}
             label="Choose pictures"
             tone="plain"
-            is_disabled={is_adding}
-            onPress={() => void add(() => device_pictures.choose(room_count))}
+            is_disabled={is_disabled}
+            onPress={() => void chosen.choose()}
           />
         </Actions>
       )}
     </View>
-  );
-}
-
-const UNREADABLE = 'A file could not be opened as a picture. Use a JPEG, PNG or WebP picture.';
-
-function explain(error: unknown): never {
-  if (!(error instanceof CameraNotAllowedError)) throw error;
-  throw new ShownError(
-    'The app may not use the camera. You can allow it in the iPhone’s Settings, or choose pictures instead.',
   );
 }
 

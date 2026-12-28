@@ -1,4 +1,4 @@
-import { File } from 'expo-file-system';
+import { Directory, Paths } from 'expo-file-system';
 import {
   launchCameraAsync,
   launchImageLibraryAsync,
@@ -7,7 +7,12 @@ import {
   type ImagePickerResult,
 } from 'expo-image-picker';
 
-import { CameraNotAllowedError, type Picked, type Pictures } from './pictures';
+import {
+  CameraNotAllowedError,
+  PicturesNotOpenedError,
+  type Picked,
+  type Pictures,
+} from './pictures';
 
 /**
  * With `base64` the picker gives a JPEG whatever the picture was, and without what the file said
@@ -26,12 +31,12 @@ export const phonePictures: Pictures = {
   async take() {
     const { granted } = await requestCameraPermissionsAsync();
     if (!granted) throw new CameraNotAllowedError();
-    return toPicked(await launchCameraAsync(OPTIONS));
+    return pick(() => launchCameraAsync(OPTIONS));
   },
   // The system's own chooser gives the app only what the member picks, so it needs no permission.
-  choose: async (max_count) =>
-    toPicked(
-      await launchImageLibraryAsync({
+  choose: (max_count) =>
+    pick(() =>
+      launchImageLibraryAsync({
         ...OPTIONS,
         // A limit of 1 means one only where several are not asked for.
         allowsMultipleSelection: max_count > 1,
@@ -41,25 +46,29 @@ export const phonePictures: Pictures = {
     ),
 };
 
-function toPicked({ assets }: ImagePickerResult): Picked {
-  const pictures = (assets ?? []).map(({ base64 }) => base64);
-  for (const { uri } of assets ?? []) deleteCopy(uri);
-  const jpegs_base64 = pictures.filter((base64) => typeof base64 === 'string');
-  return {
-    jpegs_base64,
-    unreadable_count: pictures.length - jpegs_base64.length,
-    left_out_count: 0,
-  };
+async function pick(launch: () => Promise<ImagePickerResult>): Promise<Picked> {
+  try {
+    const { assets } = await launch();
+    const jpegs_base64 = (assets ?? []).map(({ base64 }) => {
+      if (typeof base64 !== 'string') throw new Error('The picker gave a picture without Base64.');
+      return base64;
+    });
+    return { jpegs_base64, unreadable_count: 0, left_out_count: 0 };
+  } catch (error) {
+    throw new PicturesNotOpenedError(undefined, { cause: error });
+  } finally {
+    deleteCopies();
+  }
 }
 
 /**
- * The picker writes each picture to the app's cache folder as well. The app has it as Base64 by now
- * and never opens that file, so it goes at once, whatever becomes of the picture.
+ * The picker writes each picture to this folder of the app's cache before it gives any, and leaves
+ * them there also when it fails at a later one, without saying where. The app never opens them.
  */
-function deleteCopy(uri: string) {
+function deleteCopies() {
   try {
-    new File(uri).delete();
+    new Directory(Paths.cache, 'ImagePicker').delete();
   } catch {
-    // The picture is no worse for it, and iOS clears the folder when it needs room.
+    // There is none, as when the member chose nothing. Or iOS clears it when it needs room.
   }
 }

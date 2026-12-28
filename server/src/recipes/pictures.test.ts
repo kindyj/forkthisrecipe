@@ -162,8 +162,8 @@ test('sent twice, even at once, pictures are read once', async (t) => {
 
 const largest = MAX_PICTURE_BYTES;
 const REFUSED: [name: string, fields: object, status: number, words: RegExp][] = [
-  ['no picture', { pictures: [] }, 400, /^pictures: /],
-  ['five pictures', { pictures: Array(5).fill(jpeg()) }, 400, /^pictures: /],
+  ['no picture', { pictures: [] }, 400, /1 to 4 pictures/],
+  ['five pictures', { pictures: Array(5).fill(jpeg()) }, 400, /1 to 4 pictures/],
   ['a picture over the limit', { pictures: [jpeg(largest + 1)] }, 413, /can have 5 MB/],
   [
     'pictures over the limit together',
@@ -177,8 +177,8 @@ const REFUSED: [name: string, fields: object, status: number, words: RegExp][] =
     { pictures: [jpeg(), Buffer.from('89504e470d0a1a0a', 'hex').toString('base64')] },
     ...([415, /not a JPEG/] as const),
   ],
-  ['text', { pictures: ['not base64!'] }, 400, /^pictures\.0: /],
-  ['a long note', { where_from: 'a'.repeat(201) }, 400, /^where_from: /],
+  ['text', { pictures: ['not base64!'] }, 400, /does not hold pictures/],
+  ['a long note', { where_from: 'a'.repeat(201) }, 400, /can have 200 characters/],
 ];
 
 for (const [name, fields, status, words] of REFUSED) {

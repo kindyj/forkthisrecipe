@@ -56,6 +56,15 @@ test('the app says why it asks for the camera and pictures, and asks for no micr
   assert.equal(options.microphonePermission, false);
 });
 
+test('the picture picker still writes its copies where the app deletes them', () => {
+  const picker_root = join(client_root, '..', 'node_modules', 'expo-image-picker', 'ios');
+  const picker = readFileSync(join(picker_root, 'MediaHandler.swift'), 'utf8');
+  const app = readFileSync(join(client_root, 'src', 'pictures', 'phone-pictures.ts'), 'utf8');
+
+  assert.match(picker, /fileSystem\.cachesDirectory\.appending\([^)]*\)[^)]*"ImagePicker"\s*\)/);
+  assert.match(app, /new Directory\(Paths\.cache, 'ImagePicker'\)/);
+});
+
 test('the icon is a 1024 pixel square PNG', () => {
   const png = readFileSync(join(client_root, app_config.icon));
 

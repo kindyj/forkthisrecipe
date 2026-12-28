@@ -10,6 +10,6 @@ export { KROGER_PAGE, PANCAKES, VIDEO } from './small-recipe-box';
 export { smallPictures } from './small-pictures';
 export { phone_files_stub } from './file-system';
 export { image_picker_stub } from './image-picker';
-export { pageTitle, themeColor } from './small-document';
+export { focusedLabel, pageTitle, themeColor } from './small-document';
 export { OPENED_AT_MS } from './still-device';
 export { noContent, recordedServer, refusal } from './recorded-server';

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 
 import { image_picker_stub, phone_files_stub } from '../testing/index.ts';
-import { CameraNotAllowedError, picturesFor } from './index.ts';
+import { CameraNotAllowedError, picturesFor, PicturesNotOpenedError } from './index.ts';
 
 const phone = picturesFor('ios');
 const website = picturesFor('web');
@@ -19,17 +19,19 @@ test('an iPhone’s pictures come as JPEG, in the order chosen, without where th
   resetPicker();
   image_picker_stub.answer = {
     canceled: false,
-    assets: [asset('AAAA'), asset(null), asset('BBBB')],
+    assets: [asset('AAAA'), asset('BBBB')],
   };
   assert.deepEqual(await phone.choose(3), {
     jpegs_base64: ['AAAA', 'BBBB'],
-    unreadable_count: 1,
+    unreadable_count: 0,
     left_out_count: 0,
   });
   await phone.choose(1);
   const [several, single] = image_picker_stub.opened.map(({ options }) => options);
   assert.equal(several?.base64, true);
   assert.equal(several?.exif, false);
+  assert.equal(several?.quality, 0.3);
+  assert.equal(several?.orderedSelection, true);
   assert.deepEqual([several?.allowsMultipleSelection, several?.selectionLimit], [true, 3]);
   assert.equal(single?.allowsMultipleSelection, false);
 });
@@ -47,32 +49,38 @@ test('the iPhone’s camera opens once the member allows it, and closing it take
   assert.equal(image_picker_stub.opened.length, 1);
 });
 
-/** Has the picker give pictures, each of which it leaves a file of. */
-function pickFiles(...pictures: (string | null)[]) {
+/** Has the picker give an answer, after it has written so many files. */
+function pickFiles(answer: typeof image_picker_stub.answer, files_count: number) {
   resetPicker();
   phone_files_stub.clear();
-  const assets = pictures.map((base64, index) => ({
-    ...asset(base64),
-    uri: `file:///Caches/ImagePicker/${index}.heic`,
-  }));
-  for (const { uri } of assets) phone_files_stub.add(uri);
-  image_picker_stub.answer = { canceled: false, assets };
+  phone_files_stub.add('file:///Caches/another.jpg');
+  for (let index = 0; index < files_count; index += 1) {
+    phone_files_stub.add(`file:///Caches/ImagePicker/${index}.heic`);
+  }
+  image_picker_stub.answer = answer;
 }
 
-test('what the iPhone’s picker leaves of a picture is deleted once it is picked', async () => {
+test('what the iPhone’s picker leaves of the pictures is deleted once they are picked', async () => {
+  const picked = { canceled: false as const, assets: [asset('AAAA'), asset('BBBB')] };
   for (const pick of [() => phone.take(), () => phone.choose(4)]) {
-    pickFiles('AAAA', null, 'BBBB');
-    phone_files_stub.add('file:///Documents/another.jpg');
+    pickFiles(picked, 2);
     assert.deepEqual((await pick()).jpegs_base64, ['AAAA', 'BBBB']);
-    assert.deepEqual([...phone_files_stub], ['file:///Documents/another.jpg']);
+    assert.deepEqual([...phone_files_stub], ['file:///Caches/another.jpg']);
   }
 });
 
-test('a file that cannot be deleted stops neither the pictures nor the other deletions', async () => {
-  pickFiles('AAAA', 'BBBB', 'CCCC');
-  phone_files_stub.delete('file:///Caches/ImagePicker/1.heic');
-  assert.deepEqual((await phone.choose(4)).jpegs_base64, ['AAAA', 'BBBB', 'CCCC']);
-  assert.equal(phone_files_stub.size, 0);
+test('where the iPhone’s picker fails at one picture, the member is told and no copy is left', async () => {
+  const without_base64 = { canceled: false as const, assets: [asset('AAAA'), asset(null)] };
+  for (const answer of [new Error('FailedCreatingUIImage'), without_base64]) {
+    pickFiles(answer, 1);
+    await assert.rejects(phone.choose(4), PicturesNotOpenedError);
+    assert.deepEqual([...phone_files_stub], ['file:///Caches/another.jpg']);
+  }
+});
+
+test('copies that cannot be deleted do not stop the pictures', async () => {
+  pickFiles({ canceled: false, assets: [asset('AAAA')] }, 0);
+  assert.deepEqual((await phone.choose(4)).jpegs_base64, ['AAAA']);
 });
 
 function standIn(context: TestContext, name: string, value: unknown) {
@@ -89,15 +97,22 @@ type Size = { width: number; height: number };
 /** A browser whose chooser gives these files. A size of null is a file it cannot open. */
 function standInBrowser(context: TestContext, files: (Size | null)[], ending = 'change') {
   const inputs: Record<string, unknown>[] = [];
-  const drawn: Size[] = [];
+  const drawn: (Size & { steps: string[] })[] = [];
   const createElement = (name: string) => {
     if (name === 'canvas') {
+      const steps: string[] = [];
+      const context_2d = {
+        fillStyle: 'black',
+        fillRect: (...area: number[]) => void steps.push(`${context_2d.fillStyle} ${area.join()}`),
+        drawImage: () => void steps.push('picture'),
+      };
       const canvas = {
         ...{ width: 0, height: 0 },
-        getContext: () => ({ fillRect() {}, drawImage() {} }),
-        toDataURL() {
-          drawn.push({ width: canvas.width, height: canvas.height });
-          return `data:image/jpeg;base64,JPEG${drawn.length}`;
+        getContext: () => context_2d,
+        // As a browser's, it makes a PNG unless asked for something else.
+        toDataURL(type = 'image/png', quality = 0.92) {
+          drawn.push({ width: canvas.width, height: canvas.height, steps });
+          return `data:${type};base64,${quality} ${drawn.length}`;
         },
       };
       return canvas;
@@ -131,15 +146,18 @@ test('the website makes large pictures smaller, keeps small ones, and counts the
     { width: 1, height: 1 },
   ]);
   assert.deepEqual(await website.choose(3), {
-    jpegs_base64: ['JPEG1', 'JPEG2'],
+    jpegs_base64: ['0.8 1', '0.8 2'],
     unreadable_count: 1,
     left_out_count: 1,
   });
   assert.deepEqual(drawn, [
-    { width: 1500, height: 2048 },
-    { width: 800, height: 600 },
+    // White comes first, for what is see-through in a PNG.
+    { width: 1500, height: 2048, steps: ['white 0,0,1500,2048', 'picture'] },
+    { width: 800, height: 600, steps: ['white 0,0,800,600', 'picture'] },
   ]);
   const [input] = inputs;
+  // Without HEIC, so that Safari turns an iPhone's pictures into JPEG.
+  assert.equal(input?.accept, 'image/jpeg,image/png,image/webp');
   assert.deepEqual([input?.multiple, input?.capture, input?.is_on_page], [true, undefined, false]);
 });
 

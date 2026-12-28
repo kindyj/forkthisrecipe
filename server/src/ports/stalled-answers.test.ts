@@ -43,6 +43,16 @@ for (const [name, ask, status, outcome] of [
   });
 }
 
+test('the AI has 60 seconds for pictures', async (t) => {
+  const startLimit = t.mock.method(AbortSignal, 'timeout');
+  const asking = gemini(async () => new Response(null, { status: 500 })).readPictures(['/9j/']);
+  await assert.rejects(asking);
+  assert.deepEqual(
+    startLimit.mock.calls.map((call) => call.arguments),
+    [[60_000]],
+  );
+});
+
 test('a refusal of a mail that never ends is given up at the limit', async (t) => {
   cutLimits(t);
   // Its body knows nothing of the request's signal, so only the reader of it can end the wait.
