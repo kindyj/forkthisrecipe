@@ -321,7 +321,7 @@ const RECREATIONS = `
     id TEXT PRIMARY KEY,
     member_id TEXT REFERENCES members (id) ON DELETE SET NULL,
     has_search INTEGER NOT NULL CHECK (has_search IN (0, 1)),
-    queries_count INTEGER NOT NULL,
+    queries_count INTEGER,
     asked_at_ms INTEGER NOT NULL
   ) STRICT;
   CREATE INDEX recreation_writings_by_member ON recreation_writings (member_id);

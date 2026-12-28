@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 
 import { ATTEMPT_LIMITS } from '../auth/index.ts';
-import { AiSentError, type RecipeAi } from '../ports/index.ts';
+import type { RecipeAi } from '../ports/index.ts';
 import { addMember, type TestMember } from '../testing/members.ts';
 import { SPEND } from '../testing/recipe-ports.ts';
 import { refusalOf } from '../testing/recipes.ts';

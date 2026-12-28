@@ -10,7 +10,7 @@ import {
 import { z } from 'zod';
 
 import type { Database } from '../ports/index.ts';
-import { dishKey, isSameMaker } from './dish-names.ts';
+import { dishKey } from './dish-names.ts';
 
 /** A recreation as the site keeps it. Nothing in it or beside it says who it was written for. */
 export type KeptRecreation = Omit<Recreation, 'content'> & { content: RecipeContent };
@@ -78,9 +78,9 @@ export function isInHousehold(
 }
 
 interface NewRecreation {
-  /** By its proper names. */
+  /** As the AI named it with its recipe. */
   dish: NamedDish;
-  /** The dish it was written for, as it was named before the AI gave its proper names. */
+  /** The dish it was written for, as it was named before. */
   asked_dish: NamedDish;
   content: RecipeContent;
   now_ms: number;
@@ -89,17 +89,18 @@ interface NewRecreation {
 /**
  * Keeps a recreation under its proper name, or gives the one that has that name as its own: the first
  * stands. The name it was asked for by leads there too, so that asking the same again needs no new
- * recipe, but only within one maker, and never in place of what that name leads to already.
+ * recipe, but never in place of what that name leads to already.
  */
 export function keepRecreation(
   database: Database,
-  { dish, asked_dish, content, now_ms }: NewRecreation,
+  { dish: written_dish, asked_dish, content, now_ms }: NewRecreation,
 ): KeptRecreation {
+  const dish = settleNames(asked_dish, written_dish);
   return database.transaction(() => {
     const kept =
       findByProperName(database, dish) ?? insertRecreation(database, { dish, content, now_ms });
     const asked_key = dishKey(asked_dish);
-    if (asked_key !== undefined && isSameMaker(dish, asked_dish)) {
+    if (asked_key !== undefined) {
       database.run(
         `INSERT INTO recreation_names (name_key, recreation_id, is_proper) VALUES (?, ?, 0)
          ON CONFLICT DO NOTHING`,
@@ -108,6 +109,15 @@ export function keepRecreation(
     }
     return kept;
   });
+}
+
+/**
+ * The maker stays the one the dish was asked for by, so that no name leads to a dish of another. Only
+ * a maker's dish has a proper name to be corrected to: nobody's could become any other dish.
+ */
+function settleNames(asked: NamedDish, written: NamedDish): NamedDish {
+  const { maker_name } = asked;
+  return maker_name === null ? asked : { maker_name, dish_name: written.dish_name };
 }
 
 function findByProperName(database: Database, dish: NamedDish): KeptRecreation | undefined {

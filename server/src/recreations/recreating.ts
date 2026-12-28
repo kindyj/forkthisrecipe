@@ -12,7 +12,7 @@ import {
 } from '../ports/index.ts';
 import type { TakePlace } from '../places.ts';
 import { ReplyError } from '../reply-error.ts';
-import { takeWriting, type Writing } from './limits.ts';
+import { RECREATION_TIMEOUT_MS, takeWriting, type Writing } from './limits.ts';
 import {
   findRecreationOf,
   isInHousehold,
@@ -20,19 +20,13 @@ import {
   type KeptRecreation,
 } from './recreations.ts';
 
-/**
- * For every question about one dish together, up to four. Cloudflare waits 125 seconds for the
- * server.
- */
-export const RECREATION_TIMEOUT_MS = 100_000;
-
 export interface RecreationOptions extends Ports, AllowanceOptions {
   /** For writing a recipe. A dish the site has needs none. */
   takeRecreationPlace: TakePlace;
 }
 
 export interface GivenRecreation {
-  /** The household has it, and the AI had nothing to write. It takes no use then. */
+  /** The household has it already, so it takes no use. */
   is_free: boolean;
   recreation: KeptRecreation;
   /** For the member who asked, and nobody else. Null when this answer took no search. */
@@ -137,7 +131,8 @@ async function writeDish(
     ...{ ...outcome, asked_dish: dish },
     now_ms: clock.now().getTime(),
   });
-  return { recreation, web_search: outcome.web_search, spend, is_free: false };
+  const is_free = isInHousehold(database, member.household_id, recreation.recreation_id);
+  return { recreation, web_search: outcome.web_search, spend, is_free };
 }
 
 interface WritingQuestion {

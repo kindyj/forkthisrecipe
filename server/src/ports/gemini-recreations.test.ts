@@ -249,6 +249,7 @@ test('where they do not, one question searches for facts and another writes the 
 
   assert.equal(outcome.kind, 'recreation');
   assert.deepEqual(outcome.web_search, WEB_SEARCH);
+  assert.equal(outcome.queries_count, 1);
   assert.deepEqual(outcome.spend, TWICE);
   const [, searching, writing] = bodies;
   assert.deepEqual(searching?.tools, [{ google_search: {} }]);

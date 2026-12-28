@@ -51,9 +51,3 @@ export function dishKey({ maker_name, dish_name }: NamedDish): string | undefine
   const own_name = is_maker_first ? withoutThe(dish.slice(maker.length + 1)) : dish;
   return `${maker}${SEPARATOR}${own_name}`;
 }
-
-/** Whether both are dishes of one maker. A dish that is nobody's has none to share. */
-export function isSameMaker(one: NamedDish, other: NamedDish): boolean {
-  if (one.maker_name === null || other.maker_name === null) return false;
-  return textKey(one.maker_name) === textKey(other.maker_name);
-}

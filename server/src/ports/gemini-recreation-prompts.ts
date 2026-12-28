@@ -23,6 +23,7 @@ const RECIPE_RULES = `If you do not know the dish, or it is not something people
 
 If you know it, set "is_known" to true and write a recipe of your own for making something like it in a home kitchen.
 ${NAMES}
+- The maker is settled: give "maker_name" as it was given to you, null included, and never write the recipe for another maker's dish.
 - The title names the dish and says that this is a homemade one, such as "Homemade club sandwich". Never say or suggest that the recipe is the maker's own or comes from them.
 - Give every ingredient an amount in "quantity_text", and give "servings_text", "prep_mins" and "cook_mins". They are your own estimates.
 - Cook meat, fish, eggs and anything else that needs it until it is safe to eat, and say how to tell.
