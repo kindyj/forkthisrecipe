@@ -94,6 +94,9 @@ test('two forms of a maker’s name are told from two makers', () => {
     ['Joe’s', 'Moe’s', false],
     ['Joe’s Sandwiches', 'Joe’s Burgers', false],
     ['Joe', 'Joe’s Sandwiches', false],
+    ['A', 'A&W', false],
+    ['A&W', 'The A&W', true],
+    ['Joe', 'Joe Sandwiches', false],
     ['Joe’s', null, false],
     ['Joe’s', '!!', false],
   ] as const) {

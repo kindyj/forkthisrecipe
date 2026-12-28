@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { recipeContentSchema, type RecipeContentInput } from '@forkthisrecipe/shared';
 
 import { plainRecipe } from './plain-recipe.ts';
+import { systemClock } from './system-clock.ts';
 
 const recipe = (fields: Partial<RecipeContentInput> = {}) =>
   recipeContentSchema.parse({
@@ -38,6 +39,16 @@ for (const [written, plain] of [
   ['Click java\u200bscript:alert(1) here', 'Click here'],
   ['Click java\u0000script:alert(1) here', 'Click here'],
   ['Stir \u202ewell\u2066', 'Stir well'],
+  ['Stir\u200d well\u200c, th\u200den \u200drest 🍲\u200d', 'Stir well, then rest 🍲'],
+  ['Use [this pan](https://shop.example/a_(b)) for it', 'Use this pan for it'],
+  ['Stir <<<<b>b>b>b>well', 'Stir well'],
+  ['Stir \ud800well', 'Stir well'],
+  ['Stir <b <i class="x">well', 'Stir <b well'],
+  ['Stir <script <i class="x">well', 'Stir script well'],
+  ['Use [this pan](#pan) for it', 'Use this pan for it'],
+  ['Click java\u200dscript:alert(1) here', 'Click here'],
+  ['Click java\ufe0fscript:alert(1) here', 'Click here'],
+  ['Write to ada@example.ایر‌ان for more', 'Write to for more'],
 ] as const) {
   test(`without links and markup: ${JSON.stringify(written)}`, () => {
     assert.equal(plainStep(written), plain);
@@ -73,6 +84,17 @@ for (const text of [
   'Bring crème.com/pot to heat',
   'See shop.community/a',
   '* * *',
+  'Mix [dry](flour: 200 g)',
+  'Add [half](/2) of it',
+  'Stop <!now',
+  'Bring É.oven.com/pot to heat',
+  '2 <cup> flour',
+  // The joiners that some writing and some emoji are made with.
+  'For the family 👨‍👩‍👧, 👩🏽‍🍳 and 🏳️‍🌈',
+  'Serve with ❤️, ✔️ and 1️⃣',
+  'می‌خواهم',
+  'ක්‍රීම්',
+  'क्‍ष',
 ]) {
   test(`stays as it is: ${JSON.stringify(text)}`, () => {
     assert.equal(plainStep(text), text);
@@ -110,4 +132,42 @@ test('a recipe with no title, ingredient or step left is none', () => {
   assert.equal(plainRecipe(recipe({ title: link })), undefined);
   assert.equal(plainRecipe(recipe({ steps: [link] })), undefined);
   assert.equal(plainRecipe(recipe({ ingredients: [{ name: link }] })), undefined);
+});
+
+test('a text that is not settled after five rounds is left out', () => {
+  assert.equal(plainStep(`Stir ${'<'.repeat(5)}${'b>'.repeat(5)}well`), undefined);
+});
+
+const NESTED = `${'<'.repeat(330)}${'b>'.repeat(330)}${' '.repeat(1000)}x`;
+/** Each is much of what one of the patterns begins with, and never ends as it has to. */
+const UNFINISHED = {
+  ...{ spaces: ' ', brackets: '[', 'links in Markdown': '[](#', 'names in brackets': '[](a.a.' },
+  ...{ comments: '<!--', tags: '<a =', 'names of tags': '<a', 'equals signs': '=', dots: 'a.' },
+  ...{ hyphens: '-', letters: 'a', 'at signs': 'a@', 'parts of addresses': 'a@.', 'www.': 'www.,' },
+  ...{ schemes: 'a+', colons: 'a:/', brackets_in_brackets: '[](#()', points: '.' },
+};
+const LONGEST = Object.entries(UNFINISHED).map(
+  ([name, part]) => [name, `x${part.repeat(2000)}`.slice(0, 1998) + 'x'] as const,
+);
+
+for (const [name, step] of [['nested tags', NESTED], ...LONGEST] as const) {
+  test(`the longest recipe takes little time to be made plain: ${name}`, () => {
+    for (const steps_count of [1, 8, 32]) {
+      const steps = ['Heat.', ...Array.from({ length: steps_count }, () => step)];
+      const content = recipe({ steps });
+      const started_at_ms = systemClock.now().getTime();
+      assert.ok(plainRecipe(content));
+      const duration_ms = systemClock.now().getTime() - started_at_ms;
+      assert.ok(duration_ms < 500, `${steps_count} steps took ${duration_ms} ms`);
+    }
+  });
+}
+
+test('a recipe longer than one is, or with a text longer than it may be, is none', () => {
+  const steps = (count: number) => Array.from({ length: count }, () => 'a'.repeat(2000));
+  assert.ok(plainRecipe(recipe({ steps: steps(32) })));
+  assert.equal(plainRecipe(recipe({ steps: steps(33) })), undefined);
+  // It would be short enough once its link is taken out.
+  const long = `Heat. https://a.example/${'a'.repeat(2000)}`;
+  assert.equal(plainRecipe({ ...recipe(), steps: [long] }), undefined);
 });

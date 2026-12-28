@@ -54,11 +54,13 @@ export function dishKey({ maker_name, dish_name }: NamedDish): string | undefine
 
 /**
  * Whether two names can be forms of one maker's, as "Joe's" and "Joe's Sandwiches": the words of one
- * begin the other.
+ * begin the other. A short name begins too many others, as "A" does "A&W".
  */
 export function isLikelySameMaker(one: string | null, other: string | null): boolean {
   const [short = '', long = ''] = [textKey(one ?? ''), textKey(other ?? '')].sort(
     (a, b) => a.length - b.length,
   );
-  return short !== '' && `${long} `.startsWith(`${short} `);
+  if (short === long) return short !== '';
+  const letters_count = short.match(/\p{L}/gu)?.length ?? 0;
+  return letters_count >= 4 && long.startsWith(`${short} `);
 }
