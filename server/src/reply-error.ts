@@ -12,6 +12,9 @@ export class ReplyError extends Error {
   }
 }
 
+/** What stands in the way is that the whole site is busy or has reached a limit, not the member. */
+export class SiteFullError extends ReplyError {}
+
 /** Reads a request's body, or answers 400 naming the first field that is wrong. */
 export function parseBody<Schema extends z.ZodType>(
   schema: Schema,

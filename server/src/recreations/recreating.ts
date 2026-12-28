@@ -11,8 +11,8 @@ import {
   type RecreationOutcome,
 } from '../ports/index.ts';
 import type { TakePlace } from '../places.ts';
-import { ReplyError } from '../reply-error.ts';
-import { RECREATION_TIMEOUT_MS, takeWriting, type Writing } from './limits.ts';
+import { ReplyError, SiteFullError } from '../reply-error.ts';
+import { findOwnRefusal, RECREATION_TIMEOUT_MS, takeWriting, type Writing } from './limits.ts';
 import {
   findRecreationOf,
   isInHousehold,
@@ -33,8 +33,10 @@ export interface GivenRecreation {
   web_search: WebSearch | null;
 }
 
-/** What one use led to, with what all its questions cost. A refusal in it is counted as a use. */
-export type RecreatingOutcome = { spend: AiSpend } & (GivenRecreation | { refusal: ReplyError });
+/** What one use led to, with what all its questions cost. A refusal is a use unless it is given back. */
+export type RecreatingOutcome = { spend: AiSpend } & (
+  GivenRecreation | { refusal: ReplyError; is_given_back?: boolean }
+);
 
 const NOT_IDENTIFIED = `That dish could not be identified, so nothing was saved. Add more detail, such as who makes it.`;
 const NO_DISH_WORDS = {
@@ -82,8 +84,8 @@ export interface RecreatingRequest {
 
 /**
  * Gives the recreation of a dish the AI has named: the one the site has, or a new one. Call it inside
- * `useAi`: from here on the use counts, whatever comes of it, and a refusal says so. It cannot come
- * before the question which dish is meant, since one that the site has is given.
+ * `useAi`: from here on the use counts, and a refusal says so, unless the site is what stands in the
+ * way. None can come before the question which dish is meant, since one that the site has is given.
  */
 export async function recreateDish(
   options: RecreationOptions,
@@ -91,6 +93,7 @@ export async function recreateDish(
 ): Promise<RecreatingOutcome> {
   const outcome = await giveOrWrite(options, request);
   if (!('refusal' in outcome)) return outcome;
+  if (outcome.refusal instanceof SiteFullError) return { ...outcome, is_given_back: true };
   return { ...outcome, refusal: afterUse(options, request.member, outcome.refusal) };
 }
 
@@ -99,7 +102,7 @@ async function giveOrWrite(
   options: RecreationOptions,
   { member, dish, is_search_needed, spend, signal }: RecreatingRequest,
 ): Promise<RecreatingOutcome> {
-  const { database } = options;
+  const { database, clock } = options;
   const kept = findRecreationOf(database, dish);
   if (kept) {
     const is_free = isInHousehold(database, member.household_id, kept.recreation_id);
@@ -110,8 +113,10 @@ async function giveOrWrite(
     free = options.takeRecreationPlace(member.id);
   } catch (error) {
     // Given and not thrown, because the question before it was paid for.
-    if (error instanceof ReplyError) return { refusal: error, spend };
-    throw error;
+    if (!(error instanceof ReplyError)) throw error;
+    const asking = { member, now_ms: clock.now().getTime(), has_search: is_search_needed };
+    const own = error instanceof SiteFullError ? findOwnRefusal(database, asking) : undefined;
+    return { refusal: own ?? error, spend };
   }
   try {
     return await writeDish(options, { member, dish, is_search_needed, spend, signal });

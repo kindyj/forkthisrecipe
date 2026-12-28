@@ -123,7 +123,7 @@ test('the privacy policy names everything that is collected, and why', () => {
     'the link, the original’s title, if it has one, its creator’s name and page, the recipe as rewritten by AI, and which member brought it in first',
     'For a dish you name or show in a picture: the dish’s name, its maker’s name, and the recipe AI writes for it.',
     'The latest AI check of a version: its summary, its findings and when it was made',
-    'Each use of the AI: who, when, what kind, the allowance and model, and the amount of text, pictures or video',
+    'Each use of the AI: who, when, what kind, the allowance and model, the amount of text, pictures or video, and any web searches made for it.',
     'The products you choose for a Kroger cart, whether they are for pickup or delivery, and which recipe they are for.',
     'If you look for a Kroger store: the ZIP code you enter and the store you choose, which we pass to Kroger and do not store on our server.',
     'beta testers, which we may add before they sign up',
@@ -184,8 +184,9 @@ test('the privacy policy names the cookies there may be and everything kept on t
 test('the privacy policy says how long things are kept, and what outlives an account', () => {
   const kept = [
     'A sign-up link lasts 24 hours, a password-reset link 1 hour, an invitation 7 days and a sign-in 180 days',
-    'a removed one is hidden, not deleted',
-    'Text you paste, the words you type to name a dish, and pictures you have a recipe read from: not stored by us.',
+    'public recipe pages (a removed one is hidden, not deleted, except that a removed recipe AI wrote for a dish is deleted and only the dish’s and maker’s names are kept), removal requests',
+    'Text you paste, and pictures you have a recipe read from: not stored by us.',
+    'Of what you type to name a dish, we store only the dish’s name and its maker’s.',
     'The ZIP code you enter and the Kroger store you choose: not stored on our server.',
     'at Resend: 30 days',
     'The products you choose for a Kroger cart, whether they are for pickup or delivery, and which recipe they are for: until you come back from Kroger, signed in here. Otherwise they expire after 10 minutes, and are cleared by the time the next such request is made.',

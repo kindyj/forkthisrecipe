@@ -81,7 +81,7 @@ test('a dish that needed no search is refused with the same words when it turns 
   server.recipe_ai.invent = async () => ({
     ...{ kind: 'unknown', web_search: null, queries_count: 0, spend: SPEND },
   });
-  assert.match(await refused(ada), /the site has looked up .* This took one of your imports\.$/);
+  assert.match(await refused(ada), /the site has looked up .* at 00:00 UTC\.$/);
 });
 
 test('an admin, whose uses are not counted, is not told that one was taken', async (t) => {

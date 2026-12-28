@@ -130,6 +130,7 @@ test('a use is kept with what it cost, and outlives the account without its name
   assert.deepEqual(use, {
     ...{ ...cost, id: use?.id, member_id: ada.id },
     is_free: 0,
+    is_given_back: 0,
   });
 
   await ada.api('DELETE', '/account');

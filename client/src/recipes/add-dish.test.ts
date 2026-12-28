@@ -35,7 +35,8 @@ const sentBodies = (server: ReturnType<typeof smallServer>) =>
 test('a dish is sent by its name as one import, and its recipe opens', async () => {
   const { text, type, press, server, visited } = await openNaming();
   for (const words of [
-    ...['Having a recipe written uses one import.', '3 of 5 free imports left'],
+    'Having a recipe written uses one import, even if no recipe comes of it. A dish your household already has usually uses none.',
+    '3 of 5 free imports left',
     ...['Google’s Gemini AI reads what you submit here', 'may search the web'],
     'It gets a public page here, and whoever asks for the same dish is given it too.',
     'What you change stays in your household.',
@@ -43,6 +44,7 @@ test('a dish is sent by its name as one import, and its recipe opens', async () 
   ]) {
     assert.ok(text().includes(words), words);
   }
+  assert.ok(!text().includes('who asked'));
   await type('Dish', `  ${NAME} `);
   await press('Write a recipe');
   assert.equal(new URL(server.writes()[0]?.url ?? '').pathname, '/api/recipes/from-dish');
