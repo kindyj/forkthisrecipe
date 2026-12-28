@@ -9,6 +9,8 @@ One word for each concept, the same in the schema, the API, the code and the scr
 | **account**          | A member's email address, with a password, a Google identity or both. Deleting it deletes them too.                                       | login, profile               |
 | **Google identity**  | The Google account a member signs in with, by the id Google gives it. A member has one at most.                                           | social login, linked account |
 | **trip to Google**   | One sign-in with Google, from the press of the button until the member who started it is back and it is finished. Its secrets serve once. | OAuth flow, handshake        |
+| **saved term**       | Which shorter term found products at Kroger for a whole name, kept for 30 days for the whole site. It says nothing of who searched.       | cached search, history       |
+| **shorter term**     | Fewer words of an ingredient's name, looked for at Kroger when the whole name finds nothing.                                              | fallback, retry              |
 | **trip to Kroger**   | One adding of products to a member's Kroger cart, from the press of the button until the browser is back.                                 | Kroger order, checkout       |
 | **product**          | Something Kroger sells, in Kroger's own words. A member chooses one for an ingredient.                                                    | item, match                  |
 | **store**            | A Kroger shop a member chose on one device, which alone keeps its id. Prices and stock are from it.                                       | location, shop               |

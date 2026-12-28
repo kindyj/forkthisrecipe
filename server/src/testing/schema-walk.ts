@@ -13,6 +13,7 @@ const TABLES_OUTSIDE_HOUSEHOLDS = [
   'recreations',
   'recreation_names',
   'recreation_writings',
+  'kroger_saved_terms',
 ];
 
 /**

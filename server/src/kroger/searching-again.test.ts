@@ -171,6 +171,7 @@ test("shorter terms count for the site's day, and one with no room left is not s
   // 40 are left: all of them go to the whole names, and the recipe is not refused.
   assert.equal((await search()).status, 200);
   assert.equal(kroger.terms.length, 4500);
+  assert.deepEqual(server.logged_errors, []);
   const bob = addMember(server, 'bob@example.test');
   assert.equal((await (await searchFor(bob, ['milk']))()).status, 429);
 });

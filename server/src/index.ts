@@ -2,7 +2,7 @@ import { join, resolve } from 'node:path';
 
 import { createApp } from './app.ts';
 import { startBackups } from './backups/daily-backup.ts';
-import { clearExpiredTrips, snapshotsWithoutExpiredTrips } from './kroger/expired-trips.ts';
+import { clearExpiredRows, snapshotsWithoutExpiredRows } from './kroger/expired-rows.ts';
 import { migrate } from './migrations.ts';
 import { azureBackupStore } from './ports/azure-backup-store.ts';
 import { chooseMail } from './ports/choose-mail.ts';
@@ -26,7 +26,7 @@ const { google, kroger, kroger_missing_setting, allowance_limits, backup_contain
 
 const database = openSqliteDatabase(resolve(repository_root, database_path));
 migrate(database);
-clearExpiredTrips({ database, clock: systemClock, log_error: console.error });
+clearExpiredRows({ database, clock: systemClock, log_error: console.error });
 const { mail, description } = chooseMail({
   ...settings,
   mail_folder: resolve(repository_root, data_dir, 'outbox-mail'),
@@ -70,7 +70,7 @@ const server = app.listen(port, host, (error) => {
   const snapshots = fileSnapshots({ database, path: join(data_folder, 'backup-snapshot.db') });
   startBackups({
     clock: systemClock,
-    snapshots: snapshotsWithoutExpiredTrips(snapshots, {
+    snapshots: snapshotsWithoutExpiredRows(snapshots, {
       ...{ database, clock: systemClock, log_error: console.error },
     }),
     backup_store: azureBackupStore({

@@ -8,19 +8,24 @@ function assertTerms(cases: Record<string, string[]>) {
   for (const [name, terms] of Object.entries(cases)) assert.deepEqual(searchTerms(name), terms);
 }
 
-test('a name loses words from the front, and keeps its last two', () => {
+test('a name loses words from the front, down to its last three and then its last two', () => {
   assertTerms({
     'crispy puffed rice cereal': ['crispy puffed rice cereal', 'puffed rice cereal', 'rice cereal'],
     '  puffed  rice\tcereal ': ['puffed rice cereal', 'rice cereal'],
   });
 });
 
-test('a longer name still comes down to its last two words in two steps', () => {
+test('a longer name goes to its last three words at once', () => {
   assertTerms({
     'organic extra crispy puffed rice cereal': [
       'organic extra crispy puffed rice cereal',
-      'extra crispy puffed rice cereal',
+      'puffed rice cereal',
       'rice cereal',
+    ],
+    'freshly grated sharp cheddar cheese': [
+      'freshly grated sharp cheddar cheese',
+      'sharp cheddar cheese',
+      'cheddar cheese',
     ],
   });
 });
@@ -33,12 +38,12 @@ test('a name past eight words is cut to eight, and then shortened from its own e
   assertTerms({
     'one two three four five six seven eight': [
       'one two three four five six seven eight',
-      'two three four five six seven eight',
+      'six seven eight',
       'seven eight',
     ],
     'one two three four five six seven eight nine ten': [
       'one two three four five six seven eight',
-      'four five six seven eight nine ten',
+      'eight nine ten',
       'nine ten',
     ],
   });
@@ -58,6 +63,23 @@ test('fewer words are taken from outside a parenthesis and before a comma', () =
   });
 });
 
+test('a shorter term that starts with a joining word or a mark is passed over', () => {
+  assertTerms({
+    'cream of tartar': ['cream of tartar'],
+    'salt And pepper': ['salt And pepper'],
+    'oil for frying': ['oil for frying'],
+    'flour - sifted': ['flour - sifted'],
+    'butter for the pan': ['butter for the pan'],
+    'juice of the ripe lemon': ['juice of the ripe lemon', 'ripe lemon'],
+    'fresh leaves of thyme': ['fresh leaves of thyme', 'leaves of thyme'],
+    // Only the whole word joins, and a number is no mark.
+    'cold oregano leaves': ['cold oregano leaves', 'oregano leaves'],
+    'carton ½ cream': ['carton ½ cream', '½ cream'],
+    // The whole name is looked for whatever it starts with.
+    'the good flour': ['the good flour', 'good flour'],
+  });
+});
+
 test('a name that is one word before its comma or parenthesis is looked for once', () => {
   assertTerms({
     'onion, finely chopped': ['onion, finely chopped'],
@@ -72,7 +94,7 @@ test('no term is shorter than the three characters Kroger takes', () => {
     ox: [],
     '\u{1F9C0}\u{1F9C0}': [],
     'a b': ['a b'],
-    'c a b': ['c a b', 'a b'],
+    'c d b': ['c d b', 'd b'],
   });
 });
 
