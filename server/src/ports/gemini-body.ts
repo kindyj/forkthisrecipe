@@ -82,7 +82,6 @@ export const DISH_SCHEMA = objectSchema({
 export const RECREATION_SCHEMA = objectSchema({
   is_known: { type: 'boolean' },
   ...NAMED_DISH,
-  other_names: { type: 'array', items: TEXT },
   ...CONTENT_PROPERTIES,
 });
 
@@ -97,7 +96,7 @@ export interface GeminiQuestion {
 /**
  * The body of a `generateContent` request.
  * https://ai.google.dev/gemini-api/docs/structured-output
- * https://ai.google.dev/gemini-api/docs/google-search
+ * https://aistudio.google.com/docs/google-search
  */
 export function geminiBody({ parts, json_schema, may_search = false }: GeminiQuestion): object {
   return {

@@ -11,17 +11,39 @@ const tokenCountSchema = z.int().nonnegative().optional().catch(undefined);
 const MAX_QUERY_LENGTH = 200;
 /** Far more than the row of links it is. */
 const MAX_SUGGESTIONS_LENGTH = 100_000;
-/** What a searching answer says of its searches. https://ai.google.dev/gemini-api/docs/google-search */
-const groundingSchema = z.object({
-  webSearchQueries: z
-    .array(z.string().transform((query) => query.slice(0, MAX_QUERY_LENGTH)))
-    .default([]),
-  searchEntryPoint: z
-    .object({
-      renderedContent: z.string().min(1).max(MAX_SUGGESTIONS_LENGTH).optional().catch(undefined),
-    })
-    .optional(),
-});
+/** `queries_count` is null when what is said of the searches cannot be read. */
+export interface Grounding {
+  queries_count: number | null;
+  queries: string[];
+  suggestions_html: string | null;
+}
+
+/**
+ * What a searching answer says of its searches. A query that cannot be read is counted all the same.
+ * https://aistudio.google.com/docs/google-search
+ */
+const groundingSchema = z
+  .object({
+    webSearchQueries: z.array(z.unknown()).default([]),
+    searchEntryPoint: z
+      .object({
+        renderedContent: z.string().min(1).max(MAX_SUGGESTIONS_LENGTH).optional().catch(undefined),
+      })
+      .optional(),
+  })
+  .transform(({ webSearchQueries, searchEntryPoint }): Grounding => ({
+    queries_count: webSearchQueries.length,
+    queries: webSearchQueries
+      .filter((query) => typeof query === 'string')
+      .map((query) => query.slice(0, MAX_QUERY_LENGTH)),
+    suggestions_html: searchEntryPoint?.renderedContent ?? null,
+  }));
+
+const UNREADABLE_GROUNDING: Grounding = {
+  queries_count: null,
+  queries: [],
+  suggestions_html: null,
+};
 
 export const answerSchema = z.object({
   candidates: z
@@ -34,7 +56,7 @@ export const answerSchema = z.object({
               .default([]),
           })
           .optional(),
-        groundingMetadata: groundingSchema.optional().catch(undefined),
+        groundingMetadata: groundingSchema.optional().catch(UNREADABLE_GROUNDING),
       }),
     )
     .default([]),
@@ -57,15 +79,8 @@ export const picturesAnswerSchema = z.union([
   z.object({ seen: z.enum(['food', 'not_food', 'unreadable']) }),
   recipeContentSchema.extend({ seen: z.literal('written_recipe') }),
 ]);
-const dishNameSchema = z.string().trim().min(1).max(120);
-/** Text for none, such as an empty one, is none. */
-const makerNameSchema = z
-  .string()
-  .trim()
-  .max(100)
-  .nullable()
-  .transform((name) => name || null);
-const namedDishAnswer = { dish_name: dishNameSchema, maker_name: makerNameSchema };
+/** As the AI gave them. `readNamedDish` says whether they can be names. */
+const namedDishAnswer = { dish_name: z.string().nullable(), maker_name: z.string().nullable() };
 
 export const dishAnswerSchema = z.union([
   z.object({ names: z.enum(['no_food', 'unclear']) }),
@@ -76,7 +91,6 @@ export const recreationAnswerSchema = z.union([
   recipeContentSchema.extend({
     is_known: z.literal(true),
     ...namedDishAnswer,
-    other_names: z.array(z.string().trim().max(120)).transform((names) => names.slice(0, 5)),
   }),
 ]);
 export const rewriteAnswerSchema = z.union([

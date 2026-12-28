@@ -5,7 +5,7 @@ const MAX_AT_ONCE = 4;
 /** Two, for a request that is sent again. */
 const MAX_OF_ONE_MEMBER = 2;
 
-/** How many dishes sent by name are worked on at once. */
+/** How many new dishes are being written at once. */
 export function recreationPlaces(): TakePlace {
   return places({
     max_at_once: MAX_AT_ONCE,

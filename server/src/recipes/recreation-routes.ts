@@ -6,7 +6,7 @@ import {
 import { Router } from 'express';
 
 import { signedIn } from '../auth/index.ts';
-import { findRecreation, recreationPlaces } from '../recreations/index.ts';
+import { findRecreation } from '../recreations/index.ts';
 import { parseBody, ReplyError } from '../reply-error.ts';
 import { dishRecreator } from './adding.ts';
 import { addRecipe } from './recipes.ts';
@@ -16,7 +16,6 @@ import { answerAdded, type RecipeOptions } from './routes.ts';
 export function recreationRecipeRoutes(options: RecipeOptions): Router {
   const { database, clock, countAttempt } = options;
   const recreateDish = dishRecreator(options);
-  const takePlace = recreationPlaces();
   const router = Router();
 
   router.post(
@@ -24,14 +23,9 @@ export function recreationRecipeRoutes(options: RecipeOptions): Router {
     signedIn(options, async (member, request, response) => {
       const sent = parseBody(recreateDishRequestSchema, request.body);
       countAttempt('recipe_import', request);
-      const free = takePlace(member.id);
-      try {
-        const { recipe, is_new, web_search = null } = await recreateDish(member, sent);
-        const reply: RecreatedRecipe = { ...recipe, web_search };
-        response.status(is_new ? 201 : 200).json(reply);
-      } finally {
-        free();
-      }
+      const { recipe, is_new, web_search = null } = await recreateDish(member, sent);
+      const reply: RecreatedRecipe = { ...recipe, web_search };
+      response.status(is_new ? 201 : 200).json(reply);
     }),
   );
 
@@ -41,7 +35,7 @@ export function recreationRecipeRoutes(options: RecipeOptions): Router {
     signedIn(options, (member, request, response) => {
       const { id, recreation_id } = parseBody(saveRecreationRequestSchema, request.body);
       const kept = findRecreation(database, recreation_id);
-      if (!kept || kept.is_removed) throw new ReplyError(404, 'There is no such recipe.');
+      if (!kept) throw new ReplyError(404, 'There is no such recipe.');
       const adding = { member, now_ms: clock.now().getTime() };
       const origin = { kind: 'recreation' as const, recreation_id };
       const { content } = kept;

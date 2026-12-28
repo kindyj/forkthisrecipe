@@ -10,6 +10,7 @@ import { Router, type Request, type Response } from 'express';
 import { signedIn, type CountAttempt, type SignedInMember } from '../auth/index.ts';
 import { sentCursor } from '../pages.ts';
 import { parseBody } from '../reply-error.ts';
+import type { RecreationOptions } from '../recreations/index.ts';
 import { sourceReader, type SourceReaderOptions } from '../sources/index.ts';
 import { importRecipe, recipePaster, type Added } from './adding.ts';
 import { versionChecker } from './checking.ts';
@@ -23,7 +24,7 @@ import {
   type RecipeKey,
 } from './versions.ts';
 
-export interface RecipeOptions extends SourceReaderOptions {
+export interface RecipeOptions extends SourceReaderOptions, RecreationOptions {
   countAttempt: CountAttempt;
 }
 

@@ -60,20 +60,22 @@ export type DishOutcome =
   /** Plainly nothing to eat or drink, or it cannot be told what is meant. */
   | { kind: 'no_dish'; why: 'no_food' | 'unclear'; spend: AiSpend };
 
-/** `web_search` is null when the web was not searched. */
-export type RecreationOutcome =
+/**
+ * `web_search` is null when the web was not searched. `queries_count` is how many queries the answer
+ * says there were, or null when what it says of them cannot be read.
+ */
+export type RecreationOutcome = { queries_count: number | null } & (
   | {
       kind: 'recreation';
       /** By its proper names, which may differ from those it was asked for by. */
       dish: NamedDish;
-      /** What else the dish is called, of the same maker. */
-      other_names: string[];
       content: RecipeContent;
       web_search: WebSearch | null;
       spend: AiSpend;
     }
   /** The AI does not know the dish and, if it may search, did not find it. */
-  | { kind: 'unknown'; web_search: WebSearch | null; spend: AiSpend };
+  | { kind: 'unknown'; web_search: WebSearch | null; spend: AiSpend }
+);
 
 /** Every call is paid for. One that fails throws, an `AiSentError` if it may have been paid for. */
 export interface RecipeAi {
@@ -110,10 +112,13 @@ export interface RecipeAi {
  */
 export class AiSentError extends Error {
   readonly spend: AiSpend;
+  /** How many web searches were reported before it failed, or null when that is not known. */
+  readonly queries_count: number | null;
 
-  constructor(message: string, spend: AiSpend) {
+  constructor(message: string, spend: AiSpend, queries_count: number | null = null) {
     super(message);
     this.spend = spend;
+    this.queries_count = queries_count;
   }
 }
 

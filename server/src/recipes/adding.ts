@@ -13,7 +13,7 @@ import { useAi } from '../allowance/index.ts';
 import type { SignedInMember } from '../auth/index.ts';
 import { checkStillInHousehold } from '../households/index.ts';
 import type { Database, SeenInstead } from '../ports/index.ts';
-import { recreateFromText } from '../recreations/index.ts';
+import { recreateFromText, type RecreationOptions } from '../recreations/index.ts';
 import { ReplyError } from '../reply-error.ts';
 import {
   HiddenSourceError,
@@ -107,7 +107,7 @@ export function pictureReader(options: SourceReaderOptions): AddRead<SentPicture
 }
 
 /** Adds the recreation of the dish a member names. A household that has it gets the recipe it has. */
-export function dishRecreator(options: SourceReaderOptions): AddRead<RecreateDishRequest> {
+export function dishRecreator(options: RecreationOptions): AddRead<RecreateDishRequest> {
   return readOnceAndAdd(options, async (member, { dish_text }) => {
     const { recreation, web_search } = await recreateFromText(options, member, dish_text);
     const { content, recreation_id } = recreation;

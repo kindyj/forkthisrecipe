@@ -4,104 +4,109 @@ import {
   recipeContentSchema,
   type NamedDish,
   type RecipeContent,
+  type Recreation,
   type RecreationCredit,
 } from '@forkthisrecipe/shared';
 import { z } from 'zod';
 
-import type { Database, Row } from '../ports/index.ts';
-import { dishKey } from './dish-names.ts';
+import type { Database } from '../ports/index.ts';
+import { dishKey, isSameMaker } from './dish-names.ts';
 
 /** A recreation as the site keeps it. Nothing in it or beside it says who it was written for. */
-export type KeptRecreation = RecreationCredit & { content: RecipeContent };
+export type KeptRecreation = Omit<Recreation, 'content'> & { content: RecipeContent };
 
-const rowSchema = z
+const creditSchema = z
   .object({
-    id: z.string(),
-    maker_name: z.string().nullable(),
+    recreation_id: z.string(),
     dish_name: z.string(),
-    content: z.string(),
+    maker_name: z.string().nullable(),
     is_removed: z.int(),
   })
-  .transform(({ id, content, is_removed, ...names }): KeptRecreation => ({
-    ...names,
-    recreation_id: id,
-    content: recipeContentSchema.parse(JSON.parse(content)),
-    is_removed: is_removed === 1,
+  .transform((row): RecreationCredit => ({ ...row, is_removed: row.is_removed === 1 }));
+
+const keptSchema = z
+  .object({
+    recreation_id: z.string(),
+    dish_name: z.string(),
+    maker_name: z.string().nullable(),
+    content: z.string(),
+  })
+  .transform((row): KeptRecreation => ({
+    ...row,
+    content: recipeContentSchema.parse(JSON.parse(row.content)),
   }));
 
-const SELECT_RECREATION = `SELECT recreations.id, maker_name, dish_name, content, is_removed
+const SELECT_KEPT = `SELECT recreations.id AS recreation_id, dish_name, maker_name, content
   FROM recreations`;
 
-function parseRecreation(row: Row | undefined): KeptRecreation | undefined {
-  return row && rowSchema.parse(row);
-}
-
-/** Also one that was removed, which a household's copy may still name. */
+/** One that is on the site. */
 export function findRecreation(database: Database, id: string): KeptRecreation | undefined {
-  return parseRecreation(database.get(`${SELECT_RECREATION} WHERE id = ?`, id));
+  const row = database.get(`${SELECT_KEPT} WHERE id = ? AND is_removed = 0`, id);
+  return row && keptSchema.parse(row);
 }
 
+/** Also of one that was removed, which a household's copy still names. */
 export function findRecreationCredit(database: Database, id: string): RecreationCredit | undefined {
-  const kept = findRecreation(database, id);
-  if (!kept) return undefined;
-  const { recreation_id, dish_name, maker_name, is_removed } = kept;
-  return { recreation_id, dish_name, maker_name, is_removed };
+  const row = database.get(
+    `SELECT id AS recreation_id, dish_name, maker_name, is_removed FROM recreations WHERE id = ?`,
+    id,
+  );
+  return row && creditSchema.parse(row);
 }
 
-/** The recreation a name leads to. A removed one has no names. */
-export function findRecreationByKey(
-  database: Database,
-  name_key: string | undefined,
-): KeptRecreation | undefined {
-  if (name_key === undefined) return undefined;
-  return parseRecreation(
-    database.get(
-      `${SELECT_RECREATION} JOIN recreation_names ON recreation_names.recreation_id = recreations.id
-       WHERE name_key = ?`,
-      name_key,
-    ),
+/** The recreation a dish's name leads to. */
+export function findRecreationOf(database: Database, dish: NamedDish): KeptRecreation | undefined {
+  const row = database.get(
+    `${SELECT_KEPT} JOIN recreation_names ON recreation_names.recreation_id = recreations.id
+     WHERE name_key = ?`,
+    dishKey(dish) ?? null,
   );
+  return row && keptSchema.parse(row);
 }
 
 interface NewRecreation {
+  /** By its proper names. */
   dish: NamedDish;
-  /** What else the dish is called, of the same maker. */
-  other_names: string[];
-  /** What the dish was taken for before the AI gave its proper name. */
+  /** The dish it was written for, as it was named before the AI gave its proper names. */
   asked_dish: NamedDish;
   content: RecipeContent;
   now_ms: number;
 }
 
 /**
- * Keeps a recreation under each of its names, or gives the one the site has for its proper name: the
- * first stands. A name that leads to another recreation already stays with that one.
+ * Keeps a recreation under its proper name, or gives the one that has that name as its own: the first
+ * stands. The name it was asked for by leads there too, so that asking the same again needs no new
+ * recipe, but only within one maker, and never in place of what that name leads to already.
  */
 export function keepRecreation(
   database: Database,
-  { dish, other_names, asked_dish, content, now_ms }: NewRecreation,
+  { dish, asked_dish, content, now_ms }: NewRecreation,
 ): KeptRecreation {
-  const key = dishKey(dish);
-  const asked_key = dishKey(asked_dish);
   return database.transaction(() => {
     const kept =
-      findRecreationByKey(database, key) ??
-      findRecreationByKey(database, asked_key) ??
-      insertRecreation(database, { dish, content, now_ms });
-    const others = other_names.map((dish_name) =>
-      dishKey({ dish_name, maker_name: dish.maker_name }),
-    );
-    for (const name_key of new Set([key, asked_key, ...others])) {
-      if (name_key === undefined) continue;
+      findByProperName(database, dish) ?? insertRecreation(database, { dish, content, now_ms });
+    const asked_key = dishKey(asked_dish);
+    if (asked_key !== undefined && isSameMaker(dish, asked_dish)) {
       database.run(
-        'INSERT INTO recreation_names (name_key, recreation_id) VALUES (?, ?) ON CONFLICT DO NOTHING',
-        ...[name_key, kept.recreation_id],
+        `INSERT INTO recreation_names (name_key, recreation_id, is_proper) VALUES (?, ?, 0)
+         ON CONFLICT DO NOTHING`,
+        ...[asked_key, kept.recreation_id],
       );
     }
     return kept;
   });
 }
 
+function findByProperName(database: Database, dish: NamedDish): KeptRecreation | undefined {
+  const row = database.get(
+    `${SELECT_KEPT} JOIN recreation_names ON recreation_names.recreation_id = recreations.id
+     WHERE name_key = ? AND is_proper = 1`,
+    dishKey(dish) ?? null,
+  );
+  return row && keptSchema.parse(row);
+}
+
+/** Its proper name is its own from then on, also if another was asked for by it. */
 function insertRecreation(
   database: Database,
   { dish, content, now_ms }: Pick<NewRecreation, 'dish' | 'content' | 'now_ms'>,
@@ -113,16 +118,28 @@ function insertRecreation(
      VALUES (?, ?, ?, ?, ?)`,
     ...[recreation_id, maker_name, dish_name, JSON.stringify(content), now_ms],
   );
-  return { recreation_id, dish_name, maker_name, content, is_removed: false };
+  const name_key = dishKey(dish);
+  if (name_key !== undefined) {
+    database.run(
+      `INSERT INTO recreation_names (name_key, recreation_id, is_proper) VALUES (?, ?, 1)
+       ON CONFLICT DO UPDATE SET recreation_id = excluded.recreation_id, is_proper = 1`,
+      ...[name_key, recreation_id],
+    );
+  }
+  return { recreation_id, dish_name, maker_name, content };
 }
 
 /**
- * Takes a recreation off the site, and says whether there is one by that id. Households keep their
- * copies. Its names lead nowhere from then on, so whoever asks next has the dish written anew.
+ * Takes a recreation off the site with its recipe, and says whether there is one by that id. What is
+ * left is the dish and its maker, which the households that keep a copy are shown. Its names lead
+ * nowhere from then on, so whoever asks next has the dish written anew.
  */
 export function removeRecreation(database: Database, id: string): boolean {
   return database.transaction(() => {
-    const { changed_rows } = database.run('UPDATE recreations SET is_removed = 1 WHERE id = ?', id);
+    const { changed_rows } = database.run(
+      'UPDATE recreations SET is_removed = 1, content = NULL WHERE id = ?',
+      id,
+    );
     database.run('DELETE FROM recreation_names WHERE recreation_id = ?', id);
     return changed_rows > 0;
   });

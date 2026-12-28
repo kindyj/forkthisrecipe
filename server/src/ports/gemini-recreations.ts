@@ -11,6 +11,7 @@ import {
   RECREATION_PROMPT,
   SEARCHING_RECREATION_PROMPT,
 } from './gemini-recreation-prompts.ts';
+import { readNamedDish } from './named-dish.ts';
 import { addSpend, AiSentError, type RecipeAi, type RecreationOutcome } from './recipe-ai.ts';
 
 /**
@@ -18,7 +19,7 @@ import { addSpend, AiSentError, type RecipeAi, type RecreationOutcome } from './
  * for some models, and does not name every model. So one question that does both is tried first. Once
  * the model has refused it, or answered with something else than was asked for, every dish that needs
  * a search takes two: one that searches and answers in plain text, and one that writes the recipe.
- * https://ai.google.dev/gemini-api/docs/structured-output
+ * https://aistudio.google.com/docs/structured-output
  */
 export function geminiRecreations(
   { ask, askForText }: GeminiQuestions,
@@ -30,15 +31,13 @@ export function geminiRecreations(
     parts: GeminiPart[],
     { may_search = false, signal }: { may_search?: boolean; signal: AbortSignal },
   ): Promise<RecreationOutcome> {
-    const { answer, spend, web_search } = await ask(parts, {
+    const { answer, ...asked } = await ask(parts, {
       ...{ json_schema: RECREATION_SCHEMA, schema: recreationAnswerSchema },
       ...{ may_search, signal },
     });
-    if (!answer.is_known) return { kind: 'unknown', web_search, spend };
-    const { dish_name, maker_name, other_names } = answer;
-    const content = recipeContentSchema.parse(answer);
-    const dish = { dish_name, maker_name };
-    return { kind: 'recreation', dish, other_names, content, web_search, spend };
+    const dish = answer.is_known ? readNamedDish(answer) : undefined;
+    if (!answer.is_known || !dish) return { kind: 'unknown', ...asked };
+    return { kind: 'recreation', dish, content: recipeContentSchema.parse(answer), ...asked };
   }
 
   /** Undefined when the model does not take such a question, which costs nothing. */
@@ -75,12 +74,14 @@ export function geminiRecreations(
     try {
       const outcome = await write(parts, { signal });
       const spend = addSpend(facts.spend, outcome.spend);
-      return { ...outcome, web_search: facts.web_search, spend };
+      const { web_search, queries_count } = facts;
+      return { ...outcome, web_search, queries_count, spend };
     } catch (error) {
       // The first question was paid for, whatever became of the second.
       const message = error instanceof Error ? error.message : 'The recipe was not written.';
       const spend = error instanceof AiSentError ? error.spend : undefined;
-      throw new AiSentError(message, spend ? addSpend(facts.spend, spend) : facts.spend);
+      const both = spend ? addSpend(facts.spend, spend) : facts.spend;
+      throw new AiSentError(message, both, facts.queries_count);
     }
   }
 
@@ -90,8 +91,9 @@ export function geminiRecreations(
         ...{ json_schema: DISH_SCHEMA, schema: dishAnswerSchema, signal },
       });
       if (answer.names !== 'dish') return { kind: 'no_dish', why: answer.names, spend };
-      const { dish_name, maker_name, is_search_needed } = answer;
-      return { kind: 'dish', dish: { dish_name, maker_name }, is_search_needed, spend };
+      const dish = readNamedDish(answer);
+      if (!dish) return { kind: 'no_dish', why: 'unclear', spend };
+      return { kind: 'dish', dish, is_search_needed: answer.is_search_needed, spend };
     },
     async recreate({ dish_name, maker_name }: NamedDish, { may_search, signal }) {
       const named = { text: JSON.stringify({ dish_name, maker_name }) };

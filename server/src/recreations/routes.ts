@@ -20,10 +20,8 @@ export function recreationRoutes(options: RecreationRouteOptions): Router {
   router.get('/recreations/:recreation_id', (request, response) => {
     countAttempt('source', request);
     const kept = findRecreation(database, String(request.params.recreation_id));
-    if (!kept || kept.is_removed) throw noSuchRecreation();
-    const { recreation_id, dish_name, maker_name, content } = kept;
-    const reply: Recreation = { recreation_id, dish_name, maker_name, content };
-    response.json(reply);
+    if (!kept) throw noSuchRecreation();
+    response.json(kept satisfies Recreation);
   });
 
   router.delete(

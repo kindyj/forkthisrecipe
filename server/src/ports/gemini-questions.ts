@@ -2,7 +2,7 @@ import type { WebSearch } from '@forkthisrecipe/shared';
 import type { z } from 'zod';
 
 import { readBoundedJson } from './bounded-body.ts';
-import { answerSchema } from './gemini-answers.ts';
+import { answerSchema, type Grounding } from './gemini-answers.ts';
 import { geminiBody, type GeminiPart, type GeminiQuestion } from './gemini-body.ts';
 import {
   failureMessage,
@@ -37,6 +37,8 @@ interface Asked {
   spend: AiSpend;
   /** Null when the model did not search the web. */
   web_search: WebSearch | null;
+  /** How many searches the answer reports, or null when that cannot be read. */
+  queries_count: number | null;
 }
 
 export type GeminiQuestions = ReturnType<typeof geminiQuestions>;
@@ -59,7 +61,7 @@ export function geminiQuestions({ api_key, model_id, sendRequest }: QuestionOpti
   ): Promise<Asked & { answer: z.output<Schema> }> {
     const { text, ...asked } = await askForText({ parts, ...question }, signal);
     const answer = schema.safeParse(parseJson(text));
-    if (!answer.success) throw sentFailure('its answer could not be read', asked.spend);
+    if (!answer.success) throw sentFailure('its answer could not be read', asked);
     return { answer: answer.data, ...asked };
   }
 
@@ -83,9 +85,14 @@ export function geminiQuestions({ api_key, model_id, sendRequest }: QuestionOpti
       .filter(({ thought }) => !thought)
       .map((part) => part.text)
       .join('');
-    const spend = spendOf(reply.data?.usageMetadata);
-    if (!text) throw sentFailure('its answer could not be read', spend);
-    return { text, spend, web_search: webSearchOf(candidate?.groundingMetadata) };
+    const grounding = candidate?.groundingMetadata;
+    const asked = {
+      spend: spendOf(reply.data?.usageMetadata),
+      web_search: webSearchOf(grounding),
+      queries_count: reply.success ? (grounding ? grounding.queries_count : 0) : null,
+    };
+    if (!text) throw sentFailure('its answer could not be read', asked);
+    return { text, ...asked };
   }
 
   async function send(body: object, signal: AbortSignal): Promise<Response> {
@@ -104,8 +111,11 @@ export function geminiQuestions({ api_key, model_id, sendRequest }: QuestionOpti
     }
   }
 
-  function sentFailure(reason: string, spend = spendOf()): AiSentError {
-    return new AiSentError(failureMessage(reason), spend);
+  function sentFailure(
+    reason: string,
+    { spend, queries_count }: Omit<Asked, 'web_search'> = { spend: spendOf(), queries_count: null },
+  ): AiSentError {
+    return new AiSentError(failureMessage(reason), spend, queries_count);
   }
 
   function spendOf(usage: z.infer<typeof answerSchema>['usageMetadata'] = {}): AiSpend {
@@ -123,11 +133,9 @@ export function geminiQuestions({ api_key, model_id, sendRequest }: QuestionOpti
   return { ask, askForText };
 }
 
-type Grounding = z.infer<typeof answerSchema>['candidates'][number]['groundingMetadata'];
-
-function webSearchOf(grounding: Grounding): WebSearch | null {
-  const queries = grounding?.webSearchQueries ?? [];
-  const suggestions_html = grounding?.searchEntryPoint?.renderedContent ?? null;
+function webSearchOf(grounding: Grounding | undefined): WebSearch | null {
+  if (!grounding) return null;
+  const { queries, suggestions_html } = grounding;
   if (queries.length === 0 && suggestions_html === null) return null;
   return { suggestions_html, queries };
 }

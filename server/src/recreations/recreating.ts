@@ -10,10 +10,10 @@ import {
   type Ports,
   type RecreationOutcome,
 } from '../ports/index.ts';
+import type { TakePlace } from '../places.ts';
 import { ReplyError } from '../reply-error.ts';
-import { dishKey, textKey } from './dish-names.ts';
 import { takeWriting } from './limits.ts';
-import { findRecreationByKey, keepRecreation, type KeptRecreation } from './recreations.ts';
+import { findRecreationOf, keepRecreation, type KeptRecreation } from './recreations.ts';
 
 /**
  * For every question about one dish together, up to four. Cloudflare waits 125 seconds for the
@@ -21,7 +21,10 @@ import { findRecreationByKey, keepRecreation, type KeptRecreation } from './recr
  */
 export const RECREATION_TIMEOUT_MS = 100_000;
 
-export type RecreationOptions = Ports & AllowanceOptions;
+export interface RecreationOptions extends Ports, AllowanceOptions {
+  /** For writing a recipe. A dish the site has needs none. */
+  takeRecreationPlace: TakePlace;
+}
 
 export interface GivenRecreation {
   recreation: KeptRecreation;
@@ -49,14 +52,12 @@ export async function recreateFromText(
   member: SignedInMember,
   dish_text: string,
 ): Promise<GivenRecreation> {
-  const { database, recipe_ai } = options;
+  const { recipe_ai } = options;
   const signal = AbortSignal.timeout(RECREATION_TIMEOUT_MS);
   const outcome = await useAi(
     options,
     { member, kind: 'recreation' },
     async (): Promise<RecreatingOutcome> => {
-      const kept = findRecreationByKey(database, textKey(dish_text));
-      if (kept) return { recreation: kept, web_search: null, spend: NOTHING_ASKED };
       const named = await recipe_ai.nameDish(dish_text, signal);
       if (named.kind === 'no_dish') {
         return { refusal: new ReplyError(422, NO_DISH_WORDS[named.why]), spend: named.spend };
@@ -80,11 +81,31 @@ interface RecreatingRequest {
 /** Call it inside `useAi`: from here on the use counts, whatever comes of it. */
 async function recreateDish(
   options: RecreationOptions,
+  { member, dish, is_search_needed, spend, signal }: RecreatingRequest,
+): Promise<RecreatingOutcome> {
+  const kept = findRecreationOf(options.database, dish);
+  if (kept) return { recreation: kept, web_search: null, spend };
+  let free;
+  try {
+    free = options.takeRecreationPlace(member.id);
+  } catch (error) {
+    // Given and not thrown, because the question before it was paid for.
+    if (error instanceof ReplyError) return { refusal: error, spend };
+    throw error;
+  }
+  try {
+    return await writeDish(options, { member, dish, is_search_needed, spend, signal });
+  } finally {
+    free();
+  }
+}
+
+/** Has the recipe written, with a search where one is needed, and keeps it. */
+async function writeDish(
+  options: RecreationOptions,
   { member, dish, is_search_needed, spend: spent, signal }: RecreatingRequest,
 ): Promise<RecreatingOutcome> {
   const { database, clock } = options;
-  const kept = findRecreationByKey(database, dishKey(dish));
-  if (kept) return { recreation: kept, web_search: null, spend: spent };
 
   let spend = spent;
   // One the AI turns out not to know is looked up before it is refused.
@@ -119,13 +140,18 @@ async function writeOnce(
   const now_ms = clock.now().getTime();
   const writing = takeWriting(database, { member, may_search, now_ms });
   if (writing instanceof ReplyError) return writing;
+  // What it was taken to be stays where the answer does not say.
+  const setQueries = (queries_count: number | null) => {
+    if (queries_count !== null) writing.setQueries(queries_count);
+  };
   try {
     const outcome = await recipe_ai.recreate(dish, { may_search, signal });
-    if (may_search) writing.setQueries(outcome.web_search?.queries.length ?? 0);
+    if (may_search) setQueries(outcome.queries_count);
     return { ...outcome, spend: addSpend(spent, outcome.spend) };
   } catch (error) {
     const is_sent = error instanceof AiSentError;
     if (!is_sent) writing.giveBack();
+    else if (may_search) setQueries(error.queries_count);
     const message = error instanceof Error ? error.message : 'The dish was not recreated.';
     throw new AiSentError(message, addSpend(spent, is_sent ? error.spend : NOTHING_ASKED));
   }

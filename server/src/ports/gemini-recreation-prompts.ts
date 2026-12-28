@@ -1,5 +1,5 @@
-const NAMES = `- "dish_name" is the name the dish itself goes by, spelled as its maker or most people spell it, without the maker's name, a size, or words about who asks or why.
-- "maker_name" is the restaurant, chain or brand the dish belongs to, spelled as it spells itself. It is null for a dish that is nobody's own. Never give the name of a private person, such as a relative or a friend.`;
+const NAMES = `- "dish_name" is the name the dish itself goes by, spelled as its maker or most people spell it, without the maker's name, a size, a link, or words about who asks or why. It has at most 80 characters.
+- "maker_name" is the restaurant, chain or brand the dish belongs to, spelled as it spells itself, in at most 60 characters. It is null for a dish that is nobody's own. Never give the name of a private person, such as a relative or a friend.`;
 
 export const DISH_PROMPT = `Somebody wants a recipe for making something like a dish. The text that follows this message is what they typed to name it. Say which dish it names.
 
@@ -23,7 +23,6 @@ const RECIPE_RULES = `If you do not know the dish, or it is not something people
 
 If you know it, set "is_known" to true and write a recipe of your own for making something like it in a home kitchen.
 ${NAMES}
-- "other_names" are up to five other names that people use for exactly this dish of this maker. Leave out names that could mean another dish.
 - The title names the dish and says that this is a homemade one, such as "Homemade club sandwich". Never say or suggest that the recipe is the maker's own or comes from them.
 - Give every ingredient an amount in "quantity_text", and give "servings_text", "prep_mins" and "cook_mins". They are your own estimates.
 - Cook meat, fish, eggs and anything else that needs it until it is safe to eat, and say how to tell.

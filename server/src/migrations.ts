@@ -294,7 +294,7 @@ const RECIPES_FROM_PICTURES = `
 
 /**
  * A recreation belongs to the site and says nothing of who asked for it. `recreation_names` leads to
- * it from each name it goes by, and a removed one has none. `recreation_writings` counts what the AI
+ * it from its proper name and from the one it was asked for by, and a removed one has none. `recreation_writings` counts what the AI
  * was asked to write. A recipe is from a source, from pictures or from a recreation, never from two.
  * `ai_uses` is made again, as it was but for one more kind, because the rule on a column cannot be
  * changed in place.
@@ -304,14 +304,16 @@ const RECREATIONS = `
     id TEXT PRIMARY KEY,
     maker_name TEXT,
     dish_name TEXT NOT NULL,
-    content TEXT NOT NULL,
+    content TEXT,
     is_removed INTEGER NOT NULL DEFAULT 0 CHECK (is_removed IN (0, 1)),
-    created_at_ms INTEGER NOT NULL
+    created_at_ms INTEGER NOT NULL,
+    CHECK ((content IS NULL) = (is_removed = 1))
   ) STRICT;
 
   CREATE TABLE recreation_names (
     name_key TEXT PRIMARY KEY,
-    recreation_id TEXT NOT NULL REFERENCES recreations (id) ON DELETE CASCADE
+    recreation_id TEXT NOT NULL REFERENCES recreations (id) ON DELETE CASCADE,
+    is_proper INTEGER NOT NULL CHECK (is_proper IN (0, 1))
   ) STRICT;
   CREATE INDEX recreation_names_by_recreation ON recreation_names (recreation_id);
 
