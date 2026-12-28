@@ -23,11 +23,13 @@ export function ProductChoice({ ingredient, modality, chosen_upc, onChoose }: Pr
   const chosen = products.find(({ upc }) => upc === chosen_upc);
   const way = MODALITY_WORDS[modality];
   const [is_all_shown, setIsAllShown] = useState(false);
-  const shown = inOrderToShow(products, modality).filter(
+  const in_order = inOrderToShow(products, modality);
+  const few = in_order.filter(
     // One that is chosen stays in sight, wherever it is.
-    (product, index) => is_all_shown || index < SHOWN_AT_FIRST || product === chosen,
+    (product, index) => index < SHOWN_AT_FIRST || product === chosen,
   );
-  const more_words = is_all_shown ? 'fewer' : `${products.length - shown.length} more`;
+  const shown = is_all_shown ? in_order : few;
+  const more_words = is_all_shown ? 'fewer' : `${products.length - few.length} more`;
   const has_pictures = shown.some(({ picture_url }) => picture_url !== null);
   return (
     <Card>
@@ -58,7 +60,7 @@ export function ProductChoice({ ingredient, modality, chosen_upc, onChoose }: Pr
           onPress={() => onChoose(null)}
         />
       </View>
-      {(is_all_shown || shown.length < products.length) && (
+      {few.length < products.length && (
         <Button
           label={`Show ${more_words}`}
           spoken_label={`${name}: show ${more_words}`}
