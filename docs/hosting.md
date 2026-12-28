@@ -141,35 +141,70 @@ The daily manager agent may deploy `main` with nobody asked: once in a day's run
 - The `ci` run for the exact commit at the tip of `origin/main` has not completed successfully.
 - A deploy hold stands. The agent writes the hold, with the commit and the time, in its own notes before it starts the script, and removes it only after the script and every check below have succeeded, or as "How it deploys" allows. A hold found at the start of a run or a relaunch means the last deploy failed or was cut short. Only the owner lifts it, by removing it himself or by telling an agent to in a conversation; nothing written on GitHub lifts it.
 - A commit in the range came from a pull request opened by an account other than the owner's.
-- The range holds a change that needs the owner's hand. These four are the whole list, and nothing else is held by its path:
-  - `server/src/settings.ts` adds or renames a setting: the first command below prints a line that starts with `>`, or either commit gives no names at all;
-  - a path under `azure/`, which holds the host's own configuration;
-  - a path that matches `scripts/deploy*`, or `server/tsconfig.build.json`, which chooses the server files that are sent;
-  - this section, "Unattended deploys", differs between the two commits: the second command below prints anything.
-- The range changes the database, which is `server/src/migrations.ts` or `server/src/ports/sqlite-database.ts`, and there is no recent backup by the read below.
+- The range holds a change that needs the owner's hand. Apart from the database condition after it, nothing else is held by its path:
+  - Code that needs a setting, or a value of one, that the host does not have. `SETTINGS DIFFERS` or `ENVIRONMENT DIFFERS` below is such a change. The names cannot show every case, so when `server/src/settings.ts` or a file it imports has changed, the agent also reads that diff for a setting made required, a new rule tying two settings together, a narrower rule on what a setting accepts, and settings brought in from another file. A changed default is not held.
+  - The host's own configuration: a path under `azure/`.
+  - What is sent and how, and the check that judges it: `scripts/deploy*`, `server/tsconfig.build.json` and the two files it extends, `server/tsconfig.json` and `tsconfig.base.json`, and `.github/workflows/ci.yml`. `HELD PATHS` below names any that changed.
+  - This section, "Unattended deploys": `RULE DIFFERS` below.
+- The range changes a migration, wherever its file is, or how the database file is opened (`DATABASE DIFFERS` below), and the backup read below does not print `RECENT`.
 - Fewer than 25 minutes of its run are left.
 - The newest deployment in Azure's record is not complete with status 4.
 
-The two comparisons, in Git Bash, with the live commit in `live`:
+**The comparison.** In Git Bash, in a checkout, after `git fetch origin`, with the live commit written out in the first line:
 
 ```sh
-setting_names() { git show "$1:server/src/settings.ts" | grep -oE '^  [A-Z][A-Z0-9_]*:' | sort; }
-diff <(setting_names "$live") <(setting_names origin/main)
+bash -s -- "<live commit>" <<'CHECK'
+export LC_ALL=C
+live="$1"
+stop() { echo "NOT DECIDED: $1"; exit 1; }
+[[ "$live" =~ ^[0-9a-f]{40}$ ]] || stop "the live commit is not 40 characters"
+git rev-parse --verify --quiet "$live^{commit}" >/dev/null || stop "the live commit is not in this checkout"
+tip="$(git rev-parse --verify --quiet 'origin/main^{commit}')" || stop "origin/main cannot be read"
+git merge-base --is-ancestor "$live" "$tip" || stop "the live commit is not an ancestor of origin/main"
+changed="$(git diff --no-renames --name-only "$live" "$tip")" || stop "the changed paths cannot be read"
 
+# SAME needs two sides that are equal and not empty.
+compare() { if [[ -n "$2" && "$2" == "$3" ]]; then echo "$1 SAME"; else echo "$1 DIFFERS"; fi; }
+setting_names() { git show "$1:server/src/settings.ts" | grep -oE '^ +[A-Z][A-Z0-9_]*:' | tr -d ' ' | sort -u; }
 deploy_rule() { git show "$1:docs/hosting.md" | awk '/^##/ { on = /^### Unattended deploys$/ } on'; }
-diff <(deploy_rule "$live") <(deploy_rule origin/main)
+migration_imports() { git show "$1:server/src/migrations.ts" | sed -nE "s#.*(from|import) '\./([^']+)'.*#server/src/\2#p"; }
+
+echo "COMPARED $live $tip"
+compare SETTINGS "$(setting_names "$live")" "$(setting_names "$tip")"
+compare ENVIRONMENT "$tip:server/src/index.ts" \
+  "$(git grep -lE 'process\.env|node:process' "$tip" -- server/src shared/src ':!*.test.ts')"
+compare RULE "$(deploy_rule "$live")" "$(deploy_rule "$tip")"
+held="$(grep -E '^"?(azure/|scripts/deploy|server/tsconfig(\.build)?\.json$|tsconfig\.base\.json$|\.github/workflows/ci\.yml$)' <<<"$changed")"
+echo "HELD PATHS ${held:-none}"
+before="$(migration_imports "$live")"
+after="$(migration_imports "$tip")"
+database_files="$(printf '%s\n' server/src/migrations.ts server/src/ports/sqlite-database.ts "$before" "$after" | sed '/^$/d')"
+database="$(grep -Fx -e "$database_files" <<<"$changed")"
+if [[ -n "$before" && -n "$after" && -z "$database" ]]; then echo "DATABASE SAME"; else echo "DATABASE DIFFERS $database"; fi
+CHECK
 ```
 
-**The newest backup, read before a database change.** Backup names carry their UTC time, so the names alone answer this. It reads no backup and no setting:
+- **Only the exact words `SAME` and `HELD PATHS none` clear a line.** `NOT DECIDED`, an error or a missing line leaves the build for the owner.
+- `SETTINGS` compares the names in `server/src/settings.ts`. An added, renamed or removed name reads `DIFFERS`, and so does a file that was moved or deleted.
+- `ENVIRONMENT` is `SAME` while `server/src/index.ts` is the only file of the server that reads the environment, outside tests.
+- `DATABASE` looks at `migrations.ts`, every file it imports and `sqlite-database.ts`. When a migration's own file imports another that changed, the agent counts that as a database change too.
+
+**The backup read, before a database change.** Backup names carry their UTC time, so the names alone answer this. It opens no backup and reads no setting:
 
 ```sh
-newest="$(az storage blob list --account-name forkthisrecipebackups --container-name backups --auth-mode login \
-  --num-results "*" --query "[].name" --output tsv --only-show-errors | tr -d '\r' | sort | tail -n 1)"
+names="$(az storage blob list --account-name forkthisrecipebackups --container-name backups --auth-mode login \
+  --num-results "*" --query "[].name" --output tsv --only-show-errors)" || names=""
+newest="$(tr -d '\r' <<<"$names" | grep -E '^forkthisrecipe-[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{2}-[0-9]{3}Z\.db$' | sort | tail -n 1)"
+now="$(date -u +forkthisrecipe-%Y-%m-%dT%H-%M-%S)"
 oldest_allowed="$(date -u -d '26 hours ago' +forkthisrecipe-%Y-%m-%dT%H-%M-%S)"
-if [[ "$newest" == forkthisrecipe-2* && "$newest" > "$oldest_allowed" ]]; then echo "RECENT $newest"; else echo "NOT RECENT $newest"; fi
+if [[ -n "$newest" && -n "$now" && -n "$oldest_allowed" && "$newest" > "$oldest_allowed" && "$newest" < "$now" ]]; then
+  echo "RECENT $newest"
+else
+  echo "NOT RECENT $newest"
+fi
 ```
 
-`RECENT` lets the database change deploy. Anything else, an error included, leaves the build for the owner. Two daily backups can be about 25 hours apart, since the server looks once an hour whether one is due, so 26 hours leaves room for that and no more.
+Anything but `RECENT`, an error included, leaves the database change for the owner. A time in the future is not recent. Two daily backups can be about 25 hours apart, since the server looks once an hour whether one is due, so 26 hours leaves room for that and no more.
 
 **How it deploys.** `bash scripts/deploy.sh`, from a checkout at `origin/main`. The script prints a `Commit` line for what it fetched before it builds. The agent reads that line while the script runs; if it is missing or names another commit than the one compared, the agent stops the script. The agent removes the hold it wrote, and the build waits for the next run, only when all three are true: it stopped the script or the script ended with `REFUSED:`; it has confirmed that the script is no longer running; and the script's complete output has no `== Upload` line. After any other ending without success the hold stays and the agent pages the owner. When the refusal is that the direct address did not answer 403, it also pages the owner.
 
