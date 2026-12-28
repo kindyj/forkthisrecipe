@@ -10,7 +10,7 @@ The rest of this file says how it was built.
 
 - **A visitor sees the landing page, and a member their recipe box.** `HomeScreen` in `client/src/landing/` chooses by the session, so `/` is outside both guards in `client/src/app/_layout.tsx`. A screen that needs a member still sends a visitor to sign in, and so does signing out. A test lists every screen that opens without signing in.
 - **The page has, from top to bottom,** the pitch, three steps with a picture each, adding ingredients to a Kroger cart, what it costs, "Sign up" and "Sign in", and the links to the privacy policy and the terms. From 900 pixels the steps stand beside each other.
-- **Kroger is described in words only, with no picture, and the page says that the site is not part of Kroger.** Kroger's rules on its logos and product data are in `0010-kroger-cart.md`. The page asks the server nothing, so it names Kroger also while the Kroger settings are not set: take the section out if they are taken away for good.
+- **Kroger is described in words only, with no picture.** The owner wrote those words on 2026-12-28 and left out that the site is not part of Kroger. The page where a member chooses products says it. Kroger's rules on its logos and product data are in `0010-kroger-cart.md`. The page asks the server nothing, so it names Kroger also while the Kroger settings are not set: take the section out if they are taken away for good.
 - **It asks the server for nothing.**
 - **The iPhone app shows the same page** to somebody who has not signed in, because it is the same screen. It has not been tried on a phone.
 

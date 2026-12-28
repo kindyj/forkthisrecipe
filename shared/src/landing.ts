@@ -6,12 +6,11 @@ export const LANDING_WORDS = {
   site_name: 'Fork This Recipe',
   title: 'Fork This Recipe: never lose what you changed in a recipe',
   description:
-    'Bring in a recipe from a YouTube video, a Facebook or Instagram reel, a web page or your own text. Cook it, say what you changed, and keep every version.',
+    'Bring in a recipe from YouTube, Facebook, Instagram, a web page or your own text. Cook it, say what you changed, and keep every version.',
   pitch: 'Never lose what you changed in a recipe or whether you liked it.',
   steps: [
     {
-      words:
-        'Bring in a recipe from a YouTube video, a Facebook or Instagram reel, a web page or your own text. AI reads the recipe from a link or pasted text. You can also type one in.',
+      words: 'Bring in a recipe from YouTube, Facebook, Instagram, a web page or your own text.',
       picture_path: '/landing/add-a-recipe.webp',
       picture_words: 'Adding a recipe: paste a link, paste text or type it in.',
     },
@@ -27,8 +26,7 @@ export const LANDING_WORDS = {
     },
   ],
   kroger_heading: 'Add ingredients to a Kroger cart',
-  kroger:
-    'Choose from the products Kroger lists for the ingredients of a recipe, and choose pickup or delivery. You can choose a store too. The products go into your own cart at Kroger, after you sign in and agree there. Fork This Recipe is not part of Kroger.',
+  kroger: 'Add a recipe’s ingredients to your own Kroger cart, for pickup or delivery.',
   cost_heading: 'What it costs',
   cost: 'Free to keep and cook from; a small free allowance of AI use.',
   sign_up: 'Sign up',

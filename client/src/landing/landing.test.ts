@@ -52,12 +52,15 @@ test('the three steps stand beside each other on a wide window only', async () =
   assert.ok(!hasRow(...starts));
 });
 
-test('the page names every kind of link that can be brought in, and says it is not part of Kroger', () => {
+test('the page names every kind of link that can be brought in, and whose Kroger cart it is', () => {
   const [bring_in] = steps;
   for (const words of [bring_in.words, LANDING_WORDS.description]) {
-    assert.match(words, /YouTube video, a Facebook or Instagram reel, a web page or your own text/);
+    assert.match(words, /from YouTube, Facebook, Instagram, a web page or your own text\./);
   }
-  assert.match(kroger, /Fork This Recipe is not part of Kroger\.$/);
+  assert.equal(
+    kroger,
+    'Add a recipe’s ingredients to your own Kroger cart, for pickup or delivery.',
+  );
 });
 
 test('a member opens their recipe box at home', async () => {
