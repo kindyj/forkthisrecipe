@@ -31,6 +31,9 @@ export const READ_SCHEMA = objectSchema({ is_recipe: { type: 'boolean' }, ...CON
 /** Which of these the pictures show comes first, since the rest is empty unless it is a recipe. */
 export const PICTURES_SCHEMA = objectSchema({
   seen: { type: 'string', enum: ['written_recipe', 'food', 'not_food', 'unreadable'] },
+  dish_name: OPTIONAL_TEXT,
+  maker_name: OPTIONAL_TEXT,
+  is_search_needed: { type: 'boolean' },
   ...CONTENT_PROPERTIES,
 });
 export const REWRITE_SCHEMA = objectSchema({

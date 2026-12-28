@@ -3,12 +3,12 @@ import {
   saveRecreationRequestSchema,
   type RecreatedRecipe,
 } from '@forkthisrecipe/shared';
-import { Router } from 'express';
+import { Router, type Response } from 'express';
 
 import { signedIn } from '../auth/index.ts';
 import { findRecreation } from '../recreations/index.ts';
 import { parseBody, ReplyError } from '../reply-error.ts';
-import { dishRecreator } from './adding.ts';
+import { dishRecreator, type Added } from './adding.ts';
 import { addRecipe } from './recipes.ts';
 import { answerAdded, type RecipeOptions } from './routes.ts';
 
@@ -23,9 +23,12 @@ export function recreationRecipeRoutes(options: RecipeOptions): Router {
     signedIn(options, async (member, request, response) => {
       const sent = parseBody(recreateDishRequestSchema, request.body);
       countAttempt('recipe_import', request);
-      const { recipe, is_new, web_search = null } = await recreateDish(member, sent);
-      const reply: RecreatedRecipe = { ...recipe, web_search };
-      response.status(is_new ? 201 : 200).json(reply);
+      const free = takePlace(member.id);
+      try {
+        answerRecreated(response, await recreateDish(member, sent));
+      } finally {
+        free();
+      }
     }),
   );
 
@@ -47,4 +50,13 @@ export function recreationRecipeRoutes(options: RecipeOptions): Router {
   );
 
   return router;
+}
+
+/** The recipe, and what was searched for it, which this member alone is shown. */
+export function answerRecreated(
+  response: Response,
+  { recipe, is_new, web_search = null }: Added,
+): void {
+  const reply: RecreatedRecipe = { ...recipe, web_search };
+  answerAdded(response, { recipe: reply, is_new });
 }

@@ -103,7 +103,6 @@ test('without a word on where it is from, a recipe from pictures still can have 
 });
 
 for (const [seen, words] of [
-  ['food', 'Those pictures show food, but no written recipe.'],
   ['not_food', 'No recipe was found in those pictures.'],
   [
     'unreadable',
@@ -116,6 +115,15 @@ for (const [seen, words] of [
     assert.equal(await refusalOf(send(ada), 422), `${words} ${OTHER_WAYS}`);
   });
 }
+
+test('pictures of food that cannot be told say to name the dish', async (t) => {
+  const { server, ada } = await start(t);
+  server.recipe_ai.look = async () => ({ kind: 'no_recipe', seen: 'food', spend: SPEND });
+  assert.equal(
+    await refusalOf(send(ada), 422),
+    'Those pictures show food, but it could not be told which dish it is, so nothing was saved. Take one from closer, or name the dish instead.',
+  );
+});
 
 const COUNT_WORDS = 'A recipe can be read from 1 to 4 pictures.';
 const NOT_PICTURES = 'That request does not hold pictures as they are sent here.';
@@ -149,13 +157,13 @@ test('a picture is a JPEG by its first three bytes', async (t) => {
   }
 });
 
-test('pictures have 60 seconds to arrive', async (t) => {
+test('pictures have 60 seconds to arrive, and the whole answer less than Cloudflare waits', async (t) => {
   const { ada } = await start(t);
   const startLimit = t.mock.method(AbortSignal, 'timeout');
   assert.equal((await send(ada)).status, 201);
   assert.deepEqual(
     startLimit.mock.calls.map((call) => call.arguments),
-    [[60_000]],
+    [[115_000], [60_000]],
   );
 });
 

@@ -1,3 +1,3 @@
-export { recreateFromText, type GivenRecreation, type RecreationOptions } from './recreating.ts';
+export { recreateDish, recreateFromText, type GivenRecreation } from './recreating.ts';
 export { recreationPlaces } from './recreation-places.ts';
 export { findRecreation, findRecreationCredit } from './recreations.ts';

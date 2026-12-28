@@ -13,7 +13,7 @@ import { useAi } from '../allowance/index.ts';
 import type { SignedInMember } from '../auth/index.ts';
 import { checkStillInHousehold } from '../households/index.ts';
 import type { Database, SeenInstead } from '../ports/index.ts';
-import { recreateFromText, type RecreationOptions } from '../recreations/index.ts';
+import { recreateDish, recreateFromText, type GivenRecreation } from '../recreations/index.ts';
 import { ReplyError } from '../reply-error.ts';
 import {
   HiddenSourceError,
@@ -94,13 +94,21 @@ export function recipePaster(options: SourceReaderOptions): AddRead<PasteRecipeR
 export type SentPictures = z.output<typeof readPicturesRequestSchema>;
 
 /**
- * Adds the recipe the AI finds written in pictures, all of them for one use. Of the pictures nothing
+ * Adds the recipe the AI finds written in pictures, or the recreation of the dish they show, all of
+ * them for one use. Where a recreation is from is known, so what the member said of it is left out. Of the pictures nothing
  * is kept: they are in memory until the answer is here, and nowhere else.
  */
-export function pictureReader(options: SourceReaderOptions): AddRead<SentPictures> {
-  return readOnceAndAdd(options, async (member, { pictures, where_from }) => {
+export function pictureReader(
+  options: SourceReaderOptions,
+): AddRead<SentPictures & { /** Ends a recreation that takes too long. */ signal: AbortSignal }> {
+  return readOnceAndAdd(options, async (member, { pictures, where_from, signal }) => {
     const use = { member, kind: 'pictures' as const };
-    const outcome = await useAi(options, use, () => options.recipe_ai.readPictures(pictures));
+    const outcome = await useAi(options, use, async () => {
+      const seen = await options.recipe_ai.readPictures(pictures);
+      return seen.kind === 'dish' ? recreateDish(options, { ...seen, member, signal }) : seen;
+    });
+    if ('refusal' in outcome) throw outcome.refusal;
+    if ('recreation' in outcome) return fromRecreation(outcome);
     if (outcome.kind === 'no_recipe') throw new ReplyError(422, NO_RECIPE_WORDS[outcome.seen]);
     return { content: outcome.content, origin: { kind: 'pictures', where_from } };
   });
@@ -109,18 +117,27 @@ export function pictureReader(options: SourceReaderOptions): AddRead<SentPicture
 /** Adds the recreation of the dish a member names. A household that has it gets the recipe it has. */
 export function dishRecreator(options: RecreationOptions): AddRead<RecreateDishRequest> {
   return readOnceAndAdd(options, async (member, sent) => {
-    const { recreation, web_search } = await recreateFromText(options, member, sent);
-    const { content, recreation_id } = recreation;
-    return { content, origin: { kind: 'recreation', recreation_id }, web_search };
+    return fromRecreation(await recreateFromText(options, member, sent));
   });
+}
+
+function fromRecreation({ recreation, web_search }: GivenRecreation): Read {
+  const { content, recreation_id } = recreation;
+  return { content, origin: { kind: 'recreation', recreation_id }, web_search };
 }
 
 const OTHER_WAYS = 'You can paste the recipe as text or type it in instead.';
 const NO_RECIPE_WORDS: Record<SeenInstead, string> = {
-  food: `Those pictures show food, but no written recipe. ${OTHER_WAYS}`,
+  food: 'Those pictures show food, but it could not be told which dish it is, so nothing was saved. Take one from closer, or name the dish instead.',
   not_food: `No recipe was found in those pictures. ${OTHER_WAYS}`,
   unreadable: `Those pictures could not be read. Take them again from closer or in better light. ${OTHER_WAYS}`,
 };
+
+interface Read {
+  content: RecipeContent;
+  origin: Origin | null;
+  web_search?: WebSearch | null;
+}
 
 /**
  * Has something read and adds its recipe. Sent again it is not read again, even while the first
@@ -128,12 +145,9 @@ const NO_RECIPE_WORDS: Record<SeenInstead, string> = {
  */
 function readOnceAndAdd<Sent extends { id: string }>(
   { database, clock }: SourceReaderOptions,
-  read: (
-    member: SignedInMember,
-    sent: Sent,
-  ) => Promise<{ content: RecipeContent; origin: Origin | null; web_search?: WebSearch | null }>,
+  read: (member: SignedInMember, sent: Sent) => Promise<Read>,
 ): AddRead<Sent> {
-  const readings = new Map<string, ReturnType<typeof read>>();
+  const readings = new Map<string, Promise<Read>>();
 
   return async (member, sent) => {
     const { id } = sent;
