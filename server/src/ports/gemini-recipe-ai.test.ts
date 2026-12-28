@@ -347,6 +347,7 @@ for (const { name, body, spend } of USELESS_ANSWERS) {
 }
 
 test('without a key every call is refused as not set up', async () => {
+  const { signal } = new AbortController();
   const { recipe_ai, description } = chooseRecipeAi({
     gemini_api_key: undefined,
     gemini_model: MODEL,
@@ -357,6 +358,8 @@ test('without a key every call is refused as not set up', async () => {
     recipe_ai.readText('text'),
     recipe_ai.rewrite(PANCAKES, 'note'),
     recipe_ai.check(PANCAKES, null),
+    recipe_ai.nameDish('Omelette', signal),
+    recipe_ai.recreate({ dish_name: 'Omelette', maker_name: null }, { may_search: false, signal }),
   ]) {
     await assert.rejects(call, { status: 503, message: /not set up yet/ });
   }

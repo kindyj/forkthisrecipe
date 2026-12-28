@@ -10,6 +10,9 @@ const TABLES_OUTSIDE_HOUSEHOLDS = [
   'removal_requests',
   'beta_testers',
   'ai_uses',
+  'recreations',
+  'recreation_names',
+  'recreation_writings',
 ];
 
 /**

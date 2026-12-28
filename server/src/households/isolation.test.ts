@@ -129,6 +129,19 @@ const ROUTES: RouteCase[] = [
     body: ({ recipe }) => ({ id: recipe.id, pictures: [jpeg()] }),
     status: 201,
   },
+  {
+    method: 'POST',
+    path: '/recipes/from-dish',
+    body: ({ recipe }) => ({ id: recipe.id, dish_text: 'Omelette' }),
+    status: 201,
+  },
+  {
+    method: 'POST',
+    path: '/recipes/from-recreation',
+    // A recipe's id is no recreation's.
+    body: ({ recipe }) => ({ id: recipe.id, recreation_id: recipe.id }),
+    status: 404,
+  },
   { method: 'GET', path: '/recipes/:recipe_id', status: 404 },
   { method: 'DELETE', path: '/recipes/:recipe_id', status: 404 },
   { method: 'GET', path: '/recipes/:recipe_id/versions', status: 404 },
@@ -196,6 +209,7 @@ const ROUTES: RouteCase[] = [
     status: 200,
   },
   { method: 'GET', path: '/ai-allowance', status: 200 },
+  { method: 'DELETE', path: '/admin/recreations/:recipe_id', status: 403 },
   { method: 'GET', path: '/admin/beta-testers', status: 403 },
   {
     method: 'PUT',
