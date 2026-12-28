@@ -96,6 +96,16 @@ for (const { route, screen, component, words, headings } of PAGES) {
   });
 }
 
+test('the privacy policy links to Google’s own', () => {
+  const page = renderToStaticMarkup(createElement(PrivacyScreen));
+  assert.ok(page.includes(`href="${GOOGLE_PRIVACY}"`));
+});
+
+test('the terms say that using the service is agreeing to them', () => {
+  const page = renderToStaticMarkup(createElement(TermsScreen));
+  assert.ok(page.includes('By creating an account or using the service you agree to them.'));
+});
+
 test('the links at the foot of a screen lead to both pages', () => {
   const links = renderToStaticMarkup(createElement(LegalLinks));
   assert.ok(links.includes('href="/privacy"'));
@@ -128,7 +138,7 @@ test('the privacy policy says what is collected, where it comes from and why', (
 test('the privacy policy names everybody who receives something, and what is public', () => {
   const phrases = [
     'Your household: everything saved in it, and its members’ email addresses. Somebody you invite: your email address.',
-    'Everybody: a recipe from a link, and one AI writes for a dish, gets a public page',
+    'Everybody: a recipe from a link, and one AI writes for a dish, gets a public page with the recipe, corrections reported to it, its maker and any link.',
     ...['its Gemini AI reads and may search the web with', 'what you email us'],
     ...['we use YouTube API Services', 'any ads in it', 'store or read information on your device'],
     'collect information about you over time and across sites',
@@ -136,7 +146,7 @@ test('the privacy policy names everybody who receives something, and what is pub
     'Shops whose page you open here, such as Kroger: the ingredient names, the ZIP code you enter, and the store, products and pickup or delivery you choose',
     'Product pictures load from the shop, which receives your IP address',
     ...['Microsoft Azure', 'Cloudflare', 'Resend', 'Amazon Web Services'],
-    'Between them they handle everything we store or send.',
+    'Between them they handle everything you send us, and everything we store or send.',
   ];
   assertSays(PRIVACY_POLICY, phrases, 'Who receives it');
 });
