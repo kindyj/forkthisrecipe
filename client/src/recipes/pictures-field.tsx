@@ -32,9 +32,9 @@ export function PicturesField({ chosen, is_sending }: PicturesFieldProps) {
 
   return (
     <View style={styles.field}>
-      <Text style={[styles.label, { color: theme.text }]}>Pictures of the recipe</Text>
+      <Text style={[styles.label, { color: theme.text }]}>Pictures of the recipe or the dish</Text>
       <Quiet>
-        {`A cookbook page, a recipe card or a screenshot. Up to ${MAX_PICTURES} pictures of one recipe, with all of its words in sight.`}
+        {`A cookbook page, a recipe card or a screenshot. Up to ${MAX_PICTURES} pictures of one recipe, with all of its words in sight. Or a dish you would like to make.`}
       </Quiet>
       {pictures.length > 0 && (
         <View style={styles.row}>

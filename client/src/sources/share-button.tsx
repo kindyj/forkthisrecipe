@@ -5,10 +5,10 @@ import { useServices } from '@/services';
 import { Button, Status } from '@/ui';
 
 /** Gives the address of the public page away: copied on the website, shared in the iPhone app. */
-export function ShareButton({ source_id }: { source_id: string }) {
+export function ShareButton({ page_path }: { page_path: `/${string}` }) {
   const { browser, site_url } = useServices();
   const [words, setWords] = useState<string>();
-  const address = `${site_url}/r/${source_id}`;
+  const address = `${site_url}${page_path}`;
 
   async function share() {
     try {

@@ -1,27 +1,12 @@
 import type { Source } from '@forkthisrecipe/shared';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 
 import { RefusedError } from '@/api';
 import { LegalLinks } from '@/legal';
-import { RecipeText } from '@/recipe-content';
-import { useServices, useSessionStatus } from '@/services';
-import {
-  Beside,
-  Button,
-  LoadingPage,
-  Page,
-  Paragraph,
-  Part,
-  Problem,
-  Quiet,
-  Status,
-  TextLink,
-  useIsOpen,
-  useLoaded,
-  useMadeId,
-  useSend,
-} from '@/ui';
+import { RecipeNotAvailable, RecipeText, SaveButton } from '@/recipe-content';
+import { useServices } from '@/services';
+import { Beside, Button, LoadingPage, Page, Paragraph, Part, TextLink, useLoaded } from '@/ui';
 import { isFacebookReel, isInstagramPost } from './reel';
 import { RemovalForm } from './removal-form';
 import { SourceCredit } from './source-credit';
@@ -60,18 +45,15 @@ export function PublicRecipeScreen() {
     );
   }
   if (!loaded.source) {
-    return (
-      <Page title="This recipe is not available">
-        <Paragraph>It may have been taken off the site, or the link may not be complete.</Paragraph>
-        <TextLink href="/">Fork This Recipe home</TextLink>
-      </Page>
-    );
+    return <RecipeNotAvailable />;
   }
   return <PublicRecipe source={loaded.source} onHidden={() => setHiddenId(source_id)} />;
 }
 
 function PublicRecipe({ source, onHidden }: { source: Source; onHidden: () => void }) {
+  const { api, wanted_source_id } = useServices();
   const [is_asking, setIsAsking] = useState(false);
+  const { source_id, url } = source;
   return (
     <Page title={source.content.title} wide_width="full">
       <Beside>
@@ -81,7 +63,11 @@ function PublicRecipe({ source, onHidden }: { source: Source; onHidden: () => vo
           </Paragraph>
         </Part>
         <Part width="side">
-          <SaveButton source={source} />
+          <SaveButton
+            saved_key={url}
+            save={(id) => api.importRecipe({ id, url })}
+            rememberWanted={() => wanted_source_id.choose(source_id)}
+          />
         </Part>
       </Beside>
       <RecipeText content={source.content}>
@@ -112,41 +98,4 @@ function describeOriginal(source: Source): string {
   // Of these it may have been the caption or the video.
   if (isFacebookReel(source)) return 'their Facebook reel';
   return isInstagramPost(source) ? 'their Instagram post' : 'their page';
-}
-
-function SaveButton({ source }: { source: Source }) {
-  const { api, wanted_source_id } = useServices();
-  const is_signed_in = useSessionStatus() === 'signed_in';
-  const router = useRouter();
-  const makeId = useMadeId();
-  const isOpen = useIsOpen();
-  const { is_sending, problem, send } = useSend();
-
-  async function save() {
-    if (!is_signed_in) {
-      await wanted_source_id.choose(source.source_id);
-      router.push('/sign-up');
-      return;
-    }
-    const { url } = source;
-    const recipe = await api.importRecipe({ id: makeId(url), url });
-    if (isOpen()) router.push(`/recipes/${recipe.id}`);
-  }
-
-  return (
-    <>
-      <Button
-        label="Save to my recipe box"
-        is_disabled={is_sending}
-        onPress={() => void send(save)}
-      />
-      <Status words={is_sending ? 'Saving…' : undefined} />
-      <Problem words={problem} />
-      <Quiet>
-        {is_signed_in
-          ? 'Saving it uses none of your imports.'
-          : 'You need a free account. We bring you back here afterwards.'}
-      </Quiet>
-    </>
-  );
 }

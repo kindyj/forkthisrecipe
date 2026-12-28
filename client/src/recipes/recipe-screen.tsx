@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { NextTimeNotes } from '@/cookings';
 import { KrogerButton } from '@/kroger';
 import { RecipeText, useRecipe } from '@/recipe-content';
+import { RecreationMark, SearchSuggestions } from '@/recreations';
 import { useServices } from '@/services';
 import { ShareButton, SourceCredit } from '@/sources';
 import {
@@ -31,12 +32,13 @@ export function RecipeScreen() {
     const waiting = { title: 'Recipe', way_back: WAY_BACK, wide_width: 'full', problem } as const;
     return <LoadingPage {...waiting} onRetry={() => void reload()} />;
   }
-  const { id, source, where_from, current_version, times_cooked } = recipe;
+  const { id, source, recreation, where_from, current_version, times_cooked } = recipe;
   return (
     <Page title={recipe.title} way_back={WAY_BACK} wide_width="full">
       {problem && <LoadProblem words={problem} onRetry={() => void reload()} />}
       <Beside>
         <Part>
+          {recreation && <RecreationMark {...recreation} />}
           <Quiet>{`Our version: version ${current_version.version_number}`}</Quiet>
           <NextTimeNotes
             key={id}
@@ -62,6 +64,7 @@ export function RecipeScreen() {
         }
       >
         {source && <SourceCredit source={source} />}
+        <SearchSuggestions recipe_id={id} />
         {where_from && (
           <>
             <Heading>Where it is from</Heading>
@@ -81,7 +84,10 @@ export function RecipeScreen() {
           label={`Cookings (${times_cooked})`}
           tone="plain"
         />
-        {source && !source.is_hidden && <ShareButton source_id={source.source_id} />}
+        {source && !source.is_hidden && <ShareButton page_path={`/r/${source.source_id}`} />}
+        {recreation && !recreation.is_removed && (
+          <ShareButton page_path={`/recreations/${recreation.recreation_id}`} />
+        )}
         <RemoveRecipe recipe_id={id} />
       </RecipeText>
     </Page>

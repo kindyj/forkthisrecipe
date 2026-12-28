@@ -280,9 +280,9 @@ export function smallRecipeBox() {
       if (box.is_dish_in_pictures) return addRecreation(way, { id });
       const content = await box.read();
       if (content instanceof Response) return content;
-      return Response.json(showRecipe(Object.assign(add(id, content, null), { where_from })), {
-        status: 201,
-      });
+      const recipe = Object.assign(add(id, content, null), { where_from });
+      const reply: RecreatedRecipe = { ...showRecipe(recipe), web_search: null };
+      return Response.json(reply, { status: 201 });
     }
     const { id, url } =
       way === 'import'

@@ -6,6 +6,7 @@ import { createElement } from 'react';
 
 import {
   BIG_ONE,
+  handed_over,
   offline,
   openScreen,
   refusal,
@@ -19,7 +20,7 @@ const NAME = 'Big One from Example Burger';
 const WEB_SEARCH: WebSearch = {
   suggestions_html:
     '<div class="chips"><a href="https://www.google.com/search?q=big+one">big one</a></div>',
-  queries: ['big one & sauce'],
+  queries: ['big one #1 sauce'],
 };
 
 async function openNaming(server = smallServer()) {
@@ -92,15 +93,16 @@ async function openSearched(web_search: WebSearch, is_website: boolean) {
   await adding.press('Write a recipe');
   const recipe_id = server.box.recipes[0]?.id ?? '';
   const { web_searches } = adding.services;
+  const browser = smallBrowser();
   const screen = await openScreen(createElement(RecipeScreen), {
     ...{ token: 'token-1', server, params: { recipe_id } },
-    ...(is_website && { browser: smallBrowser() }),
+    ...(is_website && { browser }),
     prepare: (services) => {
       const held = web_searches.find(recipe_id);
       if (held) services.web_searches.remember(recipe_id, held);
     },
   });
-  return { recipe_id, ...screen };
+  return { recipe_id, browser, ...screen };
 }
 
 test('the search provider’s own HTML is shown in a frame that can run nothing', async () => {
@@ -123,10 +125,13 @@ test('the iPhone app, and a search without such HTML, link to the searches thems
     [WEB_SEARCH, false],
     [{ ...WEB_SEARCH, suggestions_html: null }, true],
   ] as const) {
-    const { frameElements, text, press } = await openSearched(web_search, is_website);
+    const { frameElements, text, press, browser } = await openSearched(web_search, is_website);
     assert.deepEqual(frameElements(), []);
-    assert.ok(text().includes('big one & sauce'));
-    await press('big one & sauce');
+    assert.ok(text().includes('big one #1 sauce'));
+    handed_over.opened.length = 0;
+    await press('big one #1 sauce');
+    const opened = is_website ? browser.left_for : handed_over.opened;
+    assert.deepEqual(opened, ['https://www.google.com/search?q=big%20one%20%231%20sauce']);
   }
 });
 

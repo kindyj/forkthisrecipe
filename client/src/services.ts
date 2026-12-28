@@ -13,6 +13,7 @@ import { browserFor, type Browser } from '@/browser';
 import { systemDevice, type Device } from '@/device';
 import { newBuildFor, NO_NEW_BUILD, type NewBuild } from '@/install/new-build';
 import { picturesFor, type Pictures } from '@/pictures';
+import { createWebSearches, type WebSearches } from '@/recreations/web-searches';
 import { createKeptChoice, storageFor, type KeptChoice, type TextStorage } from '@/storage';
 import { readThemeName, type ThemeName } from '@/theme/palettes';
 
@@ -34,6 +35,10 @@ export interface Services {
    * kept on the device because the link in the sign-up mail opens another tab.
    */
   wanted_source_id: KeptChoice<string>;
+  /** The same for the id of a recreation. */
+  wanted_recreation_id: KeptChoice<string>;
+  /** Forgotten when the session ends, or the app is closed. */
+  web_searches: WebSearches;
   /**
    * Kroger's id for the store chosen on this device, or '' for none. The server keeps none. This and
    * the modality are forgotten when the session ends.
@@ -80,12 +85,19 @@ export function createServices({
     first_value: 'PICKUP',
     read: (text) => krogerModalitySchema.safeParse(text).data,
   });
+  const web_searches = createWebSearches();
+  const wantedId = (key: string) =>
+    createKeptChoice<string>({
+      ...{ storage, key, first_value: '' },
+      read: (text) => (/^[0-9a-f-]{36}$/.test(text) ? text : undefined),
+    });
   // Whoever signs in next on this device is not shown the last member's. This is every way a session
   // ends: signing out, deleting the account, and the server refusing it.
   session.subscribe(() => {
     if (session.getStatus() !== 'signed_out') return;
     void kroger_store_id.forget();
     void kroger_modality.forget();
+    web_searches.forgetAll();
   });
   return {
     api,
@@ -105,12 +117,9 @@ export function createServices({
       first_value: 'dark',
       read: readThemeName,
     }),
-    wanted_source_id: createKeptChoice<string>({
-      storage,
-      key: 'wanted_source_id',
-      first_value: '',
-      read: (text) => (/^[0-9a-f-]{36}$/.test(text) ? text : undefined),
-    }),
+    wanted_source_id: wantedId('wanted_source_id'),
+    wanted_recreation_id: wantedId('wanted_recreation_id'),
+    web_searches,
     kroger_store_id,
     kroger_modality,
   };
@@ -118,9 +127,11 @@ export function createServices({
 
 /** Reads what this device kept: the choices first, since the session decides when to show a screen. */
 export async function loadKept(services: Services): Promise<void> {
-  const { theme_name, wanted_source_id, kroger_store_id, kroger_modality, session } = services;
+  const { theme_name, wanted_source_id, wanted_recreation_id, session } = services;
+  const { kroger_store_id, kroger_modality } = services;
   await theme_name.load();
   await wanted_source_id.load();
+  await wanted_recreation_id.load();
   await kroger_store_id.load();
   await kroger_modality.load();
   await session.load();
