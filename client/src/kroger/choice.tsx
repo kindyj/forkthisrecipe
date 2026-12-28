@@ -1,6 +1,7 @@
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { useTheme } from '@/theme';
+import { Radio } from '@/ui';
 
 interface ChoiceProps {
   spoken_label: string;
@@ -24,9 +25,8 @@ export function Choice({
   const theme = useTheme();
   const color = is_chosen ? theme.on_fill : theme.text;
   return (
-    <Pressable
-      role="radio"
-      aria-checked={is_chosen}
+    <Radio
+      is_chosen={is_chosen}
       accessibilityLabel={spoken_label}
       onPress={onPress}
       style={[
@@ -57,7 +57,7 @@ export function Choice({
           </Text>
         ))}
       </View>
-    </Pressable>
+    </Radio>
   );
 }
 
