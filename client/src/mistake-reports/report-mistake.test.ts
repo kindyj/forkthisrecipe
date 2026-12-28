@@ -5,7 +5,7 @@ import type { ReportMistakeReply, Source } from '@forkthisrecipe/shared';
 import { createElement } from 'react';
 
 import { RecipeScreen } from '../recipes/index.ts';
-import { openScreen, refusal, smallServer, VIDEO } from '../testing/index.ts';
+import { BIG_ONE, openScreen, refusal, smallServer, VIDEO } from '../testing/index.ts';
 import { ReportMistakeScreen } from './index.ts';
 
 async function openReport(source: Source | null = structuredClone(VIDEO)) {
@@ -123,4 +123,20 @@ test('a recipe with no shared one to correct has no form, and no way to it', asy
   const { links } = await openScreen(createElement(RecipeScreen), opening);
   const link = links().find(({ label }) => label === 'Report a mistake');
   assert.equal(link?.href, `/recipes/${recipe_id}/report-mistake`);
+});
+
+test('a recipe from pictures or a recreation has no way to a report', async () => {
+  for (const { origin, shown } of [
+    { origin: { where_from: 'A book' }, shown: 'A book' },
+    { origin: { recreation: BIG_ONE }, shown: BIG_ONE.dish_name },
+  ]) {
+    const { server, opening } = await openReport(null);
+    Object.assign(server.box.recipes[0] ?? {}, origin);
+    const recipe_screen = await openScreen(createElement(RecipeScreen), opening);
+    assert.ok(recipe_screen.text().includes(shown));
+    assert.ok(!recipe_screen.links().some(({ label }) => label === 'Report a mistake'));
+    const { text, hasButton } = await openScreen(createElement(ReportMistakeScreen), opening);
+    assert.ok(text().includes('There is no shared recipe to correct here.'));
+    assert.ok(!hasButton('Send report'));
+  }
 });

@@ -136,6 +136,24 @@ test('reports in two households are two, also where their recipes have one id', 
   }
 });
 
+test('a report borne out in one household confirms none of another recipe with its id', async (t) => {
+  const { server, ada } = await startWithImport(t);
+  const bob = addMember(server, 'bob@example.test');
+  const id = randomUUID();
+  const adas = await importAs(ada, id, OTHER_URL);
+  const bobs = await importAs(bob, id, VIDEO_URL);
+  assert.equal((await report(ada, adas, MISSED)).outcome, 'not_confirmed');
+  rereadAs(server, withLines(FLOUR, EGGS));
+
+  assert.equal((await report(bob, bobs, MISSED)).outcome, 'confirmed');
+
+  const outcomeIn = (household_id: string) =>
+    server.database.get('SELECT outcome FROM mistake_reports WHERE household_id = ?', household_id)
+      ?.outcome;
+  assert.equal(outcomeIn(ada.household_id), 'not_confirmed');
+  assert.equal(outcomeIn(bob.household_id), 'confirmed');
+});
+
 test('the same mistake in two recipes of a household is two reports', async (t) => {
   const { server, ada, recipe } = await startWithImport(t);
   const other = await importLink(ada, OTHER_URL);

@@ -15,9 +15,11 @@ import {
   send,
   sharedLines,
   startWithImport,
+  usesIn,
   WRONG,
   withLines,
 } from '../testing/mistake-reports.ts';
+import { jpeg } from '../testing/pictures.ts';
 import { PANCAKES, slowDown } from '../testing/recipe-ports.ts';
 import {
   importLink,
@@ -27,6 +29,7 @@ import {
   typeRecipe,
   VIDEO_URL,
 } from '../testing/recipes.ts';
+import { recreatedRecipe } from '../testing/recreations.ts';
 
 test('a confirmed report changes the source for later imports, in the words read', async (t) => {
   const { server, ada, recipe } = await startWithImport(t);
@@ -145,6 +148,24 @@ test('a recipe with no source, or one taken off the site, has nothing to report'
   assert.match(await refusalOf(send(ada, recipe, MISSED), 410), /taken off the site/);
   assert.deepEqual(server.recipe_ai.asked, []);
   assert.equal((await readRecipe(ada, recipe)).versions.length, 1);
+  assert.deepEqual(server.database.all('SELECT id FROM mistake_reports'), []);
+});
+
+test('a recipe from pictures or a recreation has no original to read again', async (t) => {
+  const { server, ada } = await startWithImport(t);
+  const body = { id: randomUUID(), pictures: [jpeg()], where_from: 'A book' };
+  const response = await ada.api('POST', '/recipes/from-pictures', body);
+  assert.equal(response.status, 201);
+  const recreated = await recreatedRecipe(ada, 'Omelette');
+  server.recipe_ai.asked.length = 0;
+  const uses = usesIn(server);
+  for (const recipe of [body, recreated]) {
+    const before = await readRecipe(ada, recipe);
+    assert.match(await refusalOf(send(ada, recipe, MISSED), 409), /did not come from a link/);
+    assert.deepEqual(await readRecipe(ada, recipe), before);
+  }
+  assert.deepEqual(server.recipe_ai.asked, []);
+  assert.deepEqual(usesIn(server), uses);
   assert.deepEqual(server.database.all('SELECT id FROM mistake_reports'), []);
 });
 
