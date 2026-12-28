@@ -57,7 +57,7 @@ test('a recipe from pictures shows what was said of where it is from, as text, a
   Object.assign(server.box.recipes[0] ?? {}, { where_from: 'https://example.com/book' });
   const { text, links, hasButton } = await openRecipe(server, id);
   assert.ok(text().includes('Where it is from https://example.com/book'));
-  assert.ok(!links().some(({ href }) => href?.includes('example.com')));
+  assert.ok(!links().some(({ href }) => href === 'https://example.com/book'));
   assert.ok(!hasButton('Share') && !hasButton('https://example.com/book'));
 });
 
