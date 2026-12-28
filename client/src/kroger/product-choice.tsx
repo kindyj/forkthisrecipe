@@ -19,7 +19,7 @@ interface ProductChoiceProps {
 
 /** The products found for one ingredient, of which one or none is chosen. */
 export function ProductChoice({ ingredient, modality, chosen_upc, onChoose }: ProductChoiceProps) {
-  const { quantity_text, name, products } = ingredient;
+  const { quantity_text, name, products, shorter_term } = ingredient;
   const chosen = products.find(({ upc }) => upc === chosen_upc);
   const way = MODALITY_WORDS[modality];
   const [is_all_shown, setIsAllShown] = useState(false);
@@ -34,6 +34,9 @@ export function ProductChoice({ ingredient, modality, chosen_upc, onChoose }: Pr
   return (
     <Card>
       <Subheading>{[quantity_text, name].filter(Boolean).join(' ')}</Subheading>
+      {shorter_term !== null && (
+        <Quiet>{`Nothing was found for the whole name, so these are results for “${shorter_term}”.`}</Quiet>
+      )}
       {!chosen && !firstToGet(products, modality) && (
         <Quiet>{`None of the products found is available for ${way} now, so none was chosen.`}</Quiet>
       )}

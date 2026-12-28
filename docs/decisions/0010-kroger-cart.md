@@ -4,10 +4,12 @@ Asked for by the owner on 2026-12-25 (issue #56). The code is in `kroger/` on bo
 
 On 2026-12-27 the owner decided that a member may choose a Kroger store, once on each device, and chooses pickup or delivery; that only the store's id is kept, on the device, and never on the server, in a log or in a backup; that the ZIP code typed to find a store is used for that one search and kept nowhere; and that the products show their pictures.
 
+On 2026-12-28 the owner decided that an ingredient whose whole name finds nothing is looked for again with fewer words, dropped from the front (issue #118).
+
 ## What happens
 
 1. A recipe has the button "Add ingredients to a Kroger cart", for the version it shows. It is there only while the server has both Kroger settings (see `docs/hosting.md`).
-2. The button opens `/recipes/<recipe_id>/versions/<version_id>/kroger`. The server looks for each ingredient at Kroger by its name alone, and answers with up to three products for each, or twenty at a store, with Kroger's picture. One is chosen to begin with: without a store the first, and with one the first that is available the chosen way and in stock, or none (see Choices). The member picks another or leaves the ingredient out. An ingredient with no match is named as not found.
+2. The button opens `/recipes/<recipe_id>/versions/<version_id>/kroger`. The server looks for each ingredient at Kroger by its name alone, and answers with up to three products for each, or twenty at a store, with Kroger's picture. One is chosen to begin with: without a store the first, and with one the first that is available the chosen way and in stock, or none (see Choices). The member picks another or leaves the ingredient out. An ingredient whose whole name finds nothing is looked for again with fewer words, and the page says which words found the products. One with no match even so is named as not found.
    - **Without a store on the device** this is all, as it was before there were stores. "Choose a store" asks for a ZIP code and lists the stores near it. Choosing one searches again.
    - **With a store** its id goes with the search, and each product has its price, its stock and whether it is available for pickup or delivery. Three are shown for each ingredient, and "Show N more" shows the rest. The page offers "Change store" and "Forget this store".
    - **Pickup or delivery** is chosen on the same page, with a store or without. It is pickup at first, as at Kroger, and the device keeps the last choice.
@@ -28,18 +30,18 @@ On 2026-12-27 the owner decided that a member may choose a Kroger store, once on
 
 All but `GET /api/kroger/callback` need a member. While Kroger is not set up only the first is there.
 
-| Status | Message                                                                                | When                                                                                               |
-| ------ | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| 400    | Names `items`                                                                          | More than 40 of one product, once the same product chosen twice is added up                        |
-| 400    | Names `zip_code` or `store_id`                                                         | Not five digits, or not eight letters and digits                                                   |
-| 404    | `That recipe is not in your recipe box.`                                               | A trip for a recipe the household has not                                                          |
-| 404    | `That version is not in your recipe box.`                                              | A search for a version it has not                                                                  |
-| 429    | `Too many attempts. Wait a while and try again.`                                       | Over 10 searches, 10 searches for stores, 10 trips started or 20 finished in an hour by one member |
-| 429    | `This site has searched Kroger as often as it can today. Try again tomorrow.`          | The site's 4,500 terms of a UTC day                                                                |
-| 429    | `This site has looked for Kroger stores as often as it can today. Try again tomorrow.` | The site's 700 searches for stores of a UTC day                                                    |
-| 429    | `This site has added to Kroger carts as often as it can today. Try again tomorrow.`    | The site's 2,000 adds of a UTC day, before leaving for Kroger and again on return                  |
-| 503    | `Kroger could not be searched just now. Try again later.`                              | Kroger failed or took more than 45 seconds                                                         |
-| 503    | `Kroger's stores could not be looked for just now. Try again later.`                   | The same for the stores, after 10 seconds                                                          |
+| Status | Message                                                                                | When                                                                                                          |
+| ------ | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| 400    | Names `items`                                                                          | More than 40 of one product, once the same product chosen twice is added up                                   |
+| 400    | Names `zip_code` or `store_id`                                                         | Not five digits, or not eight letters and digits                                                              |
+| 404    | `That recipe is not in your recipe box.`                                               | A trip for a recipe the household has not                                                                     |
+| 404    | `That version is not in your recipe box.`                                              | A search for a version it has not                                                                             |
+| 429    | `Too many attempts. Wait a while and try again.`                                       | Over 10 searches, 410 terms, 10 searches for stores, 10 trips started or 20 finished in an hour by one member |
+| 429    | `This site has searched Kroger as often as it can today. Try again tomorrow.`          | The site's 4,500 terms of a UTC day                                                                           |
+| 429    | `This site has looked for Kroger stores as often as it can today. Try again tomorrow.` | The site's 700 searches for stores of a UTC day                                                               |
+| 429    | `This site has added to Kroger carts as often as it can today. Try again tomorrow.`    | The site's 2,000 adds of a UTC day, before leaving for Kroger and again on return                             |
+| 503    | `Kroger could not be searched just now. Try again later.`                              | Kroger failed or took more than 45 seconds                                                                    |
+| 503    | `Kroger's stores could not be looked for just now. Try again later.`                   | The same for the stores, after 10 seconds                                                                     |
 
 How a trip ended is in the answer to `POST /api/kroger/trips/finish` and never in an address. The page holds it in memory only while it is in front. Opened again, by a reload or by coming back to it, it sends nothing and says that the trip is over, and not what was added. A return for which nobody was signed in still says that nothing was added when the member signs in and comes back to the page. After a reload it says that the trip is over, as after any other: telling the two apart would need a mark kept on the device, for a page that adds nothing either way.
 
@@ -68,6 +70,11 @@ How a trip ended is in the answer to `POST /api/kroger/trips/finish` and never i
 - **Prices are the numbers Kroger gives, never rounded.** A price of 0 is taken as none, which is how Kroger writes that there is no promotion. A promotion is shown as a sale only when it is below the regular price. The sum of what is chosen is shown as an estimate, only when each has a price, and is compared with nothing.
 - **Pickup or delivery goes with the trip,** in the row of the trip, and to Kroger with each item. A trip whose page sent neither is added as before, which Kroger takes as pickup. Kroger's cart takes no store, so the page says to check the store and the prices there.
 - **A name is cut to its first eight words, and one of fewer than three characters is not sent,** as Kroger takes no others. The page names those that were too short.
+- **A name that finds nothing is looked for by at most two shorter terms, until one finds something:** the name without its first word, then its last two words. So "crispy puffed rice cereal" becomes "puffed rice cereal", then "rice cereal". What a thing is comes last in an English name, so words go from the front. A name of five words or more goes straight to its last two in the second step, because stopping at three or more words would leave many of them unfound. No shorter term has fewer than two words, since one alone finds too much that has nothing to do with the ingredient.
+- **A shorter term leaves out what is in parentheses or after a comma,** which is how the thing is prepared or what may take its place: "fresh basil, finely chopped" becomes "fresh basil". Where only one word is left, as in "onion, finely chopped", there is no shorter term. A name of more than eight words is shortened from its own end and not from where it was cut. A script without spaces has one word, so such a name is looked for once.
+- **Only an empty answer is followed by a shorter term.** A term that Kroger refuses is not, and neither is a failure. When Kroger fails or the 45 seconds end during the shorter terms, that is logged, no more are sent, and the page shows what was found until then. Every whole name is looked for before the first shorter term.
+- **Every shorter term is counted before it is sent, for the member and for the site.** How many there will be is not known when a search begins, so they are not counted ahead: that would refuse recipes for terms never sent. A member has 410 terms an hour, which is what ten searches of 40 ingredients at a store came to before there were shorter terms, so one member can send no more than before. When the member or the site has no room left, the shorter terms are not sent and the recipe is still answered. A recipe is refused only when its whole names do not fit, which for a member takes several long recipes that were mostly not found.
+- **The page says when products were found by a shorter term, and by which,** above the products of that ingredient, since they fit its name less well.
 - **The first 40 ingredients are looked for, four at a time.** The screen names the others. The rest of the ingredient, its amount and its note, is not sent.
 - **One of each product is added.** What a recipe measures and what a shop packs do not convert, so the screen says to check. A product chosen for two ingredients is added as two.
 - **Nothing found is kept,** on the server or the device. The log has counts and Kroger's error codes, never a term, a product, a code or a token. A term that Kroger refuses with a 400 counts as not found, so that one odd name does not stop the rest.
@@ -101,11 +108,18 @@ Read there on 2026-12-27:
 - **Products API 1.3.0:** `filter.term` has at least 3 characters and at most 8 words; `filter.locationId` limits the products to a store and adds prices, stock (`HIGH`, `LOW`, `TEMPORARILY_OUT_OF_STOCK`, or nothing) and how each can be had.
 - **Cart API 1.2.3:** an item may have a `modality`, `PICKUP` or `DELIVERY`; without one it is `PICKUP`.
 
+Read there on 2026-12-28:
+
+- **[Products API 1.3.0](https://developer.kroger.com/api-products/api/product-api-public):** with `filter.term` "the API performs a fuzzy search based on the term provided in the string. Search results are based on how relevant the term is to the product description." "Search terms are limited to a maximum of 8 words. Each new space in the search term denotes a new word."
+- **[Product Search](https://developer.kroger.com/documentation/api-products/public/products/product-search):** "The relevance of the results is determined by how closely the term matches the item description."
+
+No page read says how many of the words a product must match, or when a search finds nothing. That each word more can leave a name with no products is what the owner saw on the live site with "crispy puffed rice cereal", and not something Kroger states.
+
 Where these are in the JSON is not from those pages but from answers of Kroger's kept in another project, [products](https://github.com/jtbricker/python-kroger-client/blob/master/docs/api_responses/products.json) and [locations](https://github.com/jtbricker/python-kroger-client/blob/master/docs/api_responses/locations.json), read 2026-12-27: `items[].price`, `items[].fulfillment`, `images[].sizes[].url` and `address`. The stock level is at `items[].inventory.stockLevel`. The live site showed prices, stock, availability and pictures from a real store on 2026-12-28, so these hold, and the app's token serves for the stores with no other scope. Whatever is missing or of another shape is left out by itself, and the product stays.
 
 One thing is from the owner's older project and not from those pages: Kroger refuses the scope when its colon is written `%3A`, so that parameter is written as it is, and a test holds it there.
 
-**Assumed, to be checked with real credentials:** that declining sends back `error=access_denied`, that a refused code is `invalid_grant`, that a product's number is at most 14 digits, what Kroger answers for a store it does not know, and what Kroger does with `DELIVERY` in a cart whose own store does not deliver.
+**Assumed, to be checked with real credentials:** that "crispy puffed rice cereal" got an empty answer and not a refusal, which the page does not tell apart, and that its shorter terms find something; that declining sends back `error=access_denied`, that a refused code is `invalid_grant`, that a product's number is at most 14 digits, what Kroger answers for a store it does not know, and what Kroger does with `DELIVERY` in a cart whose own store does not deliver.
 
 ## Not built
 
