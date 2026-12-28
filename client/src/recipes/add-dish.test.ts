@@ -149,7 +149,7 @@ test('what went wrong is no longer said once the name is changed', async () => {
 test('the field keeps the lines of what is pasted, as a browser does only where it takes several', async () => {
   const { field } = await openNaming();
   assert.equal(field('Dish').multiline, true);
-  // Enter ends the typing, as in a field of one line.
+  // So that Enter ends the typing. A browser adds a line break all the same, which is not sent.
   assert.equal(field('Dish').blurOnSubmit, true);
 });
 
