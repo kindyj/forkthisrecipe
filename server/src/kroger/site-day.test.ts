@@ -12,7 +12,9 @@ test('a day ends at midnight UTC, and not 24 hours after its first count', () =>
   day.add(2);
   clock.advance(59 * 60 * 1000 + 59_000);
   assert.throws(() => day.add(1), { ...FULL, retry_after_secs: 1 });
+  assert.ok(!day.hasRoom());
   clock.advance(1000);
+  assert.ok(day.hasRoom());
   day.add(2);
   clock.advance(23 * 60 * 60 * 1000);
   assert.throws(() => day.add(1), { ...FULL, retry_after_secs: 3600 });
