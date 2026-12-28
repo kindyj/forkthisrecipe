@@ -45,7 +45,7 @@ export default function RootLayout() {
   const router_theme = theme_name === 'dark' ? DarkTheme : DefaultTheme;
 
   // A screen outside both guards is open to everybody: home, which is the landing page to a visitor,
-  // a source's public page, and those not named here, such as a mailed link's, those Google and
+  // the public page of a source or a recreation, and those not named here, such as a mailed link's, those Google and
   // Kroger send the browser back to or the privacy policy.
   return (
     <ThemeProvider
@@ -86,6 +86,7 @@ export default function RootLayout() {
           <Stack.Screen name="check-your-email" />
         </Stack.Protected>
         <Stack.Screen name="r/[source_id]" options={{ title: 'Recipe' }} />
+        <Stack.Screen name="recreations/[recreation_id]" options={{ title: 'Recipe' }} />
       </Stack>
     </ThemeProvider>
   );

@@ -15,6 +15,7 @@ import { checkStillInHousehold } from '../households/index.ts';
 import type { Database } from '../ports/index.ts';
 import { PAGE_SIZE, pageOf, readTimeCursor, timeCursor } from '../pages.ts';
 import { ReplyError } from '../reply-error.ts';
+import { findRecreationCredit } from '../recreations/index.ts';
 import { findCredit, hiddenPageCondition, isQueryWithinOther } from '../sources/index.ts';
 import { getVersion, insertVersion, listVersions, type RecipeKey } from './versions.ts';
 
@@ -41,13 +42,16 @@ function toSummary(columns: z.infer<typeof summaryColumnsSchema>): RecipeSummary
 
 const recipeRowSchema = summaryColumnsSchema.extend({
   source_id: z.string().nullable(),
+  where_from: z.string().nullable(),
+  recreation_id: z.string().nullable(),
   current_version_id: z.string(),
   added_by_member_id: z.string().nullable(),
 });
 
 const SELECT_RECIPES = `
-  SELECT recipes.id, recipes.created_at_ms, recipes.source_id, recipes.current_version_id,
-    recipes.added_by_member_id, versions.version_number AS current_version_number,
+  SELECT recipes.id, recipes.created_at_ms, recipes.source_id, recipes.where_from,
+    recipes.recreation_id, recipes.current_version_id, recipes.added_by_member_id,
+    versions.version_number AS current_version_number,
     json_extract(versions.content, '$.title') AS title,
     (SELECT count(*) FROM cookings
      WHERE cookings.household_id = recipes.household_id AND cookings.recipe_id = recipes.id
@@ -99,13 +103,16 @@ export function getRecipe(database: Database, key: RecipeKey): Recipe {
   const { household_id, recipe_id } = key;
   const row = database.get(`${SELECT_RECIPES} AND recipes.id = ?`, household_id, recipe_id);
   if (!row) throw recipeNotFound();
-  const { source_id, current_version_id, added_by_member_id, ...columns } =
+  const { source_id, recreation_id, where_from, current_version_id, ...others } =
     recipeRowSchema.parse(row);
+  const { added_by_member_id, ...columns } = others;
   const { versions, next_cursor } = listVersions(database, key);
   return {
     ...toSummary(columns),
     added_by_member_id,
     source: (source_id !== null && findCredit(database, source_id)) || null,
+    recreation: (recreation_id !== null && findRecreationCredit(database, recreation_id)) || null,
+    where_from,
     current_version: getVersion(database, key, current_version_id),
     versions,
     versions_next_cursor: next_cursor,
@@ -174,35 +181,62 @@ export function findRecipeFromHidden(
   return copies.find((copy) => isQueryWithinOther(copy.canonical_url, canonical_url))?.id;
 }
 
+/** The household's recipe from a recreation, if it saved one. */
+function findRecipeFromRecreation(
+  database: Database,
+  household_id: string,
+  recreation_id: string,
+): string | undefined {
+  const row = database.get(
+    'SELECT id FROM recipes WHERE household_id = ? AND recreation_id = ?',
+    ...[household_id, recreation_id],
+  );
+  return row && z.object({ id: z.string() }).parse(row).id;
+}
+
+/** Never two of them: what is read from pictures has no source and so no public page. */
+export type Origin =
+  | { kind: 'source'; source_id: string; url: string }
+  | { kind: 'recreation'; recreation_id: string }
+  | { kind: 'pictures'; where_from: string | null };
+
 interface NewRecipe {
   id: string;
   content: RecipeContent;
   made_by: MadeBy;
-  source: { source_id: string; url: string } | null;
+  /** Null for what a member typed or pasted. */
+  origin: Origin | null;
 }
 
 /**
  * Puts a recipe in the member's box with its first version. A request sent twice adds one recipe,
- * and so does a source the household already has: the answer then holds the one that was there.
+ * and so does a source or recreation the household already has: the answer then holds the one that was there.
  */
 export function addRecipe(
   database: Database,
   { member, now_ms }: { member: SignedInMember; now_ms: number },
-  { id, content, made_by, source }: NewRecipe,
+  { id, content, made_by, origin }: NewRecipe,
 ): { recipe: Recipe; is_new: boolean } {
   const { household_id } = member;
+  const source = origin?.kind === 'source' ? origin : null;
+  const pictures = origin?.kind === 'pictures' ? origin : null;
+  const recreation = origin?.kind === 'recreation' ? origin : null;
   return database.transaction(() => {
     checkStillInHousehold(database, member);
-    const kept_id = source && findRecipeFromSource(database, household_id, source.url);
+    const kept_id =
+      (source && findRecipeFromSource(database, household_id, source.url)) ??
+      (recreation && findRecipeFromRecreation(database, household_id, recreation.recreation_id));
     const key = { household_id, recipe_id: kept_id ?? id };
     if (hasRecipe(database, key)) return { recipe: getRecipe(database, key), is_new: false };
 
     const version_id = randomUUID();
     database.run(
       `INSERT INTO recipes
-         (household_id, id, source_id, current_version_id, created_at_ms, added_by_member_id)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+         (household_id, id, source_id, current_version_id, created_at_ms, added_by_member_id,
+          is_from_pictures, where_from, recreation_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ...[household_id, id, source?.source_id ?? null, version_id, now_ms, member.id],
+      ...[pictures ? 1 : 0, pictures?.where_from ?? null, recreation?.recreation_id ?? null],
     );
     insertVersion(database, key, {
       id: version_id,

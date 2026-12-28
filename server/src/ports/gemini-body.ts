@@ -28,6 +28,14 @@ function objectSchema(properties: object) {
 
 /** The shapes the model answers in. They mirror `recipeContentSchema`, which checks the answer. */
 export const READ_SCHEMA = objectSchema({ is_recipe: { type: 'boolean' }, ...CONTENT_PROPERTIES });
+/** Which of these the pictures show comes first, since the rest is empty unless it is a recipe. */
+export const PICTURES_SCHEMA = objectSchema({
+  seen: { type: 'string', enum: ['written_recipe', 'food', 'not_food', 'unreadable'] },
+  dish_name: OPTIONAL_TEXT,
+  maker_name: OPTIONAL_TEXT,
+  is_search_needed: { type: 'boolean' },
+  ...CONTENT_PROPERTIES,
+});
 export const REWRITE_SCHEMA = objectSchema({
   is_changed: { type: 'boolean' },
   change_summary: TEXT,
@@ -48,23 +56,73 @@ export const CHECK_SCHEMA = objectSchema({
   summary: TEXT,
 });
 
-/** A video on YouTube has only an address, and one lent through the Files API a type too. */
-export type GeminiPart = { text: string } | { file_data: { file_uri: string; mime_type?: string } };
+export type GeminiPart =
+  | { text: string }
+  /** A video on YouTube has only an address, and one lent through the Files API a type too. */
+  | { file_data: { file_uri: string; mime_type?: string } }
+  | PicturePart;
 
+/** A picture inside the question. Nothing of it is left at Google's Files API. */
+interface PicturePart {
+  inline_data: { mime_type: 'image/jpeg'; ['data']: string };
+}
+
+export function picturePart(jpeg_base64: string): PicturePart {
+  return { inline_data: { mime_type: 'image/jpeg', ['data']: jpeg_base64 } };
+}
+
+/** What the model may write for one answer, its thinking included. */
 const MAX_OUTPUT_TOKENS = 16_384;
 
+const NAMED_DISH = { dish_name: TEXT, maker_name: OPTIONAL_TEXT };
+
+/** Whether a member's words name a dish comes first, since the rest is empty unless they do. */
+export const DISH_SCHEMA = objectSchema({
+  names: { type: 'string', enum: ['dish', 'no_food', 'unclear'] },
+  ...NAMED_DISH,
+  is_search_needed: { type: 'boolean' },
+});
+export const RECREATION_SCHEMA = objectSchema({
+  is_known: { type: 'boolean' },
+  ...NAMED_DISH,
+  ...CONTENT_PROPERTIES,
+});
+
+export interface GeminiQuestion {
+  parts: GeminiPart[];
+  /** The shape of JSON to answer in. Without one the answer is plain text. */
+  json_schema?: object;
+  /** Whether the model may search the web with Google, as often as it decides to. */
+  may_search?: boolean;
+}
+
 /**
- * The body of a `generateContent` request that is answered with JSON.
+ * The body of a `generateContent` request.
  * https://ai.google.dev/gemini-api/docs/structured-output
+ * https://aistudio.google.com/docs/google-search
  */
-export function geminiBody(parts: GeminiPart[], schema: object): object {
-  const is_video = parts.some((part) => 'file_data' in part);
+export function geminiBody({ parts, json_schema, may_search = false }: GeminiQuestion): object {
   return {
     contents: [{ role: 'user', parts }],
+    ...(may_search && { tools: [{ google_search: {} }] }),
     generationConfig: {
-      responseFormat: { text: { mimeType: 'APPLICATION_JSON', schema } },
+      ...(json_schema && {
+        responseFormat: { text: { mimeType: 'APPLICATION_JSON', schema: json_schema } },
+      }),
       maxOutputTokens: MAX_OUTPUT_TOKENS,
-      ...(is_video ? { mediaResolution: 'MEDIA_RESOLUTION_LOW' } : {}),
+      ...resolutionFor(parts),
     },
   };
+}
+
+/**
+ * How closely Gemini looks, which sets the cost: 1120 tokens at most for a picture at high, enough
+ * for small print. https://ai.google.dev/gemini-api/docs/media-resolution
+ */
+function resolutionFor(parts: GeminiPart[]): { mediaResolution?: string } {
+  if (parts.some((part) => 'file_data' in part)) return { mediaResolution: 'MEDIA_RESOLUTION_LOW' };
+  if (parts.some((part) => 'inline_data' in part)) {
+    return { mediaResolution: 'MEDIA_RESOLUTION_HIGH' };
+  }
+  return {};
 }

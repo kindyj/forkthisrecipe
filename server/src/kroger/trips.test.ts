@@ -18,7 +18,7 @@ import { clearExpiredTrips, snapshotsWithoutExpiredTrips } from './expired-trips
 import { startTrip } from './trips.ts';
 
 const HOUR_MS = 60 * 60 * 1000;
-const NOBODYS = { outcome: 'expired', items_count: null, recipe_id: null };
+const NOBODYS = { outcome: 'expired', items_count: null, modality: null, recipe_id: null };
 
 test('only the hash of the state is kept, for ten minutes', async (t) => {
   const { server, ada, recipe_id } = await startWithKroger(t);
@@ -29,6 +29,24 @@ test('only the hash of the state is kept, for ten minutes', async (t) => {
   assert.equal(trip.state_hash, createHash('sha256').update(state).digest('hex'));
   assert.deepEqual([trip.member_id, trip.household_id], [ada.id, ada.household_id]);
   assert.equal(trip.expires_at_ms, server.clock.now().getTime() + TEN_MINUTES_MS);
+});
+
+test('pickup or delivery goes with the trip to the cart, and is gone with the trip', async (t) => {
+  const { kroger, server, ada, recipe_id } = await startWithKroger(t);
+  for (const modality of ['DELIVERY', 'PICKUP'] as const) {
+    const { state } = await leaveForKroger(ada, recipe_id, { modality });
+    assert.equal(tripsIn(server)[0]?.modality, modality);
+    await finishTrip(ada, { state, code });
+    assert.equal(kroger.added.at(-1)?.modality, modality);
+    assert.deepEqual(tripsIn(server), []);
+  }
+  assert.equal((await askForTrip(ada, recipe_id, { modality: 'delivery' })).status, 400);
+});
+
+test('a trip has no store in it, also when a page sends one', async (t) => {
+  const { server, ada, recipe_id } = await startWithKroger(t);
+  await leaveForKroger(ada, recipe_id, { store_id: '01400943' });
+  assert.ok(!JSON.stringify(tripsIn(server)).includes('01400943'));
 });
 
 test('the same product chosen for two ingredients is one item of two', async (t) => {

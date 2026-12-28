@@ -36,6 +36,22 @@ test('a storage that fails still lets the app open, and the choice hold until it
   assert.equal(choice.get(), 'grid');
 });
 
+test('a choice forgotten is off the device, and the first value holds', async () => {
+  const kept = new Map<string, string>();
+  const choice = choiceIn(memoryStorage(kept));
+  await choice.choose('grid');
+  let changes = 0;
+  choice.subscribe(() => (changes += 1));
+  await choice.forget();
+  assert.deepEqual([choice.get(), kept.size, changes], ['list', 0, 1]);
+
+  const refuse = () => Promise.reject(new Error('The storage is refused.'));
+  const unkept = choiceIn({ read: refuse, write: refuse, remove: refuse });
+  await unkept.choose('grid');
+  await unkept.forget();
+  assert.equal(unkept.get(), 'list');
+});
+
 test('those who asked hear of a change until they stop listening', async () => {
   const choice = choiceIn();
   let changes = 0;

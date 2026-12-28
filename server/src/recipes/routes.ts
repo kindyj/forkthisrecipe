@@ -4,15 +4,15 @@ import {
   currentVersionRequestSchema,
   importRecipeRequestSchema,
   pasteRecipeRequestSchema,
-  type Recipe,
 } from '@forkthisrecipe/shared';
 import { Router, type Request, type Response } from 'express';
 
 import { signedIn, type CountAttempt, type SignedInMember } from '../auth/index.ts';
 import { sentCursor } from '../pages.ts';
 import { parseBody } from '../reply-error.ts';
+import type { RecreationOptions } from '../recreations/index.ts';
 import { sourceReader, type SourceReaderOptions } from '../sources/index.ts';
-import { importRecipe, recipePaster } from './adding.ts';
+import { importRecipe, recipePaster, type Added } from './adding.ts';
 import { versionChecker } from './checking.ts';
 import { addRecipe, getRecipe, hasRecipe, listRecipes, recipeNotFound } from './recipes.ts';
 import {
@@ -24,7 +24,7 @@ import {
   type RecipeKey,
 } from './versions.ts';
 
-interface RecipeOptions extends SourceReaderOptions {
+export interface RecipeOptions extends SourceReaderOptions, RecreationOptions {
   countAttempt: CountAttempt;
 }
 
@@ -47,7 +47,7 @@ export function recipeRoutes(options: RecipeOptions): Router {
     signedIn(options, (member, request, response) => {
       const { id, content } = parseBody(addRecipeRequestSchema, request.body);
       const adding = { member, now_ms: clock.now().getTime() };
-      const recipe = { id, content, made_by: 'member' as const, source: null };
+      const recipe = { id, content, made_by: 'member' as const, origin: null };
       answerAdded(response, addRecipe(database, adding, recipe));
     }),
   );
@@ -159,6 +159,6 @@ function keyOf({ household_id }: SignedInMember, request: Request): RecipeKey {
 }
 
 /** 201 for what this request added, 200 for what was there already. */
-function answerAdded(response: Response, { recipe, is_new }: { recipe: Recipe; is_new: boolean }) {
+export function answerAdded(response: Response, { recipe, is_new }: Added) {
   response.status(is_new ? 201 : 200).json(recipe);
 }

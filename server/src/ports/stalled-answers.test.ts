@@ -16,6 +16,7 @@ const resolveHost = async () => ['1.1.1.1'];
 
 for (const [name, ask, status, outcome] of [
   ['the AI about a text', (send) => gemini(send).readText('Hi'), 200, /\(TimeoutError\)/],
+  ['the AI about pictures', (send) => gemini(send).readPictures(['/9j/']), 200, /\(TimeoutError\)/],
   ['the AI about a text', (send) => gemini(send).readText('Hi'), 500, /answered 500/],
   ['the AI about a video', (send) => gemini(send).readVideo('https://youtu.be/a'), 200, /Timeout/],
   [
@@ -41,6 +42,16 @@ for (const [name, ask, status, outcome] of [
     assert.match(await outcomeOf(ask(sendRequest)), outcome);
   });
 }
+
+test('the AI has 60 seconds for pictures', async (t) => {
+  const startLimit = t.mock.method(AbortSignal, 'timeout');
+  const asking = gemini(async () => new Response(null, { status: 500 })).readPictures(['/9j/']);
+  await assert.rejects(asking);
+  assert.deepEqual(
+    startLimit.mock.calls.map((call) => call.arguments),
+    [[60_000]],
+  );
+});
 
 test('a refusal of a mail that never ends is given up at the limit', async (t) => {
   cutLimits(t);

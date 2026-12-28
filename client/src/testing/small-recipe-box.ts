@@ -8,18 +8,17 @@ import {
   logCookingRequestSchema,
   nextTimeStateRequestSchema,
   pasteRecipeRequestSchema,
+  readPicturesRequestSchema,
   recipeContentSchema,
   removalRequestSchema,
   reportMistakeRequestSchema,
-  finishKrogerTripRequestSchema,
-  startKrogerTripRequestSchema,
   type AiAllowance,
   type Cooking,
-  type KrogerProduct,
-  type KrogerTripEnd,
   type Recipe,
   type RecipeContent,
   type RecipeContentInput,
+  type Recreation,
+  type RecreatedRecipe,
   type ReportMistakeReply,
   type Source,
   type Version,
@@ -27,6 +26,8 @@ import {
 } from '@forkthisrecipe/shared';
 
 import { noContent, refusal, type RecordedRequest } from './recorded-server';
+import { answerKroger, findAtKroger, smallKroger } from './small-kroger';
+import { answerRecreations, recreateFor, smallRecreations } from './small-recreations';
 import { OPENED_AT_MS } from './still-device';
 
 export const PANCAKES: RecipeContent = recipeContentSchema.parse({
@@ -53,13 +54,12 @@ export const VIDEO: Source = {
   created_at_ms: 1,
 };
 
-/** The first of Kroger's pages, where the small server sends whoever has chosen. */
-export const KROGER_PAGE = 'https://api.kroger.com/v1/connect/oauth2/authorize?state=s-1';
-
 interface KeptRecipe {
   id: string;
   created_at_ms: number;
   source: Source | null;
+  recreation: Recreation | null;
+  where_from: string | null;
   versions: Omit<Version, 'is_current'>[];
   current_version_id: string;
 }
@@ -69,6 +69,10 @@ type Rewriting =
   { change_summary: string; content: RecipeContent } | { version_outcome: string; message: string };
 
 const PAGE_SIZE = 50;
+const ADDING_WAYS = [
+  ...['', 'import', 'from-text', 'from-pictures'],
+  ...['from-dish', 'from-recreation'],
+];
 
 /**
  * The recipe side of the small server: it keeps a box and answers as `docs/decisions/0006` says.
@@ -110,13 +114,8 @@ export function smallRecipeBox() {
       message: 'Your own recipe is corrected. The shared recipe is corrected too.',
     }),
 
-    /** What Kroger has for each ingredient, by its name. While undefined, Kroger is not set up. */
-    kroger: undefined as Record<string, KrogerProduct[]> | undefined,
-    /** How many of a recipe's ingredients are looked for at Kroger. */
-    kroger_limit: 40,
-    /** How a trip to Kroger ends, or the server's refusal to finish it. */
-    kroger_end: { outcome: 'expired', items_count: null, recipe_id: null } as
-      KrogerTripEnd | Response,
+    ...smallKroger(),
+    ...smallRecreations(),
 
     /** Puts a recipe in the box, typed unless it has a source. */
     seedRecipe(content: RecipeContentInput = PANCAKES, source: Source | null = null) {
@@ -156,7 +155,7 @@ export function smallRecipeBox() {
 
   function add(id: string, content: RecipeContent, source: Source | null) {
     const recipe: KeptRecipe = {
-      ...{ id, source, versions: [], current_version_id: '' },
+      ...{ id, source, recreation: null, where_from: null, versions: [], current_version_id: '' },
       created_at_ms: OPENED_AT_MS,
     };
     const made_by = source ? 'import' : 'member';
@@ -194,6 +193,8 @@ export function smallRecipeBox() {
       created_at_ms: recipe.created_at_ms,
       added_by_member_id: null,
       source: recipe.source,
+      recreation: recipe.recreation && creditOf(recipe.recreation),
+      where_from: recipe.where_from,
       current_version,
       versions,
       versions_next_cursor: null,
@@ -213,7 +214,10 @@ export function smallRecipeBox() {
     const page = <Item>(items: Item[]) => pageOf(items, searchParams.get('cursor'));
 
     if (kind === 'ai-allowance') return Response.json(box.allowance);
-    if (kind === 'kroger') return answerKroger(id, part, body);
+    if (kind === 'kroger') return answerKroger(box, [id, part], body);
+    if (kind === 'recreations' || part === 'recreations' || id === 'recreations') {
+      return answerRecreations(box, method, part ?? id);
+    }
     if (kind === 'admin') return answerBetaTesters(method, body);
     if (kind === 'removal-requests') {
       const { address } = removalRequestSchema.parse(body);
@@ -233,7 +237,7 @@ export function smallRecipeBox() {
       const { items, next_cursor } = page(box.recipes.map(showRecipe));
       return Response.json({ recipes: items, next_cursor });
     }
-    if (method === 'POST' && ['', 'import', 'from-text'].includes(id)) return addSent(id, body);
+    if (method === 'POST' && ADDING_WAYS.includes(id)) return addSent(id, body);
 
     const recipe = box.recipes.find((kept) => kept.id === id);
     if (!recipe) return refusal(404, 'That recipe is not in your recipe box.');
@@ -248,7 +252,10 @@ export function smallRecipeBox() {
       if (reported instanceof Response) return reported;
       return Response.json({ ...reported, recipe: showRecipe(recipe) }, { status: 201 });
     }
-    if (action === 'kroger-products') return findAtKroger(recipe, part_id);
+    if (action === 'kroger-products') {
+      const version = recipe.versions.find((kept) => kept.id === part_id);
+      return findAtKroger(box, version, body);
+    }
     if (part === 'versions' && action === 'check') return checkSent(recipe, part_id);
     if (part === 'versions' && method === 'POST') {
       const { made_from_version_id, ...sent } = addVersionRequestSchema.parse(body);
@@ -281,6 +288,16 @@ export function smallRecipeBox() {
       const { id, content } = addRecipeRequestSchema.parse(body);
       return Response.json(showRecipe(add(id, content, null)), { status: 201 });
     }
+    if (way === 'from-dish' || way === 'from-recreation') return addRecreation(way, body);
+    if (way === 'from-pictures') {
+      const { id, where_from, may_recreate_dish } = readPicturesRequestSchema.parse(body);
+      if (box.is_dish_in_pictures && may_recreate_dish) return addRecreation(way, { id });
+      const content = await box.read();
+      if (content instanceof Response) return content;
+      const recipe = Object.assign(add(id, content, null), { where_from });
+      const reply: RecreatedRecipe = { ...showRecipe(recipe), web_search: null };
+      return Response.json(reply, { status: 201 });
+    }
     const { id, url } =
       way === 'import'
         ? importRecipeRequestSchema.parse(body)
@@ -291,6 +308,22 @@ export function smallRecipeBox() {
     const content = source?.content ?? (await box.read());
     if (content instanceof Response) return content;
     return Response.json(showRecipe(add(id, content, source)), { status: 201 });
+  }
+
+  async function addRecreation(way: string, body: unknown) {
+    const given = await recreateFor(box, way, body);
+    if (given instanceof Response) return given;
+    const { id, recreation, web_search } = given;
+    const had = box.recipes.find((kept) => kept.recreation === recreation);
+    const recipe = had ?? Object.assign(add(id, recreation.content, null), { recreation });
+    const reply: RecreatedRecipe = { ...showRecipe(recipe), web_search };
+    return Response.json(reply, { status: had ? 200 : 201 });
+  }
+
+  /** What a recipe says of its recreation, which is removed once the site has it no more. */
+  function creditOf({ content: _content, ...named }: Recreation) {
+    const is_removed = !box.recreations.some((kept) => kept.recreation_id === named.recreation_id);
+    return { ...named, is_removed };
   }
 
   async function logSent(recipe: KeptRecipe, body: unknown) {
@@ -312,28 +345,6 @@ export function smallRecipeBox() {
     if (found instanceof Response) return found;
     version.check = { ...found, checked_at_ms: OPENED_AT_MS };
     return Response.json({ ...version, is_current: version.id === recipe.current_version_id });
-  }
-
-  function answerKroger(kind: string, part: string | undefined, body: unknown) {
-    if (kind === 'setup') return Response.json({ is_set_up: box.kroger !== undefined });
-    if (part === 'finish') {
-      finishKrogerTripRequestSchema.parse(body);
-      const { kroger_end } = box;
-      return kroger_end instanceof Response ? kroger_end : Response.json(kroger_end);
-    }
-    startKrogerTripRequestSchema.parse(body);
-    return Response.json({ address: KROGER_PAGE }, { status: 201 });
-  }
-
-  function findAtKroger(recipe: KeptRecipe, version_id: string | undefined) {
-    const { ingredients = [] } = recipe.versions.find(({ id }) => id === version_id)?.content ?? {};
-    return Response.json({
-      ingredients: ingredients.slice(0, box.kroger_limit).map((ingredient) => ({
-        ...ingredient,
-        products: box.kroger?.[ingredient.name] ?? [],
-      })),
-      not_searched: ingredients.slice(box.kroger_limit).map(({ name }) => name),
-    });
   }
 
   function answerCooking(method: string, id: string, body: unknown) {

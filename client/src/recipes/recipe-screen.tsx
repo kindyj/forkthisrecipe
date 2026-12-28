@@ -3,8 +3,9 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 
 import { NextTimeNotes } from '@/cookings';
-import { KrogerButton, KrogerOutcomeWords } from '@/kroger';
+import { KrogerButton } from '@/kroger';
 import { RecipeText, useRecipe } from '@/recipe-content';
+import { RecreationMark, SearchSuggestions } from '@/recreations';
 import { useServices } from '@/services';
 import { ShareButton, SourceCredit } from '@/sources';
 import {
@@ -31,13 +32,13 @@ export function RecipeScreen() {
     const waiting = { title: 'Recipe', way_back: WAY_BACK, wide_width: 'full', problem } as const;
     return <LoadingPage {...waiting} onRetry={() => void reload()} />;
   }
-  const { id, source, current_version, times_cooked } = recipe;
+  const { id, source, recreation, where_from, current_version, times_cooked } = recipe;
   return (
     <Page title={recipe.title} way_back={WAY_BACK} wide_width="full">
       {problem && <LoadProblem words={problem} onRetry={() => void reload()} />}
-      <KrogerOutcomeWords />
       <Beside>
         <Part>
+          {recreation && <RecreationMark {...recreation} />}
           <Quiet>{`Our version: version ${current_version.version_number}`}</Quiet>
           <NextTimeNotes
             key={id}
@@ -63,6 +64,13 @@ export function RecipeScreen() {
         }
       >
         {source && <SourceCredit source={source} />}
+        <SearchSuggestions recipe_id={id} />
+        {where_from && (
+          <>
+            <Heading>Where it is from</Heading>
+            <Paragraph>{where_from}</Paragraph>
+          </>
+        )}
         <Heading>What we did with it</Heading>
         <LinkButton href={`/recipes/${id}/edit`} label="Fork it" tone="plain" />
         <Quiet>Make your own version. This one is kept.</Quiet>
@@ -84,8 +92,11 @@ export function RecipeScreen() {
               tone="plain"
             />
             <Quiet>For something the site got wrong when it read the original.</Quiet>
-            <ShareButton source_id={source.source_id} />
+            <ShareButton page_path={`/r/${source.source_id}`} />
           </>
+        )}
+        {recreation && !recreation.is_removed && (
+          <ShareButton page_path={`/recreations/${recreation.recreation_id}`} />
         )}
         <RemoveRecipe recipe_id={id} />
       </RecipeText>

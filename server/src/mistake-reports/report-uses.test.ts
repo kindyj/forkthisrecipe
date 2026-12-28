@@ -70,7 +70,7 @@ test('a reporter with no uses left files nothing, and nothing changes', async (t
   const before = await readRecipe(ada, recipe);
   rereadAs(server, withLines(line('300 g', 'flour')));
 
-  assert.match(await refusalOf(send(ada, recipe, WRONG), 429), /You have used your 1 AI uses/);
+  assert.match(await refusalOf(send(ada, recipe, WRONG), 429), /You have used your 1 imports/);
 
   assert.deepEqual(await readRecipe(ada, recipe), before);
   assert.deepEqual(await sharedLines(server, recipe), [FLOUR, SALT]);

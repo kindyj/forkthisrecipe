@@ -145,9 +145,9 @@ const RECIPE_BOX_ROWS = `
   INSERT INTO sources VALUES ('s', 'web', 'https://example.com/', 'T', NULL, NULL, '{}', 0, 1, 'c');
   INSERT INTO removal_requests VALUES ('q', 's', 'mine', NULL, 1);
   INSERT INTO beta_testers VALUES ('ada@example.test', 1);
-  INSERT INTO ai_uses VALUES ('u', 'c', 'beta', 'link', 1, 'model', 1, 1, 0);
+  INSERT INTO ai_uses VALUES ('u', 'c', 'beta', 'link', 1, 'model', 1, 1, 0, 0, 0);
   BEGIN;
-  INSERT INTO recipes VALUES ('h', 'r', 's', 'v', 1, 'c');
+  INSERT INTO recipes VALUES ('h', 'r', 's', 'v', 1, 'c', 0, NULL, NULL);
   INSERT INTO recipe_versions VALUES ('h', 'v', 'r', 1, '{}', NULL, 'import', 1, 'c', NULL);
   INSERT INTO cookings VALUES ('h', 'k', 'r', 'v', 1, 0, 'fine', 'a', 'b', 'open', 'v', 'c');
   INSERT INTO version_checks VALUES ('h', 'v', 'r', '{}', 1);
@@ -181,14 +181,9 @@ test("deleting a household deletes its recipes, and the site's rows stay", () =>
   database.run('DELETE FROM households');
 
   const rowCount = (table: string) => database.all(`SELECT 1 FROM ${table}`).length;
-  const box_tables = [
-    'recipes',
-    'recipe_versions',
-    'cookings',
-    'version_checks',
-    'mistake_reports',
-  ];
-  assert.deepEqual(box_tables.map(rowCount), [0, 0, 0, 0, 0]);
+  const box_tables = ['recipes', 'recipe_versions', 'cookings', 'version_checks'];
+  assert.deepEqual(box_tables.map(rowCount), [0, 0, 0, 0]);
+  assert.equal(rowCount('mistake_reports'), 0);
   const site_tables = ['sources', 'removal_requests', 'beta_testers', 'ai_uses'];
   assert.deepEqual(site_tables.map(rowCount), [1, 1, 1, 1]);
 });
@@ -273,9 +268,9 @@ test('a version is made from one of its own recipe and household', () => {
   database.exec(`
     INSERT INTO households VALUES ('i', 1);
     BEGIN;
-    INSERT INTO recipes VALUES ('h', 'other', NULL, 'x', 1, NULL);
+    INSERT INTO recipes VALUES ('h', 'other', NULL, 'x', 1, NULL, 0, NULL, NULL);
     INSERT INTO recipe_versions VALUES ('h', 'x', 'other', 1, '{}', NULL, 'member', 1, NULL, NULL);
-    INSERT INTO recipes VALUES ('i', 'r', NULL, 'y', 1, NULL);
+    INSERT INTO recipes VALUES ('i', 'r', NULL, 'y', 1, NULL, 0, NULL, NULL);
     INSERT INTO recipe_versions VALUES ('i', 'y', 'r', 1, '{}', NULL, 'member', 1, NULL, NULL);
     COMMIT;`);
   const add = (made_from_version_id: string) =>
@@ -313,7 +308,10 @@ test('a recipe always has a current version, and it is one of its own', () => {
   database.exec(RECIPE_BOX_ROWS);
   const change = (sql: string) => () => database.transaction(() => database.run(sql));
 
-  assert.throws(change("INSERT INTO recipes VALUES ('h', 'x', NULL, 'v', 1, NULL)"), /FOREIGN KEY/);
+  assert.throws(
+    change("INSERT INTO recipes VALUES ('h', 'x', NULL, 'v', 1, NULL, 0, NULL, NULL)"),
+    /FOREIGN KEY/,
+  );
   assert.throws(change("UPDATE recipes SET current_version_id = 'none'"), /FOREIGN KEY/);
 });
 
@@ -378,4 +376,23 @@ test('the schema walk accepts a table that reaches the household through another
     ) STRICT;
     CREATE TABLE jars (shelf_id TEXT NOT NULL REFERENCES shelves (id) ON DELETE CASCADE) STRICT;`);
   assert.deepEqual(tablesNotDeletedWithHousehold(database), []);
+});
+
+const MIGRATIONS_BEFORE_MODALITY = 6;
+
+test('a trip to Kroger open during the change keeps its row, and says no pickup or delivery', () => {
+  const database = openSqliteDatabase(':memory:');
+  migrate(database, MIGRATIONS.slice(0, MIGRATIONS_BEFORE_MODALITY));
+  database.exec(`
+    INSERT INTO households VALUES ('h', 1);
+    INSERT INTO members VALUES ('c', 'h', 'ada@example.test', 'hash', 1);
+    INSERT INTO kroger_trips VALUES ('s', 'c', 'h', 'v', '[]', 'r', 'app', 1);`);
+  const trips = () => database.all('SELECT * FROM kroger_trips').map((row) => ({ ...row }));
+  const before = trips();
+
+  migrate(database, MIGRATIONS.slice(0, MIGRATIONS_BEFORE_MODALITY + 1));
+
+  assert.deepEqual(trips(), [{ ...before[0], modality: null }]);
+  database.run("UPDATE kroger_trips SET modality = 'DELIVERY'");
+  assert.throws(() => database.run("UPDATE kroger_trips SET modality = 'SHIP'"), /CHECK/);
 });

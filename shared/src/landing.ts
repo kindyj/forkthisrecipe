@@ -6,11 +6,11 @@ export const LANDING_WORDS = {
   site_name: 'Fork This Recipe',
   title: 'Fork This Recipe: never lose what you changed in a recipe',
   description:
-    'Never lose what you changed in a recipe or whether you liked it. Bring in a recipe, cook it, say what you changed, and keep every version.',
+    'Bring in a recipe from YouTube, Facebook, Instagram, a web page or your own text. Cook it, say what you changed, and keep every version.',
   pitch: 'Never lose what you changed in a recipe or whether you liked it.',
   steps: [
     {
-      words: 'Bring in a recipe from a YouTube video, a web page or your own text.',
+      words: 'Bring in a recipe from YouTube, Facebook, Instagram, a web page or your own text.',
       picture_path: '/landing/add-a-recipe.webp',
       picture_words: 'Adding a recipe: paste a link, paste text or type it in.',
     },
@@ -25,6 +25,8 @@ export const LANDING_WORDS = {
       picture_words: 'The versions of a recipe, with version 3 marked as our version.',
     },
   ],
+  kroger_heading: 'Add ingredients to a Kroger cart',
+  kroger: 'Add a recipe’s ingredients to your own Kroger cart, for pickup or delivery.',
   cost_heading: 'What it costs',
   cost: 'Free to keep and cook from; a small free allowance of AI use.',
   sign_up: 'Sign up',

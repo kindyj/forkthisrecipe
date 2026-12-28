@@ -38,7 +38,7 @@ export const TERMS_OF_USE: LegalDocument = {
         'reach, or try to reach, an account or household that is not yours;',
         'try to break, overload or find ways into the service;',
         'send invitations to people who would not want them;',
-        'submit anything unlawful, or paste text you are not allowed to use;',
+        'submit anything unlawful, or send text or pictures you are not allowed to use;',
         'bring in a link that is private or gives access to something private;',
         'ask for a page to be removed, unless you made the original, act for whoever did, or have another honest reason.',
       ],
@@ -48,13 +48,14 @@ export const TERMS_OF_USE: LegalDocument = {
       paragraphs: [
         'You allow us to store and copy what you submit, show it to your household, and send it to the companies that help run the service, including an AI provider. What you add to a household stays with it if you leave.',
         'For a link you bring in, you also allow us to read what it leads to, make a recipe from it with AI, and publish that recipe with a credit and a link to the original. The public page is ours to run, and may stay if you leave.',
+        'For a dish you name or show in a picture, you also allow us to have AI write a recipe for it, publish it and give it to others. The public page is ours to run, and may stay if you leave.',
         `Videos are played by YouTube. By playing one or bringing in a YouTube link you also agree to YouTube’s Terms of Service (${YOUTUBE_TERMS_URL}).`,
       ],
     },
     {
       heading: 'Copyright',
       paragraphs: [
-        'To ask for a public recipe page to be removed, use the button on it.',
+        `To ask for a public recipe page to be removed, use the button on it, or write to ${CONTACT_EMAIL} if it has none.`,
         `A notice under the United States Digital Millennium Copyright Act goes to ${CONTACT_EMAIL} and must include:`,
       ],
       bullets: [

@@ -4,9 +4,10 @@ import { Image, StyleSheet } from 'react-native';
 import { LegalLinks } from '@/legal';
 import { useServices } from '@/services';
 import { useTheme } from '@/theme';
-import { Actions, Card, CardGrid, Heading, LinkButton, Page, Paragraph, Quiet } from '@/ui';
+import { Actions, Card, CardGrid, Heading, LinkButton, Page, Paragraph, Prose, Quiet } from '@/ui';
 
-const { pitch, steps, cost_heading, cost, sign_up, sign_in } = LANDING_WORDS;
+const { pitch, steps, kroger_heading, kroger, cost_heading, cost, sign_up, sign_in } =
+  LANDING_WORDS;
 
 /** What the site is and does, for somebody who has not signed in. */
 export function LandingScreen() {
@@ -29,6 +30,10 @@ export function LandingScreen() {
           </Card>
         ))}
       </CardGrid>
+      <Heading>{kroger_heading}</Heading>
+      <Prose>
+        <Paragraph>{kroger}</Paragraph>
+      </Prose>
       <Heading>{cost_heading}</Heading>
       <Paragraph>{cost}</Paragraph>
       <Actions>

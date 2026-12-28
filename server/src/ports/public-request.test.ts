@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { test, type TestContext } from 'node:test';
 import { brotliCompressSync, deflateSync, gzipSync } from 'node:zlib';
 
-import { readBoundedBody } from './bounded-body.ts';
+import { MAX_CHUNKS, readBoundedBody } from './bounded-body.ts';
 import { httpsPageReader } from './https-page-reader.ts';
 import { httpsVideoFiles } from './https-video-files.ts';
 import { PageError } from './page-reader.ts';
@@ -173,6 +173,26 @@ for (const [encoding, compress] of Object.entries(ENCODINGS)) {
     await assert.rejects(response.text());
   });
 }
+
+test('a page in too many pieces cannot be read, and its connection is ended', async (t) => {
+  let closed: Promise<void> | undefined;
+  const { port } = await startServer(t, (_request, answer) => {
+    closed = new Promise((resolve) => answer.once('close', resolve));
+    answer.writeHead(200, { 'content-type': 'text/plain' });
+    // Never ended here, so only the reader can end it.
+    for (let sent = 0; sent < 2 * MAX_CHUNKS; sent += 1) answer.write('a');
+  });
+  const send = publicRequest(async () => [], plain);
+  const reader = httpsPageReader({
+    resolveHost: async () => ['1.1.1.1'],
+    sendRequest: (_url, init) => send(`http://127.0.0.1:${port}/`, init),
+  });
+  await assert.rejects(
+    reader.readPage('https://blog.example.com/'),
+    new PageError('it could not be reached (TooManyChunksError)'),
+  );
+  await closed;
+});
 
 for (const [name, answer] of Object.entries<RequestListener>({
   'is in another encoding': (_request, answer) =>

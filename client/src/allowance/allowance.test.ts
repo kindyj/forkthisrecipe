@@ -43,7 +43,12 @@ async function openSection(tier: 'admin' | 'free') {
 
 test('everything that uses an import is named', async () => {
   const { text } = await openSection('free');
-  for (const words of ['from a link or from text', 'describing a change', 'checking a version']) {
+  for (const words of [
+    'from a link, from pictures or from text',
+    'having one written for a dish',
+    'describing a change',
+    'checking a version',
+  ]) {
     assert.ok(text().includes(words), words);
   }
 });

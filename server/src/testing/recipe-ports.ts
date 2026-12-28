@@ -2,17 +2,22 @@ import { setTimeout as wait } from 'node:timers/promises';
 
 import {
   recipeContentSchema,
+  type NamedDish,
   type RecipeContent,
   type VersionFindings,
+  type WebSearch,
 } from '@forkthisrecipe/shared';
 
 import type {
   AiSpend,
   CheckOutcome,
+  DishOutcome,
   Page,
   PageReader,
+  PicturesOutcome,
   ReadOutcome,
   RecipeAi,
+  RecreationOutcome,
   VideoFacts,
   VideoFactsReader,
   VideoFile,
@@ -42,14 +47,36 @@ export const FINDINGS: VersionFindings = {
   ],
 };
 
+export const WEB_SEARCH: WebSearch = {
+  suggestions_html: '<div>Suggested searches</div>',
+  queries: ['big one ingredients'],
+};
+
 type Rewriting = Awaited<ReturnType<RecipeAi['rewrite']>>;
 
 /** An AI for tests: gives the answers it holds, and keeps what it was asked. */
 export function standInRecipeAi() {
   const stand_in = {
-    asked: [] as { kind: 'video' | 'video_file' | 'text' | 'rewrite' | 'check'; about: string }[],
+    asked: [] as {
+      kind:
+        | 'video'
+        | 'video_file'
+        | 'text'
+        | 'pictures'
+        | 'rewrite'
+        | 'check'
+        | 'dish'
+        | 'recreation'
+        | 'searching recreation';
+      about: string;
+    }[],
     /** Gives the next answers. A test replaces it to fail, or to do something meanwhile. */
     read: async (): Promise<ReadOutcome> => ({ kind: 'recipe', content: PANCAKES, spend: SPEND }),
+    look: async (): Promise<PicturesOutcome> => ({
+      kind: 'recipe',
+      content: PANCAKES,
+      spend: SPEND,
+    }),
     revise: async (content: RecipeContent, change_note: string): Promise<Rewriting> => ({
       kind: 'recipe',
       content: { ...content, notes: `Rewritten: ${change_note}` },
@@ -60,6 +87,16 @@ export function standInRecipeAi() {
       _content: RecipeContent,
       _earlier: RecipeContent | null,
     ): Promise<CheckOutcome> => ({ check: FINDINGS, spend: SPEND }),
+    /** A dish by exactly the name that was typed, which the AI knows without a search. */
+    identify: async (dish_text: string): Promise<DishOutcome> => ({
+      ...{ kind: 'dish', dish: { dish_name: dish_text, maker_name: null } },
+      ...{ is_search_needed: false, spend: SPEND },
+    }),
+    invent: async (dish: NamedDish, may_search: boolean): Promise<RecreationOutcome> => ({
+      ...{ kind: 'recreation', dish, queries_count: may_search ? 1 : 0 },
+      content: { ...PANCAKES, title: `Homemade ${dish.dish_name}` },
+      ...{ web_search: may_search ? WEB_SEARCH : null, spend: SPEND },
+    }),
     readVideo(watch_url: string) {
       stand_in.asked.push({ kind: 'video', about: watch_url });
       return stand_in.read();
@@ -72,6 +109,10 @@ export function standInRecipeAi() {
       stand_in.asked.push({ kind: 'text', about: text });
       return stand_in.read();
     },
+    readPictures(pictures: string[]) {
+      stand_in.asked.push({ kind: 'pictures', about: pictures.join(' ') });
+      return stand_in.look();
+    },
     rewrite(content: RecipeContent, change_note: string) {
       stand_in.asked.push({ kind: 'rewrite', about: change_note });
       return stand_in.revise(content, change_note);
@@ -80,16 +121,29 @@ export function standInRecipeAi() {
       stand_in.asked.push({ kind: 'check', about: content.title });
       return stand_in.inspect(content, earlier);
     },
+    nameDish(dish_text: string) {
+      stand_in.asked.push({ kind: 'dish', about: dish_text });
+      return stand_in.identify(dish_text);
+    },
+    recreate(dish: NamedDish, { may_search }: { may_search: boolean }) {
+      const kind = may_search ? 'searching recreation' : 'recreation';
+      stand_in.asked.push({ kind, about: [dish.maker_name, dish.dish_name].join(' ').trim() });
+      return stand_in.invent(dish, may_search);
+    },
   };
   return stand_in satisfies RecipeAi;
 }
 
 /** Makes the AI slow enough that a second request arrives while it works on the first. */
 export function slowDown(recipe_ai: ReturnType<typeof standInRecipeAi>): void {
-  const { read, revise, inspect } = recipe_ai;
+  const { read, look, revise, inspect, identify, invent } = recipe_ai;
   recipe_ai.read = async () => {
     await wait(250);
     return read();
+  };
+  recipe_ai.look = async () => {
+    await wait(250);
+    return look();
   };
   recipe_ai.revise = async (...asked) => {
     await wait(250);
@@ -98,6 +152,14 @@ export function slowDown(recipe_ai: ReturnType<typeof standInRecipeAi>): void {
   recipe_ai.inspect = async (...asked) => {
     await wait(250);
     return inspect(...asked);
+  };
+  recipe_ai.identify = async (...asked) => {
+    await wait(250);
+    return identify(...asked);
+  };
+  recipe_ai.invent = async (...asked) => {
+    await wait(250);
+    return invent(...asked);
   };
 }
 

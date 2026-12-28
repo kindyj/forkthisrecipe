@@ -35,6 +35,7 @@ On whose allowance the new reading is counted against, a comment on issue #11, 2
 - **Two kinds of mistake, the two the owner named.** Anything else is changed with "Fork it", in the household's own recipe only.
 - **The own copy is put right by a new version,** made from the current one, in the same transaction that takes the use, before the AI is asked. If the copy has it right already, no version is made.
 - **The AI is not told what was reported.** It reads the original as at an import, and the server compares. So its answer is its own, and nothing a member typed is sent to it.
+- **Only a recipe from a link can be reported.** One that was typed or pasted, read from pictures (`0012-recipes-from-pictures.md`) or recreated (`0013-recreations.md`) has no source to read again: the screens do not offer it, and the route answers 409.
 - **A web page is read again only at the source's own address.** If that leads elsewhere by now, the outcome is `not_read`.
 - **A reading bears a report out** when it gives the ingredient with the reported amount, and, for a wrong amount, no longer the old one. A missed ingredient reported without an amount needs only to be there. Letter case, spacing and how a fraction is typed do not count. If the reading has no ingredient of exactly that name, one counts whose name has all the words of the other, such as "unsalted butter" for "butter", unless the source lists it already as another ingredient.
 - **Only the reported line of the source changes,** and in the words of the new reading, whatever else that reading says differently. When a second report confirms it, it is the ingredient and amount as the member typed them.
@@ -51,6 +52,8 @@ On whose allowance the new reading is counted against, a comment on issue #11, 2
 - The use is taken as the reporter's before the AI is asked, so that requests sent together cannot pass the limit. When the reading bears the report out, `ai_uses.is_site_only` is set, and the use is left out of the member's count and stays in the site's.
 - **Any other answer is the reporter's use,** also that the original holds no recipe any more. A question that failed follows the rule for every question in `0006-recipe-box.md`: given back if the AI did no work, and otherwise counted for the member.
 - An admin's uses are in neither count, as before.
+
+- **A confirmed report is neither free nor given back.** `ai_uses.is_free` and `is_given_back` (`0013-recreations.md`) take a use out of the site's day as well, and the decision keeps this one in it.
 
 ## Whose the rows are
 

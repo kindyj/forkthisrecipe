@@ -75,14 +75,14 @@ Signing in with Google needs these two. Both are set (setting names read 2026-12
 - **The owner enters the secret:** `pwsh -NoProfile -File scripts/set-key.ps1 Google`, which asks for it at a hidden prompt. How Google shows and replaces a secret: https://support.google.com/cloud/answer/15549257, read 2026-12-22.
 - **Before the id is set, the website's client at Google must have `https://forkthisrecipe.com/google-sign-in` as an authorised redirect URI.** The server names that address from `PUBLIC_URL`, and it must match exactly.
 
-Adding ingredients to a Kroger cart needs these two. **Neither is set yet** (2026-12-25), and `scripts/deploy.sh` does not check them. With either one missing the feature is hidden, and with only one missing the server names it in the log as it starts.
+Adding ingredients to a Kroger cart needs these two. **Both are set** (setting names read 2026-12-27), and `scripts/deploy.sh` does not check them. The first add to a real cart was done on 2026-12-28 (#56). With either one missing the feature is hidden, and with only one missing the server names it in the log as it starts.
 
-| Setting                | What it is                                                                         |
-| ---------------------- | ---------------------------------------------------------------------------------- |
-| `KROGER_CLIENT_ID`     | Not yet set. The client id of the site's production application at Kroger.         |
-| `KROGER_CLIENT_SECRET` | Not yet set. Secret. Belongs to that id. Set it with `scripts/set-key.ps1 Kroger`. |
+| Setting                | What it is                                                                        |
+| ---------------------- | --------------------------------------------------------------------------------- |
+| `KROGER_CLIENT_ID`     | The client id of the site's production application at Kroger, "Fork This Recipe". |
+| `KROGER_CLIENT_SECRET` | Secret. Belongs to that id. Set it with `scripts/set-key.ps1 Kroger`.             |
 
-- **The application at Kroger must have `https://forkthisrecipe.com/api/kroger/callback` as its redirect URI,** and the Products and Cart APIs. The server names that address from `PUBLIC_URL`, and it must match exactly.
+- **The application at Kroger must have `https://forkthisrecipe.com/api/kroger/callback` as its redirect URI,** and the Products, Cart and Locations APIs. Without Locations, choosing a store answers that the stores could not be looked for, and the rest works. The server names that address from `PUBLIC_URL`, and it must match exactly.
 - **The owner enters the secret:** `pwsh -NoProfile -File scripts/set-key.ps1 Kroger`, which asks for it at a hidden prompt.
 
 Reading recipes with AI needs these. `GEMINI_API_KEY` and `ADMIN_EMAILS` are set (setting names read 2026-12-25) and the others are left at their defaults; `scripts/deploy.sh` does not check them.
@@ -95,6 +95,8 @@ Reading recipes with AI needs these. `GEMINI_API_KEY` and `ADMIN_EMAILS` are set
 | `BETA_USES_PER_DAY`   | 20 unless set.                                                                                                                                   |
 | `FREE_USES_PER_MONTH` | 5 unless set.                                                                                                                                    |
 | `SITE_USES_PER_DAY`   | 300 unless set. For everybody but admins together.                                                                                               |
+
+**Google allows the site 200 searches a day.** In the Google Cloud console, project "ForkThisRecipe", Quotas & System Limits, "GenerateContent requests per day with Search functionality enabled (paid tier)" is 200 for the model gemini-3, where the default is 1,500. The owner had it lowered on 2026-12-28, and it was read on the page that day. The quota's name counts requests with search enabled, while Google bills for each search query, and one request can make several. The two are not the same count, and which of them the quota counts has not been tried.
 
 **The owner enters the key:** `pwsh -NoProfile -File scripts/set-key.ps1 Gemini`, which asks for it at a hidden prompt.
 

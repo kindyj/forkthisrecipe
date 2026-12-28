@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { checkReferences } from './check-references.ts';
+import { MISTAKE_REPORTS } from './mistake-reports/migration.ts';
 import type { Database } from './ports/index.ts';
 
 const ACCOUNTS_AND_HOUSEHOLDS = `
@@ -256,42 +258,94 @@ const KROGER_TRIPS = `
   ) STRICT;
 `;
 
+/** Pickup or delivery, for the ten minutes of a trip. Null is a trip whose page did not ask. */
+const KROGER_TRIP_MODALITY = `
+  ALTER TABLE kroger_trips ADD COLUMN modality TEXT CHECK (modality IN ('PICKUP', 'DELIVERY'));
+`;
+
 /**
- * A household's report that a source was read wrong, one for each mistake, kept with its recipe.
- * `mistake_key` is the same for two reports of the same mistake. `ai_uses` is made again for one more
- * kind, and to say which uses count for the site and not for the member who asked.
+ * A recipe read from pictures never has a source, and so no public page: the rule is on the column.
+ * `where_from` is what a member said of where such a recipe is from. `ai_uses` is made again, as it
+ * was but for one more kind, because the rule on a column cannot be changed in place.
  */
-const MISTAKE_REPORTS = `
-  CREATE TABLE mistake_reports (
-    household_id TEXT NOT NULL,
-    id TEXT NOT NULL,
-    recipe_id TEXT NOT NULL,
-    mistake_key TEXT NOT NULL,
-    outcome TEXT NOT NULL CHECK (outcome IN ('confirmed', 'not_confirmed', 'not_read')),
-    reported_at_ms INTEGER NOT NULL,
-    reported_by_member_id TEXT REFERENCES members (id) ON DELETE SET NULL,
-    PRIMARY KEY (household_id, id),
-    UNIQUE (household_id, recipe_id, mistake_key),
-    FOREIGN KEY (household_id, recipe_id) REFERENCES recipes (household_id, id) ON DELETE CASCADE
-  ) STRICT;
-  CREATE INDEX mistake_reports_by_mistake ON mistake_reports (mistake_key);
-  CREATE INDEX mistake_reports_by_member ON mistake_reports (reported_by_member_id);
+const RECIPES_FROM_PICTURES = `
+  ALTER TABLE recipes ADD COLUMN is_from_pictures INTEGER NOT NULL DEFAULT 0
+    CHECK (is_from_pictures = 0 OR (is_from_pictures = 1 AND source_id IS NULL));
+  ALTER TABLE recipes ADD COLUMN where_from TEXT
+    CHECK (where_from IS NULL OR is_from_pictures = 1);
 
   CREATE TABLE new_ai_uses (
     id TEXT PRIMARY KEY,
     member_id TEXT REFERENCES members (id) ON DELETE SET NULL,
     tier TEXT NOT NULL CHECK (tier IN ('admin', 'beta', 'free')),
-    kind TEXT NOT NULL CHECK (kind IN ('link', 'text', 'cooking', 'check', 'report')),
+    kind TEXT NOT NULL CHECK (kind IN ('link', 'text', 'pictures', 'cooking', 'check')),
     used_at_ms INTEGER NOT NULL,
     model_id TEXT,
     input_tokens INTEGER,
-    output_tokens INTEGER,
-    is_site_only INTEGER NOT NULL DEFAULT 0 CHECK (is_site_only IN (0, 1))
+    output_tokens INTEGER
   ) STRICT;
   INSERT INTO new_ai_uses (id, member_id, tier, kind, used_at_ms, model_id, input_tokens,
       output_tokens)
     SELECT id, member_id, tier, kind, used_at_ms, model_id, input_tokens, output_tokens
     FROM ai_uses;
+  DROP TABLE ai_uses;
+  ALTER TABLE new_ai_uses RENAME TO ai_uses;
+  CREATE INDEX ai_uses_by_member ON ai_uses (member_id, used_at_ms);
+  CREATE INDEX ai_uses_by_time ON ai_uses (used_at_ms);
+`;
+
+/**
+ * A recreation belongs to the site and says nothing of who asked for it. `recreation_names` leads to
+ * it from its proper name and from the one it was asked for by, and a removed one has none. `recreation_writings` counts what the AI
+ * was asked to write. A recipe is from a source, from pictures or from a recreation, never from two.
+ * `ai_uses` is made again, as it was but for one more kind, because the rule on a column cannot be
+ * changed in place.
+ */
+const RECREATIONS = `
+  CREATE TABLE recreations (
+    id TEXT PRIMARY KEY,
+    maker_name TEXT,
+    dish_name TEXT NOT NULL,
+    content TEXT,
+    is_removed INTEGER NOT NULL DEFAULT 0 CHECK (is_removed IN (0, 1)),
+    created_at_ms INTEGER NOT NULL,
+    CHECK ((content IS NULL) = (is_removed = 1))
+  ) STRICT;
+
+  CREATE TABLE recreation_names (
+    name_key TEXT PRIMARY KEY,
+    recreation_id TEXT NOT NULL REFERENCES recreations (id) ON DELETE CASCADE,
+    is_proper INTEGER NOT NULL CHECK (is_proper IN (0, 1))
+  ) STRICT;
+  CREATE INDEX recreation_names_by_recreation ON recreation_names (recreation_id);
+
+  CREATE TABLE recreation_writings (
+    id TEXT PRIMARY KEY,
+    member_id TEXT REFERENCES members (id) ON DELETE SET NULL,
+    has_search INTEGER NOT NULL CHECK (has_search IN (0, 1)),
+    queries_count INTEGER,
+    asked_at_ms INTEGER NOT NULL
+  ) STRICT;
+  CREATE INDEX recreation_writings_by_member ON recreation_writings (member_id);
+  CREATE INDEX recreation_writings_by_time ON recreation_writings (asked_at_ms);
+
+  ALTER TABLE recipes ADD COLUMN recreation_id TEXT REFERENCES recreations (id) ON DELETE SET NULL
+    CHECK (recreation_id IS NULL OR (source_id IS NULL AND is_from_pictures = 0));
+  CREATE UNIQUE INDEX recipes_by_household_recreation ON recipes (household_id, recreation_id);
+  CREATE INDEX recipes_by_recreation ON recipes (recreation_id);
+
+  CREATE TABLE new_ai_uses (
+    id TEXT PRIMARY KEY,
+    member_id TEXT REFERENCES members (id) ON DELETE SET NULL,
+    tier TEXT NOT NULL CHECK (tier IN ('admin', 'beta', 'free')),
+    kind TEXT NOT NULL CHECK (kind IN ('link', 'text', 'pictures', 'recreation', 'cooking', 'check')),
+    used_at_ms INTEGER NOT NULL,
+    model_id TEXT,
+    input_tokens INTEGER,
+    output_tokens INTEGER,
+    is_free INTEGER NOT NULL DEFAULT 0 CHECK (is_free IN (0, 1))
+  ) STRICT;
+  INSERT INTO new_ai_uses SELECT *, 0 FROM ai_uses;
   DROP TABLE ai_uses;
   ALTER TABLE new_ai_uses RENAME TO ai_uses;
   CREATE INDEX ai_uses_by_member ON ai_uses (member_id, used_at_ms);
@@ -306,6 +360,11 @@ export const MIGRATIONS = [
   VERSION_CHECKS,
   VERSIONS_MADE_FROM,
   KROGER_TRIPS,
+  KROGER_TRIP_MODALITY,
+  RECIPES_FROM_PICTURES,
+  RECREATIONS,
+  `ALTER TABLE ai_uses ADD COLUMN is_given_back INTEGER NOT NULL DEFAULT 0
+    CHECK (is_given_back IN (0, 1))`,
   MISTAKE_REPORTS,
 ];
 
@@ -332,12 +391,4 @@ export function migrate(database: Database, migrations = MIGRATIONS): void {
   } finally {
     database.exec('PRAGMA foreign_keys = ON');
   }
-}
-
-/** Does by hand what SQLite does while foreign keys are on. */
-function checkReferences(database: Database, version: number): void {
-  const tables = new Set(database.all('PRAGMA foreign_key_check').map(({ table }) => table));
-  if (tables.size === 0) return;
-  const names = [...tables].join(', ');
-  throw new Error(`Migration ${version} leaves rows in ${names} that refer to nothing.`);
 }

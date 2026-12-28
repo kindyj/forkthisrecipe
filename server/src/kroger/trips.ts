@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 
 import {
   krogerItemSchema,
+  krogerModalitySchema,
   startKrogerTripRequestSchema,
   type KrogerItem,
   type StartKrogerTripRequest,
@@ -15,6 +16,7 @@ import { parseBody } from '../reply-error.ts';
 const tripRowSchema = z.object({
   code_verifier: z.string(),
   items: z.string().transform((items) => z.array(krogerItemSchema).parse(JSON.parse(items))),
+  modality: krogerModalitySchema.nullable(),
   recipe_id: z.string(),
   expires_at_ms: z.int(),
 });
@@ -33,7 +35,7 @@ interface NewTrip extends StartKrogerTripRequest {
  */
 export function startTrip(
   database: Database,
-  { member_id, household_id, recipe_id, items, returns_to, now_ms }: NewTrip,
+  { member_id, household_id, recipe_id, items, modality, returns_to, now_ms }: NewTrip,
 ): { state: string; code_verifier: string } {
   const { token: state, token_hash, expires_at_ms } = createToken('kroger_trip', now_ms);
   const code_verifier = randomBytes(32).toString('base64url');
@@ -45,9 +47,9 @@ export function startTrip(
     );
     database.run(
       `INSERT INTO kroger_trips (state_hash, member_id, household_id, code_verifier, items,
-         recipe_id, returns_to, expires_at_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+         recipe_id, returns_to, expires_at_ms, modality) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ...[token_hash, member_id, household_id, code_verifier, kept_items],
-      ...[recipe_id, returns_to, expires_at_ms],
+      ...[recipe_id, returns_to, expires_at_ms, modality ?? null],
     );
   });
   return { state, code_verifier };
@@ -82,7 +84,7 @@ export function takeTrip(
   return database.transaction(() => {
     const row = database.get(
       `DELETE FROM kroger_trips WHERE state_hash = ? AND member_id = ? AND household_id = ?
-       RETURNING code_verifier, items, recipe_id, expires_at_ms`,
+       RETURNING code_verifier, items, modality, recipe_id, expires_at_ms`,
       ...[hashToken(state), member_id, household_id],
     );
     if (row) countFinish();

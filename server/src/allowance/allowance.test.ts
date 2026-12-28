@@ -54,7 +54,7 @@ test('a free member has five uses a calendar month', async (t) => {
   assert.equal(refused.headers.get('retry-after'), String((FEBRUARY_1_MS - now_ms) / 1000));
   assert.deepEqual(await refused.json(), {
     error:
-      'You have used your 5 AI uses for this month. More are available from 2026-02-01 at 00:00 UTC. You can still type recipes in.',
+      'You have used your 5 imports for this month. More are available from 2026-02-01 at 00:00 UTC. You can still type recipes in.',
   });
   assert.equal(server.recipe_ai.asked.length, 5);
 
@@ -72,7 +72,7 @@ test('a beta tester has uses for each day, counted apart from the free ones', as
 
   await pasteTimes(ada, 2);
 
-  assert.match(await refusalOf(paste(ada), 429), /your 2 AI uses for today.*2026-01-03 at 00:00/);
+  assert.match(await refusalOf(paste(ada), 429), /your 2 imports for today.*2026-01-03 at 00:00/);
   assert.deepEqual(await allowanceOf(ada), {
     tier: 'beta',
     uses_allowed: 2,
@@ -127,7 +127,12 @@ test('a use is kept with what it cost, and outlives the account without its name
   const used_at_ms = server.clock.now().getTime();
   const { model_id, input_tokens, output_tokens } = SPEND;
   const cost = { kind: 'text', tier: 'free', used_at_ms, model_id, input_tokens, output_tokens };
-  assert.deepEqual(use, { ...cost, id: use?.id, member_id: ada.id, is_site_only: 0 });
+  assert.deepEqual(use, {
+    ...{ ...cost, id: use?.id, member_id: ada.id },
+    is_free: 0,
+    is_given_back: 0,
+    is_site_only: 0,
+  });
 
   await ada.api('DELETE', '/account');
 
@@ -153,7 +158,10 @@ test('a use that was sent may have been paid for, so it is counted', async (t) =
   server.recipe_ai.read = async () => {
     throw new AiSentError('its answer could not be read', SPEND);
   };
-  assert.match(await refusalOf(paste(ada), 503), /could not read that just now/);
+  assert.match(
+    await refusalOf(paste(ada), 503),
+    /could not read that just now.*type the recipe in\.$/,
+  );
 
   server.recipe_ai.read = async () => ({ kind: 'not_a_recipe', spend: SPEND });
   assert.match(await refusalOf(paste(ada), 422), /No recipe was found there/);

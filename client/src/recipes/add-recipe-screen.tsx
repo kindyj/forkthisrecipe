@@ -1,24 +1,19 @@
-import type { Recipe } from '@forkthisrecipe/shared';
+import {
+  MAX_WHERE_FROM_LENGTH,
+  recreateDishRequestSchema,
+  type Recipe,
+  type RecreatedRecipe,
+} from '@forkthisrecipe/shared';
 import { useRouter } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 
-import { AllowanceLine, useAllowance } from '@/allowance';
 import { EMPTY_DRAFT, RecipeForm } from '@/recipe-content';
 import { useServices } from '@/services';
-import {
-  Actions,
-  Button,
-  ChoiceRow,
-  Page,
-  Problem,
-  Quiet,
-  ShownError,
-  Status,
-  TextField,
-  useIsOpen,
-  useMadeId,
-  useSend,
-} from '@/ui';
+import { ChoiceRow, Page, Quiet, ShownError, TextField, useIsOpen, useMadeId, useSend } from '@/ui';
+import { DishField } from './dish-field';
+import { ImportForm } from './import-form';
+import { PicturesField } from './pictures-field';
+import { useChosenPictures } from './use-chosen-pictures';
 
 const TITLE = 'Add a recipe';
 const WAY_BACK = { href: '/', label: 'Recipe box' } as const;
@@ -26,27 +21,49 @@ const WAY_BACK = { href: '/', label: 'Recipe box' } as const;
 const WAYS = [
   { value: 'link', label: 'Paste a link' },
   { value: 'text', label: 'Paste text' },
+  { value: 'pictures', label: 'Use pictures' },
+  { value: 'dish', label: 'Name a dish' },
   { value: 'typed', label: 'Type it in' },
 ] as const;
 type Way = (typeof WAYS)[number]['value'];
 
-/** Three ways in. What was typed for one is still there after looking at another. */
+/** Five ways in. What was typed for one is still there after looking at another. */
 export function AddRecipeScreen() {
-  const { api } = useServices();
+  const { api, session, web_searches } = useServices();
   const router = useRouter();
   const makeId = useMadeId();
   const isOpen = useIsOpen();
   const [way, setWay] = useState<Way>('link');
   const [link, setLink] = useState('');
   const [text, setText] = useState('');
+  const [dish_text, setDishText] = useState('');
+  const [where_from, setWhereFrom] = useState('');
   const [draft, setDraft] = useState(EMPTY_DRAFT);
+  const sending = useSend();
+  const { is_sending, forgetProblem } = sending;
+  const chosen = useChosenPictures({ onChange: forgetProblem });
+
+  /** What went wrong with the last thing sent is no longer about what is on the screen. */
+  const change =
+    <Value,>(set: (value: Value) => void) =>
+    (value: Value) => {
+      forgetProblem();
+      set(value);
+    };
 
   /** The form is replaced, so that going back from the recipe leads to the box. */
   const openRecipe = ({ id }: Recipe) => {
     if (isOpen()) router.replace(`/recipes/${id}`);
   };
+  /** What was searched for is shown with the recipe, in the session that asked and only now. */
+  const openRecreated = async (send: () => Promise<RecreatedRecipe>) => {
+    const token = session.getToken();
+    const { web_search, ...recipe } = await send();
+    if (web_search && session.getToken() === token) web_searches.remember(recipe.id, web_search);
+    openRecipe(recipe);
+  };
   const choice = (
-    <ChoiceRow label="How do you have it?" choices={WAYS} value={way} onChoose={setWay} />
+    <ChoiceRow label="How do you have it?" choices={WAYS} value={way} onChoose={change(setWay)} />
   );
 
   if (way === 'typed') {
@@ -75,6 +92,7 @@ export function AddRecipeScreen() {
         <ImportForm
           key="link"
           choice={choice}
+          sending={sending}
           field={
             <TextField
               label="Link"
@@ -83,7 +101,7 @@ export function AddRecipeScreen() {
               autoCorrect={false}
               inputMode="url"
               value={link}
-              onChangeText={setLink}
+              onChangeText={change(setLink)}
             />
           }
           about="A recipe from a link also gets a public page here, with credit to its creator. What you change stays in your household."
@@ -93,17 +111,76 @@ export function AddRecipeScreen() {
             openRecipe(await api.importRecipe({ id: makeId({ url }), url }));
           }}
         />
+      ) : way === 'pictures' ? (
+        <ImportForm
+          key="pictures"
+          choice={choice}
+          sending={sending}
+          field={
+            <>
+              <PicturesField chosen={chosen} is_sending={is_sending} />
+              <TextField
+                label="Where it is from (optional)"
+                hint="For a written recipe: a book or a person, for example. It is shown with the recipe."
+                maxLength={MAX_WHERE_FROM_LENGTH}
+                value={where_from}
+                editable={!is_sending}
+                onChangeText={change(setWhereFrom)}
+              />
+            </>
+          }
+          about="The pictures are used to read the recipe and are not kept on our server. A written recipe is for your household only and gets no public page. If they show a dish instead, the AI writes its own recipe for something like it, and that one gets a public page."
+          not_ready_words={
+            chosen.is_opening
+              ? 'You can have the recipe read once the pictures are open.'
+              : undefined
+          }
+          waiting_words="Sending the pictures and reading the recipe. This can take two minutes. Keep this page open."
+          onSubmit={async () => {
+            const { pictures } = chosen;
+            chosen.forgetProblem();
+            if (pictures.length === 0) throw new ShownError('Take or choose a picture first.');
+            const id = makeId({ picture_ids: pictures.map((picture) => picture.id), where_from });
+            const jpegs = pictures.map(({ jpeg_base64 }) => jpeg_base64);
+            const sent = { id, pictures: jpegs, where_from, may_recreate_dish: true };
+            await openRecreated(() => api.readPictures(sent));
+          }}
+        />
+      ) : way === 'dish' ? (
+        <ImportForm
+          key="dish"
+          choice={choice}
+          sending={sending}
+          field={(submit) => (
+            <DishField
+              value={dish_text}
+              is_sending={is_sending}
+              onChange={change(setDishText)}
+              onSubmit={submit}
+            />
+          )}
+          use_words="Having a recipe written uses one import, even if no recipe comes of it. A dish your household already has usually uses none."
+          about="The AI writes its own recipe for something like the dish, and may search the web for it. It gets a public page here, and whoever asks for the same dish is given it too. What you change stays in your household."
+          submit_label="Write a recipe"
+          waiting_words="Finding out about the dish and writing a recipe. This can take two minutes. Keep this page open."
+          onSubmit={async () => {
+            const named = readDish(dish_text);
+            const sent = { id: makeId({ named }), dish_text: named };
+            await openRecreated(() => api.recreateDish(sent));
+          }}
+        />
       ) : (
         <ImportForm
           key="text"
           choice={choice}
+          sending={sending}
           field={
             <TextField
               label="The recipe"
               hint="Copy it from anywhere. It does not have to be tidy."
               multiline
               value={text}
-              onChangeText={setText}
+              onChangeText={change(setText)}
             />
           }
           waiting_words="Reading the recipe. This can take a minute. Keep this page open."
@@ -117,48 +194,6 @@ export function AddRecipeScreen() {
   );
 }
 
-interface ImportFormProps {
-  choice: ReactNode;
-  field: ReactNode;
-  /** What else to know before sending. */
-  about?: string;
-  waiting_words: string;
-  onSubmit: () => Promise<void>;
-}
-
-/** One of the two ways that have the recipe read, which counts as an import. */
-function ImportForm({ choice, field, about, waiting_words, onSubmit }: ImportFormProps) {
-  const { allowance, reload } = useAllowance();
-  const { is_sending, problem, send } = useSend();
-
-  const submit = () =>
-    send(async () => {
-      try {
-        await onSubmit();
-      } catch (error) {
-        // One that found no recipe may have counted all the same.
-        void reload();
-        throw error;
-      }
-    });
-  return (
-    <>
-      {/* Looking at another way would hide what became of this one. */}
-      {!is_sending && choice}
-      {field}
-      <Quiet>Reading a recipe uses one import.</Quiet>
-      <AllowanceLine allowance={allowance} />
-      {about && <Quiet>{about}</Quiet>}
-      <Quiet>Google’s Gemini AI reads what you submit here.</Quiet>
-      <Status words={is_sending ? waiting_words : undefined} />
-      <Problem words={problem} />
-      <Actions>
-        <Button label="Read the recipe" is_disabled={is_sending} onPress={() => void submit()} />
-      </Actions>
-    </>
-  );
-}
-
 function readTyped(typed: string, max_length: number, missing_words: string): string {
   const words = typed.trim();
   if (!words) throw new ShownError(missing_words);
@@ -166,4 +201,18 @@ function readTyped(typed: string, max_length: number, missing_words: string): st
     throw new ShownError(`That is too long. It can have ${max_length} characters.`);
   }
   return words;
+}
+
+/** The name of a dish, told apart from a recipe that was pasted in its place. */
+function readDish(typed: string): string {
+  const { dish_text } = recreateDishRequestSchema.shape;
+  const read = dish_text.safeParse(typed);
+  if (read.success) return read.data;
+  const is_more =
+    /\S\s*[\r\n]\s*\S/.test(typed) || read.error.issues.some(({ code }) => code === 'too_big');
+  throw new ShownError(
+    is_more
+      ? 'That is more than a name. If it is the recipe, put it under “Paste text”.'
+      : 'Type the name of a dish first.',
+  );
 }

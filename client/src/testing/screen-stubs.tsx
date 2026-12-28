@@ -2,17 +2,20 @@
  * Stands in, under tsconfig.test.json, for the packages a screen imports that only run inside an
  * app. React Native itself is replaced there by `react-native.tsx`.
  */
+import assert from 'node:assert/strict';
+
 import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 
 interface LinkProps {
   href: string;
+  dismissTo?: boolean;
   children: ReactNode;
   'aria-current'?: 'page';
 }
 
-export function Link({ href, children, 'aria-current': current }: LinkProps) {
+export function Link({ href, dismissTo, children, 'aria-current': current }: LinkProps) {
   return (
-    <a href={href} aria-current={current}>
+    <a href={href} aria-current={current} data-dismiss-to={dismissTo}>
       {children}
     </a>
   );
@@ -24,6 +27,8 @@ export const router_stub = {
   /** The address of the screen that is open, without its parameters. */
   pathname: '/',
   visited: [] as string[],
+  /** How often the open screen has changed its own parameters. */
+  changes_count: 0,
   listeners: new Set<() => void>(),
   /** Whether the screen is the one shown, rather than behind another. */
   is_focused: true,
@@ -46,9 +51,10 @@ function subscribe(listener: () => void) {
   };
 }
 
+/** A new object on every render, as the router's own (expo-router 58.1) is. */
 export function useLocalSearchParams() {
   const getParams = () => router_stub.params;
-  return useSyncExternalStore(subscribe, getParams, getParams);
+  return { ...useSyncExternalStore(subscribe, getParams, getParams) };
 }
 
 export function usePathname() {
@@ -74,8 +80,13 @@ export function useFocusEffect(effect: () => void | (() => void)) {
 }
 
 const router = {
-  setParams: (params: Record<string, string | undefined>) =>
-    router_stub.setParams({ ...router_stub.params, ...params }),
+  /** The screen may be shown again before the router has changed them. */
+  setParams(params: Record<string, string | undefined>) {
+    router_stub.changes_count += 1;
+    // Without an end the test would never finish, and nothing would say which one it was.
+    assert.ok(router_stub.changes_count <= 20, 'the screen changes its parameters again and again');
+    queueMicrotask(() => router_stub.setParams({ ...router_stub.params, ...params }));
+  },
   push: (href: string) => router_stub.visited.push(`push ${href}`),
   dismissTo: (href: string) => router_stub.visited.push(`dismissTo ${href}`),
   replace: (href: string) => router_stub.visited.push(`replace ${href}`),

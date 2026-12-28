@@ -1,5 +1,8 @@
 import type { Browser } from './browser';
 
+/** Elements that search suggestions have no use for. An `svg` stays, which can be a logo. */
+const TAKEN_OUT = 'link, meta, base, template, iframe, object, embed, math, animate, set';
+
 /** The browser's globals are reached on each call: an iPhone app has none, and storage may refuse. */
 export const webBrowser: Browser = {
   get origin() {
@@ -20,5 +23,18 @@ export const webBrowser: Browser = {
     return new URLSearchParams(search);
   },
   leaveFor: (address) => window.location.assign(address),
+  withLinksApart(html) {
+    // A page that is only parsed loads nothing and runs nothing.
+    const page = new DOMParser().parseFromString(html, 'text/html');
+    for (const element of page.querySelectorAll(TAKEN_OUT)) element.remove();
+    for (const link of page.querySelectorAll('a, area')) {
+      if (!/^https:\/\//i.test(link.getAttribute('href') ?? '')) link.removeAttribute('href');
+      link.removeAttribute('xlink:href');
+      link.removeAttribute('ping');
+      link.setAttribute('target', '_blank');
+      link.setAttribute('rel', 'noopener noreferrer');
+    }
+    return page.head.innerHTML + page.body.innerHTML;
+  },
   copyText: async (text) => navigator.clipboard.writeText(text),
 };

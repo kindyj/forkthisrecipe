@@ -115,7 +115,7 @@ for (const { outcome, message, revise, free_uses_per_month = 5, uses, logged } o
   },
   {
     outcome: 'out_of_allowance',
-    message: /used your 0 AI uses.*2026-02-01 at 00:00 UTC/,
+    message: /used your 0 imports.*2026-02-01 at 00:00 UTC/,
     revise: async () => assert.fail('the AI was asked'),
     free_uses_per_month: 0,
     uses: 0,

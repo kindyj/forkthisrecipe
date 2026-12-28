@@ -2,7 +2,7 @@ import type { RecipeSummary } from '@forkthisrecipe/shared';
 import { useCallback } from 'react';
 
 import { VERDICT_WORDS } from '@/cookings';
-import { KrogerOutcomeWords } from '@/kroger';
+import { useReturnToRecreation } from '@/recreations';
 import { useServices } from '@/services';
 import { useReturnToSource } from '@/sources';
 import {
@@ -28,6 +28,7 @@ export function RecipeBoxScreen() {
   const { api } = useServices();
   const is_wide = useIsWide();
   useReturnToSource();
+  useReturnToRecreation();
   const readPage = useCallback(
     async (cursor?: string) => {
       const { recipes, next_cursor } = await api.listRecipes(cursor);
@@ -39,7 +40,6 @@ export function RecipeBoxScreen() {
 
   return (
     <Page title="Recipe box" wide_width="full">
-      <KrogerOutcomeWords />
       {problem && <LoadProblem words={problem} onRetry={() => void reload()} />}
       {!recipes && !problem && <Paragraph>One moment…</Paragraph>}
       {recipes?.length === 0 && (

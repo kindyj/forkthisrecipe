@@ -1,6 +1,7 @@
 import {
   KROGER_RETURN_PATH,
   type FinishKrogerTripRequest,
+  type KrogerOutcome,
   type KrogerTripEnd,
 } from '@forkthisrecipe/shared';
 import type { Request } from 'express';
@@ -42,6 +43,11 @@ export function returnAddress(
   return `${start}${KROGER_RETURN_PATH}${query}`;
 }
 
+/** What a trip ends with that added nothing, or of which nobody can tell. */
+const withoutItems = (outcome: Exclude<KrogerOutcome, 'added'>) => ({
+  ...{ outcome, items_count: null, modality: null },
+});
+
 /** Finishes a trip for the signed-in member who started it, once. */
 export function tripFinisher(options: FinishOptions) {
   const { database, clock, trip_finishes } = options;
@@ -55,10 +61,10 @@ export function tripFinisher(options: FinishOptions) {
       ...{ state, member_id, household_id, now_ms },
       countFinish: () => trip_finishes.add(member_id),
     });
-    if (!trip) return { outcome: 'expired', items_count: null, recipe_id: null };
+    if (!trip) return { ...withoutItems('expired'), recipe_id: null };
     const end =
       trip.expires_at_ms <= now_ms
-        ? ({ outcome: 'expired', items_count: null } as const)
+        ? withoutItems('expired')
         : await addItems(options, trip, brought);
     const { recipe_id } = trip;
     // Looked for only now, since it may have been removed while Kroger was asked.
@@ -72,13 +78,13 @@ export function tripFinisher(options: FinishOptions) {
 /** Uses the customer's token for this one request, and keeps it nowhere. */
 async function addItems(
   { kroger, cart_calls, redirect_uri, log_error }: FinishOptions,
-  { code_verifier, items }: Trip,
+  { code_verifier, items, modality }: Trip,
   { code, error: refusal }: Omit<FinishKrogerTripRequest, 'state'>,
 ): Promise<Omit<KrogerTripEnd, 'recipe_id'>> {
-  if (refusal === 'access_denied') return { outcome: 'declined', items_count: null };
+  if (refusal === 'access_denied') return withoutItems('declined');
   if (refusal !== undefined || code === undefined) {
     log_error(new Error(`Kroger sent a member back without a sign-in (${reasonOf(refusal)}).`));
-    return { outcome: 'sign_in_failed', items_count: null };
+    return withoutItems('sign_in_failed');
   }
 
   cart_calls.check(1);
@@ -88,19 +94,18 @@ async function addItems(
   } catch (error) {
     log_error(error);
   }
-  if (customer_token === undefined) return { outcome: 'sign_in_failed', items_count: null };
+  if (customer_token === undefined) return withoutItems('sign_in_failed');
 
   // Counted only now, so that a code Kroger does not take uses up nothing.
   cart_calls.add(1);
   try {
-    await kroger.addToCart(customer_token, items);
+    await kroger.addToCart(customer_token, { items, modality: modality ?? undefined });
   } catch (error) {
     log_error(error);
-    const outcome = error instanceof KrogerRefusedError ? 'not_added' : 'unsure';
-    return { outcome, items_count: null };
+    return withoutItems(error instanceof KrogerRefusedError ? 'not_added' : 'unsure');
   }
   const items_count = items.reduce((total, { quantity }) => total + quantity, 0);
-  return { outcome: 'added', items_count };
+  return { outcome: 'added', items_count, modality };
 }
 
 /** Such as `invalid_scope`. Anybody can write one, so only a word of that form is logged. */

@@ -9,6 +9,7 @@ import { ADAS_ITEM, standInKroger } from '../testing/kroger.ts';
 import { addMember, mailedToken, type TestMember } from '../testing/members.ts';
 import { MISSED, report } from '../testing/mistake-reports.ts';
 import { FINDINGS, PANCAKES } from '../testing/recipe-ports.ts';
+import { jpeg } from '../testing/pictures.ts';
 import { cook, importLink, PAGE_URL, typeRecipe } from '../testing/recipes.ts';
 import { householdTables } from '../testing/schema-walk.ts';
 import { startTestServer, type TestServer } from '../testing/test-server.ts';
@@ -34,6 +35,7 @@ const SEEDED_TEXTS = [
   'Ada family pancakes',
   'Ada used less salt',
   'Ada wants more milk',
+  'The book of Ada’s aunt',
   FINDINGS.summary,
   ADAS_ITEM.upc,
   'ada vanilla',
@@ -50,8 +52,12 @@ const SEEDS: Record<string, (neighbours: Neighbours) => Promise<unknown>> = {
     server.api('POST', '/password-reset', { body: { email: ada.email } }),
   invitations: ({ ada }) =>
     ada.api('POST', '/household/invitations', { email: 'invited@example.test' }),
-  // `startNeighbours` adds these three, since the paths in ROUTES name them.
-  recipes: async ({ recipe }) => recipe.id,
+  // `startNeighbours` adds a recipe, its version and its cooking, since the paths in ROUTES name them.
+  // A second one, since only a recipe read from pictures says where it is from.
+  recipes: ({ ada }) =>
+    ada.api('POST', '/recipes/from-pictures', {
+      ...{ id: randomUUID(), pictures: [jpeg()], where_from: 'The book of Ada’s aunt' },
+    }),
   recipe_versions: async ({ recipe }) => recipe.current_version.id,
   cookings: async ({ cooking_id }) => cooking_id,
   version_checks: ({ ada, recipe }) =>
@@ -121,6 +127,25 @@ const ROUTES: RouteCase[] = [
     body: ({ recipe }) => ({ id: recipe.id, text: 'Mix and fry.' }),
     status: 201,
   },
+  {
+    method: 'POST',
+    path: '/recipes/from-pictures',
+    body: ({ recipe }) => ({ id: recipe.id, pictures: [jpeg()] }),
+    status: 201,
+  },
+  {
+    method: 'POST',
+    path: '/recipes/from-dish',
+    body: ({ recipe }) => ({ id: recipe.id, dish_text: 'Omelette' }),
+    status: 201,
+  },
+  {
+    method: 'POST',
+    path: '/recipes/from-recreation',
+    // A recipe's id is no recreation's.
+    body: ({ recipe }) => ({ id: recipe.id, recreation_id: recipe.id }),
+    status: 404,
+  },
   { method: 'GET', path: '/recipes/:recipe_id', status: 404 },
   { method: 'DELETE', path: '/recipes/:recipe_id', status: 404 },
   { method: 'GET', path: '/recipes/:recipe_id/versions', status: 404 },
@@ -171,6 +196,12 @@ const ROUTES: RouteCase[] = [
   { method: 'GET', path: '/kroger/setup', status: 200 },
   {
     method: 'POST',
+    path: '/kroger/stores',
+    body: () => ({ zip_code: '45501' }),
+    status: 200,
+  },
+  {
+    method: 'POST',
     path: '/recipes/:recipe_id/versions/:version_id/kroger-products',
     status: 404,
   },
@@ -188,6 +219,7 @@ const ROUTES: RouteCase[] = [
     status: 200,
   },
   { method: 'GET', path: '/ai-allowance', status: 200 },
+  { method: 'DELETE', path: '/admin/recreations/:recipe_id', status: 403 },
   { method: 'GET', path: '/admin/beta-testers', status: 403 },
   {
     method: 'PUT',

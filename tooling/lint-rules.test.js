@@ -37,6 +37,7 @@ const FORBIDDEN = [
   ["export const reply = global.fetch('/');", PROPERTY],
   ["export const socket = new globalThis.WebSocket('/');", PROPERTY],
   ["export { fetch } from 'expo/fetch';", IMPORT],
+  ["export { File } from 'expo-file-system';", IMPORT],
   ["export { request } from 'node:http';", IMPORT],
   ["export { request } from 'node:https';", IMPORT],
   ["export { request } from 'https';", IMPORT],
@@ -130,6 +131,14 @@ const CLOCK_CODE = [
   'export const now = new Date();',
   'export const now = performance.now();',
 ];
+const FILES_CODE = [
+  "export { File } from 'expo-file-system';",
+  "export { File } from 'expo-file-system/next';",
+  "export { downloadAsync } from 'expo-file-system/legacy';",
+  "export { File } from 'expo-file-system/build/File';",
+  "export const files = import('expo-file-system');",
+  "export const files = import('expo-file-system/next');",
+];
 const SQLITE_CODE = [
   "export { DatabaseSync } from 'node:sqlite';",
   "export const sqlite = import('node:sqlite');",
@@ -140,6 +149,7 @@ const ALLOWED_CODE = [
   ['client/src/api/request.ts', NETWORK_CODE],
   ['server/src/testing/test-server.ts', NETWORK_CODE],
   ['client/src/device/system-device.ts', CLOCK_CODE],
+  ['client/src/pictures/phone-pictures.ts', FILES_CODE],
   ['server/src/ports/system-clock.ts', CLOCK_CODE],
   ['server/src/ports/sqlite-database.ts', SQLITE_CODE],
   ['server/src/ports/resend-mail.ts', NETWORK_CODE],
@@ -148,6 +158,7 @@ const ALLOWED_CODE = [
   ['server/src/ports/managed-identity.ts', NETWORK_CODE],
   // Neighbours of those files, which are let off nothing.
   ['client/src/device/device.ts', []],
+  ['client/src/pictures/web-pictures.ts', []],
   ['client/src/app/index.tsx', []],
   ['client/src/session.ts', []],
   ['server/src/api/routes.ts', []],
@@ -161,7 +172,7 @@ const ALLOWED_CODE = [
 
 for (const [path, allowed_code] of ALLOWED_CODE) {
   test(`${path} may use ${allowed_code.length ? 'what it wraps, and nothing else' : 'none of it'}`, async () => {
-    for (const code of [...NETWORK_CODE, ...CLOCK_CODE, ...SQLITE_CODE]) {
+    for (const code of [...NETWORK_CODE, ...FILES_CODE, ...CLOCK_CODE, ...SQLITE_CODE]) {
       const reported = await reportedRules(code, path);
       assert.equal(reported.length === 0, allowed_code.includes(code), code);
     }
@@ -172,4 +183,6 @@ test('allows a date made from a given instant, and a type from a network module'
   assert.deepEqual(await reportedRules('export const day = new Date(0);', FEATURE_FILE), []);
   const type_import = "import type { Server } from 'node:http';\nexport type Running = Server;";
   assert.deepEqual(await reportedRules(type_import, FEATURE_FILE), []);
+  const other_package = "export { File } from 'expo-file-system-other';";
+  assert.deepEqual(await reportedRules(other_package, FEATURE_FILE), []);
 });

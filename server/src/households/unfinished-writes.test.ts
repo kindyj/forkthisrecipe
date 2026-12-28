@@ -9,7 +9,8 @@ import { ADAS_ITEM, standInKroger } from '../testing/kroger.ts';
 import { EGGS, MISSED, rereadAs, send, withLines } from '../testing/mistake-reports.ts';
 import { PANCAKES } from '../testing/recipe-ports.ts';
 import { importLink, typeRecipe, VIDEO_URL } from '../testing/recipes.ts';
-import { startTestServer, type TestServer } from '../testing/test-server.ts';
+import { recreate } from '../testing/recreations.ts';
+import { startTestServer, TEST_ADMIN_EMAIL, type TestServer } from '../testing/test-server.ts';
 
 interface WriteCase {
   name: string;
@@ -178,6 +179,24 @@ const CASES: WriteCase[] = [
       await send(ada, recipe, MISSED);
       rereadAs(server, withLines(EGGS));
       return () => send(ada, recipe, MISSED);
+    },
+  },
+  {
+    name: 'saving a recreation',
+    failing_write: /^INSERT INTO recipe_versions/,
+    async prepare({ server, ada }) {
+      const recreation_id = await recreate(addMember(server, 'eve@example.test'), 'Omelette');
+      const body = { id: randomUUID(), recreation_id };
+      return () => ada.api('POST', '/recipes/from-recreation', body);
+    },
+  },
+  {
+    name: 'removing a recreation',
+    failing_write: /^DELETE FROM recreation_names/,
+    async prepare({ server, ada }) {
+      const recreation_id = await recreate(ada, 'Omelette');
+      const admin = addMember(server, TEST_ADMIN_EMAIL);
+      return () => admin.api('DELETE', `/admin/recreations/${recreation_id}`);
     },
   },
   {

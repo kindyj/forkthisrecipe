@@ -1,9 +1,9 @@
-import type { KrogerProduct } from '@forkthisrecipe/shared';
 import { z } from 'zod';
 
 import { readBoundedJson } from './bounded-body.ts';
 import type { Clock } from './clock.ts';
 import { KrogerRefusedError, type Kroger } from './kroger.ts';
+import { readProduct, readStore } from './kroger-readings.ts';
 import { failureName, type SendRequest } from './send-request.ts';
 
 // Fixed here, so that nothing the server reads can send a secret elsewhere.
@@ -13,6 +13,13 @@ const TIMEOUT_MS = 10_000;
 /** Each product comes with all its pictures, in several sizes. */
 const MAX_BYTES = 1024 * 1024;
 const PRODUCTS_FOR_EACH_TERM = 3;
+/**
+ * At a store some may be sold out or not sold the way the member wants, so there are more to pick
+ * from. Kroger gives up to 50, which makes a long answer of matches that fit the term less and less.
+ */
+const PRODUCTS_FOR_EACH_TERM_AT_STORE = 20;
+const STORES_FOR_EACH_ZIP_CODE = 20;
+const STORE_RADIUS_MILES = 25;
 /** A token is not used in its last minute, so that it does not end on its way. */
 const TOKEN_MARGIN_MS = 60_000;
 
@@ -31,13 +38,7 @@ const refusalSchema = z.union([
 ]);
 const customerTokenSchema = z.object({ access_token: z.string().min(1) });
 const appTokenSchema = customerTokenSchema.extend({ expires_in: z.number() });
-const productListSchema = z.object({ ['data']: z.array(z.unknown()) });
-const productSchema = z.object({
-  upc: z.string().regex(/^\d{1,14}$/),
-  description: z.string().min(1),
-  brand: z.string().nullish(),
-  items: z.array(z.object({ size: z.string().nullish() }).nullish()).nullish(),
-});
+const listSchema = z.object({ ['data']: z.array(z.unknown()) });
 
 /**
  * Reaches Kroger's public API over HTTPS. What it relies on, and where that was read, is in
@@ -97,6 +98,27 @@ export function krogerHttp({
     return untilEnded(signal, app_token_coming);
   }
 
+  /** What Kroger lists for a query, or undefined when it answers with one of the statuses refused. */
+  async function askForList(
+    path: string,
+    query: Record<string, string>,
+    { signal, refused_statuses }: { signal: AbortSignal; refused_statuses: number[] },
+  ): Promise<unknown[] | undefined> {
+    const authorization = `Bearer ${await appToken(signal)}`;
+    const headers = { authorization, accept: 'application/json' };
+    const response = await ask(`${API_URL}${path}?${new URLSearchParams(query)}`, {
+      headers,
+      signal,
+    });
+    if (refused_statuses.includes(response.status)) {
+      response.body?.cancel().catch(() => {});
+      return undefined;
+    }
+    if (response.status === 401) app_token = undefined;
+    if (!response.ok) throw answered(response.status, await refusalReason(response, signal));
+    return (await readAnswer(response, listSchema, signal)).data;
+  }
+
   return {
     signInAddress({ state, code_challenge, redirect_uri }) {
       const query = new URLSearchParams({
@@ -111,22 +133,27 @@ export function krogerHttp({
       return `${API_URL}/connect/oauth2/authorize?scope=cart.basic:write&${query}`;
     },
 
-    async findProducts(term, signal) {
-      const authorization = `Bearer ${await appToken(signal)}`;
-      const query = new URLSearchParams({
+    async findStores(zip_code, signal) {
+      const query = {
+        'filter.zipCode.near': zip_code,
+        'filter.radiusInMiles': String(STORE_RADIUS_MILES),
+        'filter.limit': String(STORES_FOR_EACH_ZIP_CODE),
+      };
+      const stores = await askForList('/locations', query, { signal, refused_statuses: [400] });
+      return (stores ?? []).flatMap(readStore);
+    },
+
+    async findProducts({ term, store_id }, signal) {
+      const has_store = store_id !== undefined;
+      const limit = has_store ? PRODUCTS_FOR_EACH_TERM_AT_STORE : PRODUCTS_FOR_EACH_TERM;
+      const query = {
         'filter.term': term,
-        'filter.limit': String(PRODUCTS_FOR_EACH_TERM),
-      });
-      const headers = { authorization, accept: 'application/json' };
-      const response = await ask(`${API_URL}/products?${query}`, { headers, signal });
-      if (response.status === 400) {
-        response.body?.cancel().catch(() => {});
-        return undefined;
-      }
-      if (response.status === 401) app_token = undefined;
-      if (!response.ok) throw answered(response.status, await refusalReason(response, signal));
-      const { ['data']: products } = await readAnswer(response, productListSchema, signal);
-      return products.flatMap(readProduct).slice(0, PRODUCTS_FOR_EACH_TERM);
+        'filter.limit': String(limit),
+        ...(has_store && { 'filter.locationId': store_id }),
+      };
+      const refused_statuses = has_store ? [400, 404] : [400];
+      const products = await askForList('/products', query, { signal, refused_statuses });
+      return products?.flatMap((product) => readProduct(product, { has_store })).slice(0, limit);
     },
 
     async exchangeCode(grant) {
@@ -140,7 +167,7 @@ export function krogerHttp({
       return (await readAnswer(response, customerTokenSchema, signal)).access_token;
     },
 
-    async addToCart(customer_token, items) {
+    async addToCart(customer_token, { items, modality }) {
       const signal = AbortSignal.timeout(TIMEOUT_MS);
       const response = await ask(`${API_URL}/cart/add`, {
         method: 'PUT',
@@ -148,21 +175,15 @@ export function krogerHttp({
           authorization: `Bearer ${customer_token}`,
           'content-type': 'application/json',
         },
-        body: JSON.stringify({ items }),
+        body: JSON.stringify({
+          items: items.map((item) => ({ ...item, ...(modality && { modality }) })),
+        }),
         signal,
       });
       if (!response.ok) throw answered(response.status, await refusalReason(response, signal));
       response.body?.cancel().catch(() => {});
     },
   };
-}
-
-/** One product as Kroger words it, or none when it cannot be added or named. */
-function readProduct(sent: unknown): KrogerProduct[] {
-  const product = productSchema.safeParse(sent).data;
-  if (!product) return [];
-  const { upc, description, brand, items } = product;
-  return [{ upc, description, brand: brand ?? null, size_text: items?.[0]?.size ?? null }];
 }
 
 /** Waits for work that others may be waiting for too, until `signal` ends the wait. */

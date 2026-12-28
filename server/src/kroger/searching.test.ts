@@ -1,13 +1,20 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
+import { inspect } from 'node:util';
 
 import { krogerProductsSchema, type RecipeContentInput } from '@forkthisrecipe/shared';
 
-import { FLOUR, standInKroger } from '../testing/kroger.ts';
+import {
+  EGGS_AT_STORE,
+  FLOUR,
+  FLOUR_AT_STORE,
+  MAIN_STREET,
+  standInKroger,
+} from '../testing/kroger.ts';
 import { addMember, type TestMember } from '../testing/members.ts';
 import { PANCAKES } from '../testing/recipe-ports.ts';
 import { refusalOf, typeRecipe } from '../testing/recipes.ts';
-import { startTestServer } from '../testing/test-server.ts';
+import { startTestServer, type TestServer } from '../testing/test-server.ts';
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -27,7 +34,17 @@ async function recipeOf(member: TestMember, count: number) {
 async function searchFor(member: TestMember, content: RecipeContentInput) {
   const { id, current_version } = await typeRecipe(member, { content });
   const path = `/recipes/${id}/versions/${current_version.id}/kroger-products`;
-  return () => member.api('POST', path);
+  return (body?: object) => member.api('POST', path, body);
+}
+
+/** Neither in a row nor in the log. */
+function assertNotKept({ database, logged_errors }: TestServer, secret: string) {
+  const tables = database.all("SELECT name FROM sqlite_schema WHERE type = 'table'");
+  for (const { name } of tables) {
+    const rows = JSON.stringify(database.all(`SELECT * FROM "${name}"`));
+    assert.ok(!rows.includes(secret), `${name} holds ${secret}`);
+  }
+  assert.ok(!inspect(logged_errors, { depth: null }).includes(secret));
 }
 
 const productsIn = async (response: Response) => {
@@ -49,7 +66,7 @@ test('says whether Kroger is set up, and has no other route while it is not', as
 
 test('looks for each ingredient by its name alone, and answers in the order of the recipe', async (t) => {
   const { kroger, server, ada } = await start(t);
-  kroger.findProducts = async (term) => {
+  kroger.findProducts = async ({ term }) => {
     kroger.terms.push(term);
     // The first answer comes last.
     if (term === 'flour') await new Promise((resolve) => setTimeout(resolve, 20));
@@ -89,10 +106,85 @@ test("a product keeps Kroger's own words, spaces and all", async (t) => {
   assert.deepEqual(ingredients[0]?.products, [FLOUR]);
 });
 
+test('with a store each product has what that store says of it, and the store is kept nowhere', async (t) => {
+  const { kroger, server, ada } = await start(t);
+  const search = await recipeOf(ada, 1);
+  const { ingredients, is_store_refused } = await productsIn(
+    await search({ store_id: MAIN_STREET.id }),
+  );
+  assert.deepEqual(ingredients[0]?.products, [FLOUR_AT_STORE]);
+  assert.equal(is_store_refused, false);
+  assert.deepEqual(kroger.store_ids, [MAIN_STREET.id]);
+  await search();
+  assert.deepEqual(kroger.store_ids, [MAIN_STREET.id, undefined]);
+  assertNotKept(server, MAIN_STREET.id);
+});
+
+test('all that Kroger found at a store is passed on, also what is sold out, for one term', async (t) => {
+  const { kroger, ada } = await start(t);
+  const search = await searchFor(ada, { ...PANCAKES, ingredients: [{ name: 'eggs' }] });
+  const { ingredients } = await productsIn(await search({ store_id: MAIN_STREET.id }));
+  assert.deepEqual(ingredients[0]?.products, EGGS_AT_STORE);
+  assert.deepEqual(kroger.terms, ['eggs']);
+});
+
+test('a store id not of the form Kroger gives is refused, and Kroger is not asked', async (t) => {
+  const { kroger, ada } = await start(t);
+  const search = await recipeOf(ada, 1);
+  for (const store_id of ['0140094', '014009430', '0140094&', 1400943, '']) {
+    assert.equal((await search({ store_id })).status, 400, String(store_id));
+  }
+  assert.deepEqual(kroger.terms, []);
+});
+
+test('a store Kroger does not know is told apart from names it does not take', async (t) => {
+  const { kroger, server, ada } = await start(t);
+  const search = await recipeOf(ada, 2);
+  const gone = await productsIn(await search({ store_id: '99999999' }));
+  assert.equal(gone.is_store_refused, true);
+  // A word every shop has, asked once the names had all been refused.
+  assert.deepEqual(kroger.terms, ['herb 1', 'herb 2', 'milk']);
+  assertNotKept(server, '99999999');
+  assert.match(String(server.logged_errors), /does not know the store/);
+
+  kroger.terms.length = 0;
+  kroger.findProducts = async ({ term }) => (term === 'milk' ? [FLOUR_AT_STORE] : undefined);
+  const odd_names = await productsIn(await search({ store_id: MAIN_STREET.id }));
+  assert.equal(odd_names.is_store_refused, false);
+  assert.equal((await productsIn(await search())).is_store_refused, false);
+});
+
+test('a name is cut to the eight words Kroger takes, and one too short is not looked for', async (t) => {
+  const { kroger, ada } = await start(t);
+  const names = [
+    '  one two  three four five six seven eight nine ten ',
+    'ox',
+    'egg',
+    'a  b',
+    '\u{1F9C0}\u{1F9C0}',
+  ];
+  const search = await searchFor(ada, {
+    ...PANCAKES,
+    ingredients: names.map((name) => ({ name })),
+  });
+  const { ingredients } = await productsIn(await search());
+  assert.deepEqual(kroger.terms, ['one two three four five six seven eight', 'egg', 'a b']);
+  assert.deepEqual(
+    ingredients.map(({ is_name_too_short, products }) => [is_name_too_short, products.length]),
+    [
+      [false, 1],
+      [true, 0],
+      [false, 1],
+      [false, 1],
+      [true, 0],
+    ],
+  );
+});
+
 test('looks for the first 40 ingredients, four at a time, and names the rest', async (t) => {
   const { kroger, ada } = await start(t);
   let [running, most_running] = [0, 0];
-  kroger.findProducts = async (term) => {
+  kroger.findProducts = async ({ term }) => {
     kroger.terms.push(term);
     running += 1;
     most_running = Math.max(most_running, running);
@@ -109,7 +201,7 @@ test('looks for the first 40 ingredients, four at a time, and names the rest', a
 
 test('a name Kroger does not take is an ingredient with no match, and is counted in the log', async (t) => {
   const { kroger, server, ada } = await start(t);
-  kroger.findProducts = async (term) => (term === 'herb 1' ? undefined : [FLOUR]);
+  kroger.findProducts = async ({ term }) => (term === 'herb 1' ? undefined : [FLOUR]);
   const { ingredients } = await productsIn(await (await recipeOf(ada, 2))());
   assert.deepEqual(
     ingredients.map(({ products }) => products.length),
@@ -122,7 +214,7 @@ test('a name Kroger does not take is an ingredient with no match, and is counted
 
 test('when Kroger fails nothing more is asked, and the answer says to try later', async (t) => {
   const { kroger, server, ada } = await start(t);
-  kroger.findProducts = async (term) => {
+  kroger.findProducts = async ({ term }) => {
     kroger.terms.push(term);
     if (term === 'herb 1') throw new Error('Kroger is down');
     await new Promise((resolve) => setImmediate(resolve));
@@ -150,7 +242,7 @@ test('all the searches for a recipe share one limit of 45 seconds', async (t) =>
     limits_ms.push(limit_ms);
     return ending.signal;
   });
-  kroger.findProducts = async (term, signal) => {
+  kroger.findProducts = async ({ term }, signal) => {
     kroger.terms.push(term);
     if (kroger.terms.length <= 2) return [FLOUR];
     if (kroger.terms.length === 6) setImmediate(() => ending.abort(new Error('time is up')));
@@ -185,7 +277,7 @@ test('a member has ten searches an hour, whatever address they come from', async
 test('the whole site stops well short of what Kroger allows in a day, until the next', async (t) => {
   const { kroger, server } = await start(t);
   // 112 searches of 40 are 4,480. The one after would pass 4,500.
-  let search = () => Promise.resolve(new Response());
+  let search: Awaited<ReturnType<typeof recipeOf>> = async () => new Response();
   for (let made = 0; made < 112; made += 1) {
     if (made % 10 === 0) {
       search = await recipeOf(addMember(server, `member-${made}@example.test`), 40);

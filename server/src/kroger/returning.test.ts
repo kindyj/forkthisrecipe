@@ -78,16 +78,27 @@ test('finishing a trip adds the items with the sign-in it brought back, and keep
   assert.deepEqual(await finishTrip(ada, { state, code }), {
     outcome: 'added',
     items_count: 3,
+    modality: null,
     recipe_id,
   });
 
-  assert.deepEqual(kroger.added, [{ customer_token: 'a-customer-token', items }]);
+  assert.deepEqual(kroger.added, [
+    { customer_token: 'a-customer-token', items, modality: undefined },
+  ]);
   const [{ code_verifier = '', ...grant } = {}] = kroger.grants;
   assert.deepEqual(grant, { code, redirect_uri });
   assert.match(code_verifier, /^[\w-]{43}$/);
   assert.equal(createHash('sha256').update(code_verifier).digest('base64url'), code_challenge);
   assert.deepEqual([tripsIn(server), server.logged_errors], [[], []]);
 });
+
+for (const modality of ['PICKUP', 'DELIVERY']) {
+  test(`the answer says that the items were added for ${modality}`, async (t) => {
+    const { ada, recipe_id } = await startWithKroger(t);
+    const { state } = await leaveForKroger(ada, recipe_id, { modality });
+    assert.equal((await finishTrip(ada, { state, code })).modality, modality);
+  });
+}
 
 test('a recipe removed during the trip is not named, and the items are added', async (t) => {
   const { kroger, ada, recipe_id } = await startWithKroger(t);
@@ -100,6 +111,7 @@ test('a recipe removed during the trip is not named, and the items are added', a
   assert.deepEqual(await finishTrip(ada, { state, code }), {
     outcome: 'added',
     items_count: 1,
+    modality: null,
     recipe_id: null,
   });
 });
@@ -173,7 +185,7 @@ for (const { name, brought = { code }, arrange = () => {}, outcome, logged } of 
 
     const end = await finishTrip(ada, { state, ...brought });
 
-    assert.deepEqual(end, { outcome, items_count: null, recipe_id });
+    assert.deepEqual(end, { outcome, items_count: null, modality: null, recipe_id });
     assert.deepEqual([kroger.added, tripsIn(server)], [[], []]);
     assert.equal(server.logged_errors.length, logged ? 1 : 0);
     if (logged) assert.match(String(server.logged_errors[0]), logged);

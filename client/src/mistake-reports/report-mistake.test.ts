@@ -99,11 +99,11 @@ test('while the AI reads the screen says so, and a second press sends nothing', 
 test('a refusal is shown, what was typed stays, and it is sent again under one id', async () => {
   const { server, text, press, type } = await openReport();
   const { report } = server.box;
-  server.box.report = async () => refusal(429, 'You have used your 5 AI uses for this month.');
+  server.box.report = async () => refusal(429, 'You have used your 5 imports for this month.');
   await press('An ingredient is missing');
   await type('Missing ingredient', 'eggs');
   await press('Send report');
-  assert.ok(text().includes('You have used your 5 AI uses for this month.'));
+  assert.ok(text().includes('You have used your 5 imports for this month.'));
   server.box.report = report;
   await press('Send report');
   assert.ok(text().includes('The shared recipe is corrected too.'));

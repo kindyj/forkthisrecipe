@@ -28,7 +28,15 @@
           "imageWidth": 76
         }
       ],
-      ["expo-secure-store", { "faceIDPermission": false }]
+      ["expo-secure-store", { "faceIDPermission": false }],
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "The camera takes pictures of a written recipe, such as a cookbook page, to add the recipe to your recipe box.",
+          "photosPermission": "You choose pictures of a written recipe, such as a cookbook page, to add the recipe to your recipe box.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

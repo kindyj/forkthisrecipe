@@ -1,5 +1,7 @@
 import {
+  addSpend,
   AiSentError,
+  NOTHING_ASKED,
   PageError,
   VideoTooLargeError,
   type AiSpend,
@@ -28,8 +30,6 @@ const BUSY_WAIT_SECS = 60;
 
 const TOO_LONG = 'its video is too long to watch';
 const NOT_FETCHED = 'its video could not be fetched';
-/** What a video cost that was fetched and never asked about. */
-const NOTHING_ASKED: AiSpend = { model_id: null, input_tokens: null, output_tokens: null };
 
 /** The words hold no recipe, and the video could not be watched. `refusal` is for the member. */
 export type UnwatchedOutcome = { kind: 'unwatched'; refusal: string; spend: AiSpend };
@@ -80,7 +80,7 @@ async function watch(
   recipe_ai: Ports['recipe_ai'],
   video: VideoFile,
   signal: AbortSignal,
-  spent?: AiSpend,
+  spent: AiSpend = NOTHING_ASKED,
 ): Promise<ReadOutcome> {
   try {
     const from_video = await recipe_ai.readVideoFile(video, signal);
@@ -130,15 +130,4 @@ function unwatched(
   // Nothing was asked, so nothing is counted.
   if (!from_words) throw new ReplyError(422, refusal);
   return { kind: 'unwatched', refusal, spend: from_words.spend };
-}
-
-function addSpend(first: AiSpend | undefined, second: AiSpend): AiSpend {
-  if (!first) return second;
-  const add = (one: number | null, other: number | null) =>
-    one === null && other === null ? null : (one ?? 0) + (other ?? 0);
-  return {
-    model_id: second.model_id ?? first.model_id,
-    input_tokens: add(first.input_tokens, second.input_tokens),
-    output_tokens: add(first.output_tokens, second.output_tokens),
-  };
 }

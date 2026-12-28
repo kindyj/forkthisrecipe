@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { setImmediate } from 'node:timers/promises';
 
 import { act, type ReactElement, type ReactNode } from 'react';
-import type { AppStateStatus } from 'react-native';
+import type { AppStateStatus, TextInputKeyPressEvent } from 'react-native';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 
@@ -10,6 +10,7 @@ import { createSession } from '@/auth';
 import { createServices, loadKept, ServicesContext, type Services } from '@/services';
 import type { Browser } from '@/browser';
 import type { NewBuild } from '@/install';
+import type { Pictures } from '@/pictures';
 import type { TextStorage } from '@/storage';
 import { findRow, isKeptInViewStyled, isStyled, keptInView, measuredAreas } from './arrangement';
 import { memoryStorage } from './memory-storage';
@@ -17,7 +18,8 @@ import { app_state_listeners, shown_buttons, shown_inputs, shown_window } from '
 import { recordedServer } from './recorded-server';
 import { stillDevice } from './still-device';
 import { router_stub } from './screen-stubs';
-import { smallContainer } from './small-document';
+import { focusedLabel, smallContainer } from './small-document';
+import { smallPictures } from './small-pictures';
 
 interface Opening {
   /** What follows the `#` in the address. */
@@ -36,6 +38,8 @@ interface Opening {
   server?: Pick<ReturnType<typeof recordedServer>, 'requests' | 'send'>;
   storage?: TextStorage;
   new_build?: NewBuild;
+  /** The device's camera and pictures. Without them it has none. */
+  pictures?: Pictures;
   /** Does what a screen before this one did. */
   prepare?: (services: Services) => void;
   /** The browser tab, whose address gives the screen its parameters. Without one it is the iPhone app. */
@@ -65,6 +69,7 @@ export async function openScreen(
     server = recordedServer(...replies),
     storage = memoryStorage(),
     new_build,
+    pictures = smallPictures(),
     prepare = () => {},
     browser,
     is_app_start = false,
@@ -81,6 +86,7 @@ export async function openScreen(
     base_url: 'https://example.test',
     storage,
     device,
+    pictures,
     browser,
     send,
     ...(new_build && { new_build }),
@@ -89,6 +95,7 @@ export async function openScreen(
   prepare(services);
   shown_window.setWidth(window_width);
   router_stub.visited.length = 0;
+  router_stub.changes_count = 0;
   router_stub.pathname = pathname;
   router_stub.setParams({
     ...params,
@@ -109,6 +116,21 @@ export async function openScreen(
     text: () => container.textContent,
     /** The links on the page now, and where they lead. */
     links: () => container.links,
+    /** What the link with these words was given, such as where it opens. */
+    attributesOf(label: string) {
+      const link = container.all.find(
+        ({ nodeName, textContent }) => nodeName === 'A' && textContent === label,
+      );
+      assert.ok(link, `a link labelled ${label}`);
+      return link.attributes;
+    },
+    /** The words of each heading on the page now. */
+    headings: () =>
+      container.all
+        .filter(({ nodeName }) => /^H[1-6]$/.test(nodeName))
+        .map(({ textContent }) => textContent),
+    /** The headings themselves. A screen reader says the new words only of one that was there before. */
+    headingElements: () => container.all.filter(({ nodeName }) => /^H[1-6]$/.test(nodeName)),
     /** Whether things that start with these words stand beside each other, in this order. */
     hasRow: (...starts: string[]) => findRow(container, starts) !== undefined,
     /** The words of each thing in the row that `hasRow` finds. */
@@ -143,6 +165,11 @@ export async function openScreen(
       container.all
         .filter(({ nodeName }) => nodeName === 'IMG')
         .map(({ attributes }) => ({ words: attributes.get('alt'), src: attributes.get('src') })),
+    /** How each picture is fitted into its place, where that is said. */
+    pictureFits: () =>
+      container.all
+        .filter(({ nodeName }) => nodeName === 'IMG')
+        .map(({ attributes }) => attributes.get('data-resize-mode')),
     /** The frames themselves. One that is made anew starts its page again. */
     frameElements: () => container.all.filter(({ nodeName }) => nodeName === 'IFRAME'),
     requests,
@@ -157,6 +184,9 @@ export async function openScreen(
     catchUp: () => settle(() => {}),
     /** The parameters the router holds now, and would write into the address. */
     params: () => Object.entries(router_stub.params).filter(([, held]) => held !== undefined),
+    /** Has the router show the same screen for another address. */
+    setParams: (new_params: Record<string, string>) =>
+      settle(() => router_stub.setParams(new_params)),
     /** What follows the `#` in the address now. */
     fragment: () => router_stub.params['#'],
     openFragment: (new_fragment: string) =>
@@ -166,10 +196,32 @@ export async function openScreen(
     field: findField,
     /** Whether a button with this label is on the page. */
     hasButton: (label: string) => findButton(label) !== undefined,
+    /** Whether that button takes no press now. `press` does not look: a press may be on its way. */
+    isDisabled(label: string) {
+      const button = findButton(label);
+      assert.ok(button, `a button labelled ${label}`);
+      return button.disabled === true;
+    },
+    /** The label of the control that has the keyboard's focus. */
+    focusedLabel,
     type(label: string, text: string) {
       const { onChangeText } = findField(label);
       assert.ok(onChangeText, `a field to type in labelled ${label}`);
       return settle(() => onChangeText(text));
+    },
+    /** Presses a key in a field, and says whether the screen kept it from the browser. */
+    async pressKey(label: string, nativeEvent: Partial<KeyboardEvent> & { key: string }) {
+      let is_kept = false;
+      const event = { nativeEvent, preventDefault: () => void (is_kept = true) };
+      const { onKeyPress } = findField(label);
+      await settle(() => onKeyPress?.(event as TextInputKeyPressEvent));
+      return is_kept;
+    },
+    /** The return key of an iPhone's keyboard, in a field that sends with it. */
+    submitField(label: string) {
+      const { onSubmitEditing } = findField(label);
+      assert.ok(onSubmitEditing, `a field that sends labelled ${label}`);
+      return settle(onSubmitEditing as () => void);
     },
     press(label: string) {
       const button = findButton(label);

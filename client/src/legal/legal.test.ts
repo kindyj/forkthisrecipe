@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-import { CONTACT_EMAIL, EFFECTIVE_DATE } from './document.ts';
+import { CONTACT_EMAIL } from './document.ts';
 import { LegalLinks, PrivacyScreen, TermsScreen } from './index.ts';
 import { PRIVACY_POLICY } from './privacy-text.ts';
 import { TERMS_OF_USE } from './terms-text.ts';
@@ -86,7 +86,7 @@ for (const { route, screen, component, words, headings } of PAGES) {
     assert.ok(page.includes(words.title));
     assert.ok(page.includes('run by Joshua Kindy, an individual in Michigan'));
     assert.ok(page.includes('Accounts are for people aged 18 or over.'));
-    assert.ok(page.includes(`In effect from ${EFFECTIVE_DATE}`));
+    assert.ok(page.includes('In effect from December 28, 2026'));
     assert.deepEqual(
       words.sections.map(({ heading }) => heading),
       headings,
@@ -119,11 +119,14 @@ test('the privacy policy names everything that is collected, and why', () => {
     'Your email address, and your password in scrambled form',
     'the number that identifies your Google account, which we store',
     'when each member joined, and the address of each person invited and who invited them',
-    'dates and times, your clock’s difference from UTC, verdicts and notes, and which member',
+    'dates and times, your clock’s difference from UTC, verdicts and notes, where you say a recipe is from, and which member',
     'the link, the original’s title, if it has one, its creator’s name and page, the recipe as rewritten by AI, with ingredients and amounts corrected as members reported them, and which member brought it in first',
     'Each mistake reported in a recipe from a link: what was reported, its outcome, when, and which member reported it',
+    'For a dish you name or show in a picture: the dish’s name, its maker’s name, and the recipe AI writes for it.',
     'The latest AI check of a version: its summary, its findings and when it was made',
-    'Each use of the AI: who, when, what kind, the allowance and model, and the amount of text or video',
+    'Each use of the AI: who, when, what kind, the allowance and model, the amount of text, pictures or video, and any web searches made for it.',
+    'The products you choose for a Kroger cart, whether they are for pickup or delivery, and which recipe they are for.',
+    'If you look for a Kroger store: the ZIP code you enter and the store you choose, which we pass to Kroger and do not store on our server.',
     'beta testers, which we may add before they sign up',
     'the reason, the time, and an email address if one is given',
     'codes for sign-ins and for the links we email',
@@ -137,12 +140,14 @@ test('the privacy policy names everything that is collected, and why', () => {
 test('the privacy policy names everybody who receives something, and what Google keeps', () => {
   const phrases = [
     ...['Google Gemini', 'YouTube API Services', 'Microsoft Azure', 'Cloudflare', 'Resend'],
-    'the video link, the text of the web page, or the words and the video file of an Instagram or Facebook post, when you bring in a link or report a mistake in a recipe from one; the text you paste',
+    'the video link, the text of the web page, or the words and the video file of an Instagram or Facebook post, when you bring in a link or report a mistake in a recipe from one; the text you paste; the name of a dish you type; the pictures you have a recipe read from',
+    'To write a recipe for a dish, Google may search the web for it.',
     'Facebook, if you bring in a Facebook link or report a mistake in a recipe from one: the link.',
     'Instagram, if you bring in an Instagram link or report a mistake in a recipe from one: the link.',
+    'Kroger: the names of a recipe’s ingredients, as searches, when you open the page for adding them to a Kroger cart, with the Kroger store you chose, if any; the ZIP code you enter to find a store; and the products you choose and whether they are for pickup or delivery, if you go on to add them, which go into your cart under your own Kroger sign-in. That page shows product pictures that your device loads from Kroger, so Kroger receives your IP address and your kind of browser or device, and may set cookies.',
     'a change note, that note and the recipe',
     'when you have a version checked, that version and an earlier one',
-    'anything you write in the text or note is sent',
+    'anything in the text, note or pictures is sent',
     'Google does not use this to improve its products',
     'for up to 55 days to detect abuse, and its staff may look at something that is flagged',
     'It may be held outside the United States',
@@ -159,6 +164,7 @@ test('the privacy policy says what is public', () => {
     'the recipe as rewritten by AI, with ingredients and amounts corrected as members reported them',
     'the original’s title, if it has one, its creator’s name and page, and the link itself',
     'does not show who brought it in, or your versions, cookings or notes',
+    'A recipe AI writes for a dish you name or show in a picture also gets a page that anybody can open, and is given to others who ask for that dish. It shows the recipe, the dish and its maker.',
   ];
   assertSays(PRIVACY_POLICY, phrases, 'Public recipe pages');
 });
@@ -169,6 +175,7 @@ test('the privacy policy names the cookies there may be and everything kept on t
     ...[
       'the code that keeps you signed in, and after you sign out, until our server confirms it',
       'dark or light',
+      'the Kroger store you choose, and your choice of pickup or delivery',
       'the website’s own files',
     ],
     ...['chose to save before signing in', 'three random codes'],
@@ -179,9 +186,12 @@ test('the privacy policy names the cookies there may be and everything kept on t
 test('the privacy policy says how long things are kept, and what outlives an account', () => {
   const kept = [
     'A sign-up link lasts 24 hours, a password-reset link 1 hour, an invitation 7 days and a sign-in 180 days',
-    'a removed one is hidden, not deleted',
-    'Text you paste: not stored by us',
+    'public recipe pages (a removed one is hidden, not deleted, except that a removed recipe AI wrote for a dish is deleted and only the dish’s and maker’s names are kept), removal requests',
+    'Text you paste, and pictures you have a recipe read from: not stored by us.',
+    'Of what you type to name a dish, we store only the dish’s name and its maker’s.',
+    'The ZIP code you enter and the Kroger store you choose: not stored on our server.',
     'at Resend: 30 days',
+    'The products you choose for a Kroger cart, whether they are for pickup or delivery, and which recipe they are for: until you come back from Kroger, signed in here. Otherwise they expire after 10 minutes, and are cleared by the time the next such request is made.',
     'Backups of everything we store, including what has since been deleted: about 120 days.',
   ];
   assertSays(PRIVACY_POLICY, kept, 'How long it is kept');
@@ -204,6 +214,7 @@ test('the privacy policy gives people in Europe their grounds and rights', () =>
     ...['to access', 'corrected or deleted', 'to restrict', 'a portable form'],
     'You have the right to object to our use of your information based on legitimate interests.',
     'to complain to your data protection authority',
+    'publish and credit recipes from links, publish recipes for dishes, and handle removal requests',
   ];
   assertSays(PRIVACY_POLICY, phrases, 'If you are in the EEA, the UK or Switzerland');
 });
@@ -211,6 +222,8 @@ test('the privacy policy gives people in Europe their grounds and rights', () =>
 test('the terms say what may be submitted, and how to send a copyright notice', () => {
   assertSays(TERMS_OF_USE, [
     'publish that recipe with a credit and a link to the original',
+    'For a dish you name or show in a picture, you also allow us to have AI write a recipe for it, publish it and give it to others. The public page is ours to run, and may stay if you leave.',
+    `use the button on it, or write to ${CONTACT_EMAIL} if it has none.`,
     'you also agree to YouTube’s Terms of Service',
     'only for people in countries where Google offers the Gemini API',
     ...['Digital Millennium Copyright Act', 'under penalty of perjury', 'A counter-notice goes to'],

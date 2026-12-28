@@ -7,7 +7,16 @@ import type { Kroger } from './kroger.ts';
 import type { LastBackup } from './last-backup.ts';
 import type { Mail } from './mail.ts';
 import type { Page, PageReader, PageVideo } from './page-reader.ts';
-import type { AiSpend, CheckOutcome, ReadOutcome, RecipeAi } from './recipe-ai.ts';
+import type {
+  AiSpend,
+  CheckOutcome,
+  DishOutcome,
+  PicturesOutcome,
+  ReadOutcome,
+  RecipeAi,
+  RecreationOutcome,
+  SeenInstead,
+} from './recipe-ai.ts';
 import type { Snapshot, Snapshots } from './snapshots.ts';
 import type { VideoFacts, VideoFactsReader } from './video-facts.ts';
 import type { VideoFile, VideoFiles } from './video-files.ts';
@@ -32,12 +41,13 @@ export { isWithinAny } from './host-names.ts';
 export { INSTAGRAM_HOSTS } from './instagram-page.ts';
 export { KrogerRefusedError } from './kroger.ts';
 export { PageError } from './page-reader.ts';
-export { AiNotSetUpError, AiSentError } from './recipe-ai.ts';
+export { addSpend, AiNotSetUpError, AiSentError, NOTHING_ASKED } from './recipe-ai.ts';
 export { VideoTooLargeError } from './video-files.ts';
 export type {
   AiSpend,
   BackupStore,
   CheckOutcome,
+  DishOutcome,
   Clock,
   Database,
   Google,
@@ -49,9 +59,12 @@ export type {
   Page,
   PageReader,
   PageVideo,
+  PicturesOutcome,
   ReadOutcome,
   RecipeAi,
+  RecreationOutcome,
   Row,
+  SeenInstead,
   Snapshot,
   Snapshots,
   VideoFacts,

@@ -1,30 +1,52 @@
-import type { KrogerProduct, KrogerProducts } from '@forkthisrecipe/shared';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import type { KrogerModality, KrogerProduct, KrogerProducts } from '@forkthisrecipe/shared';
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 
-import { useTheme } from '@/theme';
-import { Card, Subheading } from '@/ui';
+import { Button, Card, Quiet, Subheading } from '@/ui';
+import { atStoreWords, canGet, firstToGet, inOrderToShow, MODALITY_WORDS } from './at-store';
+import { Choice } from './choice';
+
+/** How many are shown until the member asks for the rest, whose pictures are not loaded before. */
+const SHOWN_AT_FIRST = 3;
 
 interface ProductChoiceProps {
   ingredient: KrogerProducts['ingredients'][number];
+  modality: KrogerModality;
   /** The product chosen, or null when the ingredient is left out. */
   chosen_upc: string | null;
   onChoose: (upc: string | null) => void;
 }
 
 /** The products found for one ingredient, of which one or none is chosen. */
-export function ProductChoice({ ingredient, chosen_upc, onChoose }: ProductChoiceProps) {
+export function ProductChoice({ ingredient, modality, chosen_upc, onChoose }: ProductChoiceProps) {
   const { quantity_text, name, products } = ingredient;
+  const chosen = products.find(({ upc }) => upc === chosen_upc);
+  const way = MODALITY_WORDS[modality];
+  const [is_all_shown, setIsAllShown] = useState(false);
+  const shown = inOrderToShow(products, modality).filter(
+    // One that is chosen stays in sight, wherever it is.
+    (product, index) => is_all_shown || index < SHOWN_AT_FIRST || product === chosen,
+  );
+  const more_words = is_all_shown ? 'fewer' : `${products.length - shown.length} more`;
+  const has_pictures = shown.some(({ picture_url }) => picture_url !== null);
   return (
     <Card>
       <Subheading>{[quantity_text, name].filter(Boolean).join(' ')}</Subheading>
+      {!chosen && !firstToGet(products, modality) && (
+        <Quiet>{`None of the products found is available for ${way} now, so none was chosen.`}</Quiet>
+      )}
+      {chosen && canGet(chosen, modality) === false && (
+        <Quiet>{`The product you chose is not available for ${way} now.`}</Quiet>
+      )}
       <View role="radiogroup" aria-label={name} style={styles.choices}>
-        {products.map((product, index) => (
+        {shown.map((product, index) => (
           <Choice
             key={index}
-            spoken_label={`${name}: ${productParts(product).join(', ')}`}
+            spoken_label={`${name}: ${productLines(product, modality).join(', ')}`}
             words={product.description}
             // Each in Kroger's own words, which its terms say may not be changed or shortened.
-            more_words={productParts(product).slice(1)}
+            more_words={productLines(product, modality).slice(1)}
+            picture_url={has_pictures ? product.picture_url : undefined}
             is_chosen={product.upc === chosen_upc}
             onPress={() => onChoose(product.upc)}
           />
@@ -36,56 +58,24 @@ export function ProductChoice({ ingredient, chosen_upc, onChoose }: ProductChoic
           onPress={() => onChoose(null)}
         />
       </View>
+      {(is_all_shown || shown.length < products.length) && (
+        <Button
+          label={`Show ${more_words}`}
+          spoken_label={`${name}: show ${more_words}`}
+          tone="plain"
+          onPress={() => setIsAllShown(!is_all_shown)}
+        />
+      )}
     </Card>
   );
 }
 
-const productParts = ({ description, brand, size_text }: KrogerProduct) =>
-  [description, brand, size_text].filter((part) => part !== null);
+const productLines = (
+  { description, brand, size_text, at_store }: KrogerProduct,
+  modality: KrogerModality,
+) => [
+  ...[description, brand, size_text].filter((part) => part !== null),
+  ...(at_store ? atStoreWords(at_store, modality) : []),
+];
 
-interface ChoiceProps {
-  spoken_label: string;
-  words: string;
-  more_words?: string[];
-  is_chosen: boolean;
-  onPress: () => void;
-}
-
-function Choice({ spoken_label, words, more_words = [], is_chosen, onPress }: ChoiceProps) {
-  const theme = useTheme();
-  const color = is_chosen ? theme.on_fill : theme.text;
-  return (
-    <Pressable
-      role="radio"
-      aria-checked={is_chosen}
-      accessibilityLabel={spoken_label}
-      onPress={onPress}
-      style={[
-        styles.choice,
-        { borderColor: is_chosen ? theme.lamp : theme.line },
-        { backgroundColor: is_chosen ? theme.lamp : 'transparent' },
-      ]}
-    >
-      <Text style={[styles.words, { color }]}>{words}</Text>
-      {more_words.map((more, index) => (
-        <Text key={index} style={[styles.more, { color }]}>
-          {more}
-        </Text>
-      ))}
-    </Pressable>
-  );
-}
-
-const styles = StyleSheet.create({
-  choices: { gap: 8 },
-  choice: {
-    minHeight: 52,
-    justifyContent: 'center',
-    borderWidth: 1,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  words: { fontSize: 18, lineHeight: 25, fontWeight: '600' },
-  more: { fontSize: 16, lineHeight: 23 },
-});
+const styles = StyleSheet.create({ choices: { gap: 8 } });
