@@ -90,11 +90,10 @@ function plainText(text: string): string {
   for (let round = 0; round < MAX_ROUNDS; round += 1) {
     const before = plain;
     plain = plain.replace(MARKDOWN_LINK, '$1');
-    plain = plain.replace(COMMENT, '');
     plain = plain.replace(ANGLED, (angled, name: string, rest: string) =>
       isTag(name, rest) ? '' : angled,
     );
-    for (const pattern of [TAG_START, ...LINKS]) plain = plain.replace(pattern, '');
+    for (const pattern of [COMMENT, TAG_START, ...LINKS]) plain = plain.replace(pattern, '');
     if (plain !== before) continue;
     // The dot after a link is not a step.
     return plain === seen || /[\p{L}\p{N}]/u.test(plain) ? plain.trim() : '';
