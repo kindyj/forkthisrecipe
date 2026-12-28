@@ -84,3 +84,20 @@ test('a refused deletion is forgotten when the question closes', async () => {
   assert.ok(text().includes('Delete this cooking?'));
   assert.ok(!text().includes('Something broke.'));
 });
+
+test('“Cancel” takes no press while the edit is out, and a refusal leaves the form open', async () => {
+  const server = smallServer();
+  const held = holdAnswers(server, 'PATCH');
+  const { text, press, isDisabled, catchUp } = await openList(server);
+  await press('Edit the cooking of January 2, 2026');
+  assert.ok(!isDisabled('Cancel'));
+  await press('Save');
+  assert.ok(isDisabled('Cancel'));
+
+  server.failure = () => refusal(500, 'Something broke.');
+  held.letGo();
+  await catchUp();
+  assert.ok(text().includes('Something broke.'));
+  assert.ok(text().includes('makes no new version'));
+  assert.ok(!isDisabled('Cancel'));
+});
