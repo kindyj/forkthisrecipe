@@ -6,9 +6,11 @@ import { createElement } from 'react';
 import {
   DESKTOP_WIDTH,
   handed_over,
+  holdAnswers,
   memoryStorage,
   offline,
   openScreen,
+  refusal,
   smallBrowser,
   smallServer,
   VIDEO,
@@ -78,6 +80,29 @@ test('asking for removal needs a reason, takes no address, and hides the page', 
     contact_email: null,
   });
   assert.ok(text().includes('This page is hidden now'));
+});
+
+test('“Keep it” takes no press while the removal is out, and a refusal is shown', async () => {
+  const server = smallServer();
+  server.box.sources.push(structuredClone(VIDEO));
+  const held = holdAnswers(server, 'POST');
+  const params = { source_id: VIDEO.source_id };
+  const { text, type, press, isDisabled, catchUp } = await openScreen(
+    createElement(PublicRecipeScreen),
+    { server, params },
+  );
+  await press('Ask for this page to be removed');
+  await type('Why should it be removed?', 'It is my recipe.');
+  assert.ok(!isDisabled('Keep it'));
+  await press('Remove this page');
+  assert.ok(isDisabled('Keep it'));
+
+  server.failure = () => refusal(500, 'Something broke.');
+  held.letGo();
+  await catchUp();
+  assert.ok(text().includes('Something broke.'));
+  assert.ok(text().includes('Ask for this page to be removed'));
+  assert.ok(!isDisabled('Keep it'));
 });
 
 test('a hidden or unknown source is not available, and no answer is said to be that', async () => {

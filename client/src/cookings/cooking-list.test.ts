@@ -71,3 +71,16 @@ test('“Keep it” takes no press while the deletion is out, and a refusal is s
   assert.ok(text().includes('Delete this cooking?'));
   assert.ok(!isDisabled('Keep it'));
 });
+
+test('a refused deletion is forgotten when the question closes', async () => {
+  const { text, press, server } = await openList();
+  await press('Delete the cooking of January 2, 2026');
+  server.failure = () => refusal(500, 'Something broke.');
+  await press('Delete it for good');
+  assert.ok(text().includes('Something broke.'));
+
+  await press('Keep it');
+  await press('Delete the cooking of January 2, 2026');
+  assert.ok(text().includes('Delete this cooking?'));
+  assert.ok(!text().includes('Something broke.'));
+});
