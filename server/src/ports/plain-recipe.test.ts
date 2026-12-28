@@ -72,6 +72,7 @@ for (const text of [
   'Use Dr. Pepper, A.1. sauce, J.J.Net or Dr.Oetker',
   'Bring crème.com/pot to heat',
   'See shop.community/a',
+  '* * *',
 ]) {
   test(`stays as it is: ${JSON.stringify(text)}`, () => {
     assert.equal(plainStep(text), text);
