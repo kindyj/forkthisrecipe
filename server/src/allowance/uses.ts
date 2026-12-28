@@ -63,6 +63,8 @@ interface UseOutcome {
   spend: AiSpend;
   /** Whether it takes none of the member's uses. */
   is_free?: boolean;
+  /** Whether it is given back to the member, though the AI was paid. */
+  is_given_back?: boolean;
 }
 
 /**
@@ -97,10 +99,14 @@ export async function useAi<Outcome extends UseOutcome>(
       ? afterUse({ allowance_limits }, member, failed)
       : failed;
   }
-  recordSpend(database, use_id, outcome.spend);
-  if (outcome.is_free && hasFreeLeft(database, member.id, now_ms)) {
-    database.run('UPDATE ai_uses SET is_free = 1 WHERE id = ?', use_id);
-  }
+  database.transaction(() => {
+    recordSpend(database, use_id, outcome.spend);
+    if (outcome.is_given_back) {
+      database.run('UPDATE ai_uses SET is_given_back = 1 WHERE id = ?', use_id);
+    } else if (outcome.is_free && hasFreeLeft(database, member.id, now_ms)) {
+      database.run('UPDATE ai_uses SET is_free = 1 WHERE id = ?', use_id);
+    }
+  });
   return outcome;
 }
 

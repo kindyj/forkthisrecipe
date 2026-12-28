@@ -48,8 +48,23 @@ The owner decided on issue #91 what this is to be: a member names a dish, such a
 - **Nothing for a dish the household has already.** The answer is the recipe it has, as with a link. That holds too when it turns out to be that dish only once its recipe was written.
 - **Nothing for a request that is sent again after its recipe was added.** The recipe has the request's id, so the AI is not asked. A request that was refused is a use each time it is sent, because the AI is asked each time and nothing remembers what was asked.
 - **5 a day of what the AI was asked for nothing,** for each member, and 200 for the whole site (`MAX_FREE_PER_DAY`). More than that are uses of who asks. Nobody is refused by it: the recipe comes all the same, and the uses left are one fewer. `ai_uses.is_free` marks the free ones, and they are not among the uses of the whole site.
-- **A refusal after the AI was asked is a use, and its words say so:** a dish that could not be identified, a text that names none, a recipe that the AI could not write, a limit on new dishes, or the want of a place. An admin, whose uses are not counted, is not told. The last two cannot come before the question which dish is meant, because a dish that the site has is given while the limits are used up.
-- **When the AI was not reached with the first question,** the use is given back, and the words name none.
+- **A refusal is a use when the AI was asked and the site is not what stands in the way.** Its words then end with `This took one of your imports.`, except to an admin, whose uses are not counted.
+- **A use is given back when the site is what stands in the way.** `ai_uses.is_given_back` marks it, and the row keeps what the question cost. It is not among the member's uses, the uses of the whole site or the free ones. Where a limit of the member's own is reached too, that one is told and the refusal is a use.
+- **Neither can come before the question which dish is meant,** because a dish that the site has is given while the limits are used up.
+
+| Refused because                                                | Takes an import |
+| -------------------------------------------------------------- | --------------- |
+| The dish could not be identified, or the text names none       | Yes             |
+| The AI could not write the recipe, after a question was sent   | Yes             |
+| The member has had 10 new dishes today, or 5 looked up         | Yes             |
+| The member has two dishes being written already                | Yes             |
+| The site has taken as many new dishes today as it can          | No              |
+| The site has looked up as many dishes, or made as many queries | No              |
+| The site is looking up other dishes just now                   | No              |
+| Four dishes are being written already                          | No              |
+| The AI was not reached with the first question                 | No              |
+| The member, or everybody together, has no uses left            | No              |
+
 - A member with no uses left is told so before the AI is asked, also about a dish the household has.
 
 ## What makes two dishes the same
@@ -57,7 +72,7 @@ The owner decided on issue #91 what this is to be: a member names a dish, such a
 - **The maker and the dish's name, both the same** once case, accents, apostrophes, dots, trade marks and a "the" before either are left out (`dish-names.ts`). The dot in a number, a plus and a percent sign are kept, so "No. 1.5" is not "No. 15". The two are compared each by itself, so a maker's dish is never taken for a dish of nobody's with the same words.
 - **Versions by country or year are one dish.** The AI is told to leave out a country or year that only tells versions apart, and to keep one that belongs to the name, as in "1955 Burger". The server leaves out by itself only what is sure: a year or one of a few countries, in brackets after the name.
 - **A recreation has its proper name, and may have the names it was asked for by.** If step 1 says "Large One" and step 2 says that its maker calls it "Big One", asking for "Large One" again gives the same recreation with nothing written and no search.
-- **The maker is the one that step 1 gave,** whatever step 2 says, so no name leads to another maker's dish. If step 1 gives none, the dish stays nobody's and keeps the name of step 1 too. If it gives "Joe's" and the maker is "Joe's Sandwiches", it stays "Joe's". Where step 2 gives no maker, or one whose name does not begin like that, the dish keeps the name of step 1 as well. The shorter name needs four letters for it, since "A" is not "A&W".
+- **The maker is the one that step 1 gave,** whatever step 2 says, so no name leads to another maker's dish. If step 1 gives none, the dish stays nobody's and keeps the name of step 1 too: the recipe is credited to nobody, also when step 2 finds a maker. If it gives "Joe's" and the maker is "Joe's Sandwiches", it stays "Joe's". Where step 2 gives no maker, or one whose name does not begin like that, the dish keeps the name of step 1 as well. The shorter name needs four letters for it, since "A" is not "A&W".
 - **So a dish that step 1 names the same way again takes no new search.** Where step 1 gives another form of the maker's name or another name of the dish, which the AI may do for the same words too, the dish can be looked up and written once more.
 - **A proper name comes first.** When a dish turns out to have as its proper name what another was asked for by, the name is the dish's own from then on. A name that was only asked for takes no other's place.
 - **The AI is not asked for other names of a dish.** Without them a differently worded request can have a recipe written that the site has already. The one that is kept is then given, and the limits below count the writing.
@@ -81,7 +96,7 @@ The owner decided on issue #91 what this is to be: a member names a dish, such a
 | `DELETE /api/admin/recreations/:recreation_id` |                               | 204, also if it was removed before. For an admin                         |
 
 - **The public page's answer is the recipe, the dish and its maker.** It does not say when it was written.
-- **A removed recreation has no page, no recipe and no names to find it by.** The site keeps its id, its dish and its maker, because the copies that households keep are marked with them. A copy is not changed, and its answer says that the recreation is removed. Whoever asks for the dish next has it written anew.
+- **A removed recreation has no page, no recipe and no names to find it by.** The site keeps its id, its dish and its maker, because the copies that households keep are marked with them. A household's copy stays whole, with its versions and cookings, and its answer says that the recreation is removed. Whoever asks for the dish next has it written anew.
 - **A removal request does not reach a recreation,** since only an admin removes one.
 
 | Status | Message                                                                                              | When                                                                                                 |
@@ -91,15 +106,15 @@ The owner decided on issue #91 what this is to be: a member names a dish, such a
 | 404    | `There is no such recipe.`                                                                           | Unknown or removed                                                                                   |
 | 422    | `That dish could not be identified, so nothing was saved. …`                                         | A use                                                                                                |
 | 422    | `That does not name a dish. …`                                                                       | A use                                                                                                |
-| 429    | `You have asked for 10 new dishes today, counting any that could not be recreated. Try again from …` | A use, since the AI was asked which dish it is. So are the next four                                 |
+| 429    | `You have asked for 10 new dishes today, counting any that could not be recreated. Try again from …` | A use                                                                                                |
 | 429    | `The site has taken as many new dishes today as it can. Try again from …`                            |                                                                                                      |
 | 429    | `That dish has to be looked up on the web, and you have had 5 looked up today. …`                    |                                                                                                      |
 | 429    | `That dish has to be looked up on the web, and the site has looked up as many today as it can. …`    |                                                                                                      |
 | 503    | `The AI could not write a recipe for that dish just now. Try again later, or type the recipe in.`    | Its answer was no use, or it could not be reached. A use, unless the first question did not reach it |
-| 503    | `The site is looking up other dishes just now. Try again in a minute.`                               | The searches that are waited for hold what is left of the day's queries. A use                       |
+| 503    | `The site is looking up other dishes just now. Try again in a minute.`                               | The searches that are waited for hold what is left of the day's queries                              |
 | 503    | `Too many dishes are being recreated just now. Try again in a minute.`                               | Four are being written already, or two of the same member's                                          |
 
-Those that are a use end with `This took one of your imports.`, except to an admin. A dish that the site has is given also while these limits are used up and every place is taken. The other errors are those of pasted text in `0006-recipe-box.md`, and it counts among the 30 imports an hour from one address.
+Which of these are a use is under "What it costs a member". A dish that the site has is given also while these limits are used up and every place is taken. The other errors are those of pasted text in `0006-recipe-box.md`, and it counts among the 30 imports an hour from one address.
 
 ## The screens
 

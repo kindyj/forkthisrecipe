@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { utcDay } from '../allowance/index.ts';
 import type { SignedInMember } from '../auth/index.ts';
 import type { Database } from '../ports/index.ts';
-import { ReplyError } from '../reply-error.ts';
+import { ReplyError, SiteFullError } from '../reply-error.ts';
 
 /**
  * For each UTC day, beside the uses a member has. They count dishes the site did not have, also those
@@ -145,7 +145,11 @@ function writingRefusal(
     );
   }
   return writings >= site_writings_per_day
-    ? refuseForToday('The site has taken as many new dishes today as it can.', now_ms)
+    ? refuseForToday(
+        'The site has taken as many new dishes today as it can.',
+        now_ms,
+        SiteFullError,
+      )
     : undefined;
 }
 
@@ -166,17 +170,18 @@ function searchRefusal(
     return refuseForToday(
       'That dish has to be looked up on the web, and the site has looked up as many today as it can.',
       now_ms,
+      SiteFullError,
     );
   }
   // Those that wait will most likely have made fewer than they are taken to.
   return queries_left < (waiting + 1) * WAITING_QUERIES
-    ? new ReplyError(503, SEARCHES_BUSY, BUSY_WAIT_SECS)
+    ? new SiteFullError(503, SEARCHES_BUSY, BUSY_WAIT_SECS)
     : undefined;
 }
 
-function refuseForToday(reason: string, now_ms: number): ReplyError {
+function refuseForToday(reason: string, now_ms: number, Refusal = ReplyError): ReplyError {
   const { ends_at_ms } = utcDay(now_ms);
   const when = `${new Date(ends_at_ms).toISOString().slice(0, 10)} at 00:00 UTC`;
   const wait_secs = Math.ceil((ends_at_ms - now_ms) / 1000);
-  return new ReplyError(429, `${reason} Try again from ${when}.`, wait_secs);
+  return new Refusal(429, `${reason} Try again from ${when}.`, wait_secs);
 }

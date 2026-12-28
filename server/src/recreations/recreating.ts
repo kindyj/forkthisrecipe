@@ -11,7 +11,7 @@ import {
   type RecreationOutcome,
 } from '../ports/index.ts';
 import type { TakePlace } from '../places.ts';
-import { ReplyError } from '../reply-error.ts';
+import { ReplyError, SiteFullError } from '../reply-error.ts';
 import { RECREATION_TIMEOUT_MS, takeWriting, type Writing } from './limits.ts';
 import {
   findRecreationOf,
@@ -33,8 +33,10 @@ export interface GivenRecreation {
   web_search: WebSearch | null;
 }
 
-/** What one use led to, with what all its questions cost. A refusal in it is counted as a use. */
-export type RecreatingOutcome = { spend: AiSpend } & (GivenRecreation | { refusal: ReplyError });
+/** What one use led to, with what all its questions cost. A refusal is a use unless it is given back. */
+export type RecreatingOutcome = { spend: AiSpend } & (
+  GivenRecreation | { refusal: ReplyError; is_given_back?: boolean }
+);
 
 const NOT_IDENTIFIED = `That dish could not be identified, so nothing was saved. Add more detail, such as who makes it.`;
 const NO_DISH_WORDS = {
@@ -82,8 +84,8 @@ export interface RecreatingRequest {
 
 /**
  * Gives the recreation of a dish the AI has named: the one the site has, or a new one. Call it inside
- * `useAi`: from here on the use counts, whatever comes of it, and a refusal says so. It cannot come
- * before the question which dish is meant, since one that the site has is given.
+ * `useAi`: from here on the use counts, and a refusal says so, unless the site is what stands in the
+ * way. None can come before the question which dish is meant, since one that the site has is given.
  */
 export async function recreateDish(
   options: RecreationOptions,
@@ -91,6 +93,7 @@ export async function recreateDish(
 ): Promise<RecreatingOutcome> {
   const outcome = await giveOrWrite(options, request);
   if (!('refusal' in outcome)) return outcome;
+  if (outcome.refusal instanceof SiteFullError) return { ...outcome, is_given_back: true };
   return { ...outcome, refusal: afterUse(options, request.member, outcome.refusal) };
 }
 

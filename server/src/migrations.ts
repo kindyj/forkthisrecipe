@@ -361,6 +361,8 @@ export const MIGRATIONS = [
   KROGER_TRIP_MODALITY,
   RECIPES_FROM_PICTURES,
   RECREATIONS,
+  `ALTER TABLE ai_uses ADD COLUMN is_given_back INTEGER NOT NULL DEFAULT 0
+    CHECK (is_given_back IN (0, 1))`,
 ];
 
 const versionRowSchema = z.object({ user_version: z.int() });

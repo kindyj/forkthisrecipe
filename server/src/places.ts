@@ -1,4 +1,4 @@
-import { ReplyError } from './reply-error.ts';
+import { ReplyError, SiteFullError } from './reply-error.ts';
 
 const BUSY_WAIT_SECS = 60;
 
@@ -19,9 +19,8 @@ export function places({ max_at_once, max_of_one_member, busy_words }: PlaceLimi
   const taken: { member_id: string }[] = [];
   return (member_id) => {
     const own = taken.filter((place) => place.member_id === member_id);
-    if (taken.length >= max_at_once || own.length >= max_of_one_member) {
-      throw new ReplyError(503, busy_words, BUSY_WAIT_SECS);
-    }
+    if (own.length >= max_of_one_member) throw new ReplyError(503, busy_words, BUSY_WAIT_SECS);
+    if (taken.length >= max_at_once) throw new SiteFullError(503, busy_words, BUSY_WAIT_SECS);
     const place = { member_id };
     taken.push(place);
     return () => {

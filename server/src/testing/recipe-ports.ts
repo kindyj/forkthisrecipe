@@ -136,7 +136,7 @@ export function standInRecipeAi() {
 
 /** Makes the AI slow enough that a second request arrives while it works on the first. */
 export function slowDown(recipe_ai: ReturnType<typeof standInRecipeAi>): void {
-  const { read, look, revise, inspect, invent } = recipe_ai;
+  const { read, look, revise, inspect, identify, invent } = recipe_ai;
   recipe_ai.read = async () => {
     await wait(250);
     return read();
@@ -152,6 +152,10 @@ export function slowDown(recipe_ai: ReturnType<typeof standInRecipeAi>): void {
   recipe_ai.inspect = async (...asked) => {
     await wait(250);
     return inspect(...asked);
+  };
+  recipe_ai.identify = async (...asked) => {
+    await wait(250);
+    return identify(...asked);
   };
   recipe_ai.invent = async (...asked) => {
     await wait(250);

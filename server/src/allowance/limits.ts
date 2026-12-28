@@ -25,6 +25,9 @@ export type Standing = AiAllowance & {
   spent: 'own' | 'site' | null;
 };
 
+/** A use that was neither free nor given back. */
+const COUNTED = 'is_free = 0 AND is_given_back = 0';
+
 const countRowSchema = z.object({ uses: z.int() });
 
 export function isAdmin(limits: AllowanceLimits, { email }: SignedInMember): boolean {
@@ -49,7 +52,7 @@ export function readStanding(
   const own_uses = countUses(
     database,
     window,
-    'is_free = 0 AND member_id = ? AND tier = ?',
+    `${COUNTED} AND member_id = ? AND tier = ?`,
     member.id,
     tier,
   );
@@ -57,7 +60,7 @@ export function readStanding(
   if (uses_left === 0) {
     return { tier, uses_allowed, uses_left, renews_at_ms: window.ends_at_ms, spent: 'own' };
   }
-  if (countUses(database, day, "is_free = 0 AND tier <> 'admin'") >= limits.site_uses_per_day) {
+  if (countUses(database, day, `${COUNTED} AND tier <> 'admin'`) >= limits.site_uses_per_day) {
     return { tier, uses_allowed, uses_left: 0, renews_at_ms: day.ends_at_ms, spent: 'site' };
   }
   return { tier, uses_allowed, uses_left, renews_at_ms: window.ends_at_ms, spent: null };

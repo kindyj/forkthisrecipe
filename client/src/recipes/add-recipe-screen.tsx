@@ -159,8 +159,8 @@ export function AddRecipeScreen() {
               onSubmit={submit}
             />
           )}
-          use_words="Having a recipe written uses one import."
-          about="The AI writes its own recipe for something like the dish, and may search the web for it. It gets a public page here, and whoever asks for the same dish is given it too. The page does not say who asked. What you change stays in your household."
+          use_words="Having a recipe written uses one import, even if no recipe comes of it. A dish your household already has usually uses none."
+          about="The AI writes its own recipe for something like the dish, and may search the web for it. It gets a public page here, and whoever asks for the same dish is given it too. What you change stays in your household."
           submit_label="Write a recipe"
           waiting_words="Finding out about the dish and writing a recipe. This can take two minutes. Keep this page open."
           onSubmit={async () => {

@@ -71,6 +71,29 @@ test('a dish it does not know is searched for, still for one use, and only the a
   assert.ok(!everything.includes('Suggested searches'));
 });
 
+test('of what was typed nothing is stored or logged but the two names', async (t) => {
+  const { server, ada } = await start(t);
+  knowOnlyByName(server);
+  await recreatedRecipe(ada, 'the big one we had at the seaside');
+  server.recipe_ai.invent = async () => {
+    throw new AiSentError('its answer broke off', SPEND);
+  };
+  server.recipe_ai.identify = async () => ({
+    ...{ kind: 'dish', dish: { maker_name: null, dish_name: 'Pie' } },
+    ...{ is_search_needed: false, spend: SPEND },
+  });
+  await refusalOf(askForDish(ada, 'that pie from the seaside'), 503);
+  server.recipe_ai.identify = async () => ({ kind: 'no_dish', why: 'unclear', spend: SPEND });
+  await refusalOf(askForDish(ada, 'something from the seaside'), 422);
+
+  const tables = server.database.all("SELECT name FROM sqlite_schema WHERE type = 'table'");
+  const everything = JSON.stringify(tables.map(({ name }) => rowsOf(server, String(name))));
+  assert.ok(everything.includes(BIG_ONE.dish_name));
+  assert.ok(!everything.includes('seaside'));
+  assert.equal(server.logged_errors.length, 1);
+  assert.ok(!server.logged_errors.map(String).join().includes('seaside'));
+});
+
 test('another household that asks for the same dish is given the one that is kept', async (t) => {
   const { server, ada, eve } = await start(t);
   knowOnlyByName(server);
