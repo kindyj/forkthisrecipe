@@ -47,6 +47,27 @@ test('making room for recreations keeps every recipe and use, and their rules', 
   assert.throws(() => database.run("UPDATE ai_uses SET kind = 'taste'"), /CHECK/);
 });
 
+test('marking uses that are given back keeps every use, and marks none of them', () => {
+  const database = databaseInUse();
+  migrate(database, MIGRATIONS.slice(0, MIGRATIONS_BEFORE_RECREATIONS + 1));
+  database.exec("INSERT INTO ai_uses VALUES ('f', 'c', 'beta', 'recreation', 1, 'model', 2, 3, 1)");
+  const uses = () => database.all('SELECT * FROM ai_uses ORDER BY id').map((use) => ({ ...use }));
+  const before = uses();
+  assert.equal(before.length, 2);
+
+  migrate(database, MIGRATIONS.slice(0, MIGRATIONS_BEFORE_RECREATIONS + 2));
+
+  assert.deepEqual(
+    uses(),
+    before.map((use) => ({ ...use, is_given_back: 0 })),
+  );
+  database.run("UPDATE ai_uses SET is_given_back = 1 WHERE id = 'u'");
+  for (const wrong of [2, -1]) {
+    assert.throws(() => database.run('UPDATE ai_uses SET is_given_back = ?', wrong), /CHECK/);
+  }
+  assert.throws(() => database.run('UPDATE ai_uses SET is_given_back = NULL'), /NOT NULL/);
+});
+
 test('a recipe is from a recreation, a source or pictures, and never from two of them', () => {
   const database = databaseInUse();
   migrate(database);

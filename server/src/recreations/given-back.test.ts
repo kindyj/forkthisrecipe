@@ -140,6 +140,48 @@ for (const [name, own, site] of [
   });
 }
 
+const OWN_WRITINGS = { times: member_writings_per_day };
+const OWN_SEARCHES = { times: member_searches_per_day, has_search: 1 };
+
+for (const [name, own, needs_search, words] of [
+  ['new dishes', OWN_WRITINGS, false, /^You have asked for 10 new dishes today/],
+  ['searches', OWN_SEARCHES, true, /you have had 5 looked up today/],
+] as const) {
+  test(`a member's own limit on ${name} is a use, also when every place is taken`, async (t) => {
+    const { server, ada } = await start(t);
+    const [bob, eve] = [
+      addMember(server, 'bob@example.test'),
+      addMember(server, 'eve@example.test'),
+    ];
+    const finish = await holdPlaces(server, [bob, bob, eve, eve]);
+    haveWritten(server, { ...own, member_id: ada.id });
+    if (needs_search) needSearches(server);
+
+    const told = await refusalOf(askForDish(ada, 'Soup'), 429);
+
+    assert.match(told, words);
+    assert.match(told, TOOK_ONE);
+    assert.equal((await allowanceOf(ada)).uses_left, 4);
+    await finish();
+  });
+}
+
+test("a member's own limit on searches is a use, also when the site has no new dishes left", async (t) => {
+  const { server, ada } = await start(t);
+  haveWritten(server, { ...OWN_SEARCHES, member_id: ada.id });
+  haveWritten(server, { times: site_writings_per_day });
+  // Whether this one would have to be looked up is not known before its recipe is asked for.
+  assert.doesNotMatch(await refusalOf(askForDish(ada, 'Pie'), 429), /import/);
+  assert.equal((await allowanceOf(ada)).uses_left, 5);
+
+  needSearches(server);
+  const told = await refusalOf(askForDish(ada, 'Soup'), 429);
+
+  assert.match(told, /you have had 5 looked up today/);
+  assert.match(told, TOOK_ONE);
+  assert.equal((await allowanceOf(ada)).uses_left, 4);
+});
+
 test('a use that was given back is none of the site’s, and none of the free ones', async (t) => {
   const { server, ada } = await start(t, { site_uses_per_day: 2 });
   await recreatedRecipe(ada, 'Omelette');

@@ -46,10 +46,11 @@ The owner decided on issue #91 what this is to be: a member names a dish, such a
 
 - **One use,** whether the recipe is new or kept, and whether or not there was a search.
 - **Nothing for a dish the household has already.** The answer is the recipe it has, as with a link. That holds too when it turns out to be that dish only once its recipe was written.
-- **Nothing for a request that is sent again after its recipe was added.** The recipe has the request's id, so the AI is not asked. A request that was refused is a use each time it is sent, because the AI is asked each time and nothing remembers what was asked.
+- **Nothing for a request that is sent again after its recipe was added.** The recipe has the request's id, so the AI is not asked. A request that was refused is counted anew each time it is sent, because the AI is asked each time and nothing remembers what was asked.
 - **5 a day of what the AI was asked for nothing,** for each member, and 200 for the whole site (`MAX_FREE_PER_DAY`). More than that are uses of who asks. Nobody is refused by it: the recipe comes all the same, and the uses left are one fewer. `ai_uses.is_free` marks the free ones, and they are not among the uses of the whole site.
 - **A refusal is a use when the AI was asked and the site is not what stands in the way.** Its words then end with `This took one of your imports.`, except to an admin, whose uses are not counted.
-- **A use is given back when the site is what stands in the way.** `ai_uses.is_given_back` marks it, and the row keeps what the question cost. It is not among the member's uses, the uses of the whole site or the free ones. Where a limit of the member's own is reached too, that one is told and the refusal is a use.
+- **A use is given back when the site is what stands in the way.** `ai_uses.is_given_back` marks it, and the row is kept. Where a limit of the member's own is known to refuse the request too, whichever of them it is, that one is told and the refusal is a use.
+- **One case cannot be known.** A dish that the AI does not say has to be looked up may turn out to need it once its recipe is asked for. When the site refuses it before that, the use is given back, also to a member who has had 5 looked up today.
 - **Neither can come before the question which dish is meant,** because a dish that the site has is given while the limits are used up.
 
 | Refused because                                                | Takes an import |
@@ -155,7 +156,7 @@ What a month costs at the limits, every day, estimated and not measured:
 
 So the worst month is about $170 for search and recipes together if the quota counts queries. If it counts requests, it does not limit the queries, and what is billed beyond what is reported is not known. With the guess of the second row it is about $300.
 
-The question which dish it is comes on top, at under a tenth of a cent, and is bounded by the uses, by the 200 a day that take none, and by the imports an hour from one address.
+The question which dish it is comes on top. A use that is given back still had a question sent, and the limits described elsewhere apply.
 
 ## One question or two
 

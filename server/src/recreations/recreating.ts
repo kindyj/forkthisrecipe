@@ -12,7 +12,7 @@ import {
 } from '../ports/index.ts';
 import type { TakePlace } from '../places.ts';
 import { ReplyError, SiteFullError } from '../reply-error.ts';
-import { RECREATION_TIMEOUT_MS, takeWriting, type Writing } from './limits.ts';
+import { findOwnRefusal, RECREATION_TIMEOUT_MS, takeWriting, type Writing } from './limits.ts';
 import {
   findRecreationOf,
   isInHousehold,
@@ -102,7 +102,7 @@ async function giveOrWrite(
   options: RecreationOptions,
   { member, dish, is_search_needed, spend, signal }: RecreatingRequest,
 ): Promise<RecreatingOutcome> {
-  const { database } = options;
+  const { database, clock } = options;
   const kept = findRecreationOf(database, dish);
   if (kept) {
     const is_free = isInHousehold(database, member.household_id, kept.recreation_id);
@@ -113,8 +113,10 @@ async function giveOrWrite(
     free = options.takeRecreationPlace(member.id);
   } catch (error) {
     // Given and not thrown, because the question before it was paid for.
-    if (error instanceof ReplyError) return { refusal: error, spend };
-    throw error;
+    if (!(error instanceof ReplyError)) throw error;
+    const asking = { member, now_ms: clock.now().getTime(), has_search: is_search_needed };
+    const own = error instanceof SiteFullError ? findOwnRefusal(database, asking) : undefined;
+    return { refusal: own ?? error, spend };
   }
   try {
     return await writeDish(options, { member, dish, is_search_needed, spend, signal });
