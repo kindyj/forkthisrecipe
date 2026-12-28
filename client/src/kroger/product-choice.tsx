@@ -1,9 +1,13 @@
 import type { KrogerModality, KrogerProduct, KrogerProducts } from '@forkthisrecipe/shared';
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Card, Quiet, Subheading } from '@/ui';
-import { atStoreWords, canGet, firstToGet, MODALITY_WORDS } from './at-store';
+import { Button, Card, Quiet, Subheading } from '@/ui';
+import { atStoreWords, canGet, firstToGet, inOrderToShow, MODALITY_WORDS } from './at-store';
 import { Choice } from './choice';
+
+/** How many are shown until the member asks for the rest, whose pictures are not loaded before. */
+const SHOWN_AT_FIRST = 3;
 
 interface ProductChoiceProps {
   ingredient: KrogerProducts['ingredients'][number];
@@ -18,18 +22,24 @@ export function ProductChoice({ ingredient, modality, chosen_upc, onChoose }: Pr
   const { quantity_text, name, products } = ingredient;
   const chosen = products.find(({ upc }) => upc === chosen_upc);
   const way = MODALITY_WORDS[modality];
-  const has_pictures = products.some(({ picture_url }) => picture_url !== null);
+  const [is_all_shown, setIsAllShown] = useState(false);
+  const shown = inOrderToShow(products, modality).filter(
+    // One that is chosen stays in sight, wherever it is.
+    (product, index) => is_all_shown || index < SHOWN_AT_FIRST || product === chosen,
+  );
+  const more_words = is_all_shown ? 'fewer' : `${products.length - shown.length} more`;
+  const has_pictures = shown.some(({ picture_url }) => picture_url !== null);
   return (
     <Card>
       <Subheading>{[quantity_text, name].filter(Boolean).join(' ')}</Subheading>
       {!chosen && !firstToGet(products, modality) && (
-        <Quiet>{`None of these is available for ${way} now, so none was chosen.`}</Quiet>
+        <Quiet>{`None of the products found is available for ${way} now, so none was chosen.`}</Quiet>
       )}
       {chosen && canGet(chosen, modality) === false && (
         <Quiet>{`The product you chose is not available for ${way} now.`}</Quiet>
       )}
       <View role="radiogroup" aria-label={name} style={styles.choices}>
-        {products.map((product, index) => (
+        {shown.map((product, index) => (
           <Choice
             key={index}
             spoken_label={`${name}: ${productLines(product, modality).join(', ')}`}
@@ -48,6 +58,14 @@ export function ProductChoice({ ingredient, modality, chosen_upc, onChoose }: Pr
           onPress={() => onChoose(null)}
         />
       </View>
+      {(is_all_shown || shown.length < products.length) && (
+        <Button
+          label={`Show ${more_words}`}
+          spoken_label={`${name}: show ${more_words}`}
+          tone="plain"
+          onPress={() => setIsAllShown(!is_all_shown)}
+        />
+      )}
     </Card>
   );
 }

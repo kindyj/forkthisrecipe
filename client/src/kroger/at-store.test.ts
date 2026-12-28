@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import type { KrogerProduct, KrogerProductAtStore } from '@forkthisrecipe/shared';
 
-import { atStoreWords, estimateUsd } from './at-store.ts';
+import { atStoreWords, estimateUsd, inOrderToShow } from './at-store.ts';
 
 const says = (fields: Partial<KrogerProductAtStore>): KrogerProductAtStore => ({
   ...{ regular_price_usd: null, promo_price_usd: null, stock_level: null },
@@ -33,6 +33,21 @@ test('the estimate is to the cent', () => {
   assert.equal(estimateUsd(prices), 0.3);
   assert.equal(estimateUsd([...prices, sold({})]), undefined);
   assert.equal(estimateUsd([]), undefined);
+});
+
+test('what can be had comes first, then what is not known, then the rest, each as Kroger had it', () => {
+  const [pickup, delivery] = [{ is_for_delivery: false }, { is_for_delivery: true }];
+  const sold_out = { ...delivery, stock_level: 'TEMPORARILY_OUT_OF_STOCK' } as const;
+  const products = [
+    ...[sold(sold_out), sold(pickup), sold({ is_for_delivery: null })],
+    ...[sold(delivery), sold(pickup), sold(delivery)],
+  ].map((product, index) => ({ ...product, upc: String(index) }));
+  const order = (modality: 'PICKUP' | 'DELIVERY') =>
+    inOrderToShow(products, modality).map(({ upc }) => upc);
+  assert.deepEqual(order('DELIVERY'), ['3', '5', '2', '0', '1', '4']);
+  assert.deepEqual(order('PICKUP'), ['1', '2', '3', '4', '5', '0']);
+  const unknown = products.map((product) => ({ ...product, at_store: null }));
+  assert.deepEqual(inOrderToShow(unknown, 'PICKUP'), unknown);
 });
 
 test('what is sold out is not called available, whichever way the store sells it', () => {

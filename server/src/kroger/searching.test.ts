@@ -4,7 +4,13 @@ import { inspect } from 'node:util';
 
 import { krogerProductsSchema, type RecipeContentInput } from '@forkthisrecipe/shared';
 
-import { FLOUR, FLOUR_AT_STORE, MAIN_STREET, standInKroger } from '../testing/kroger.ts';
+import {
+  EGGS_AT_STORE,
+  FLOUR,
+  FLOUR_AT_STORE,
+  MAIN_STREET,
+  standInKroger,
+} from '../testing/kroger.ts';
 import { addMember, type TestMember } from '../testing/members.ts';
 import { PANCAKES } from '../testing/recipe-ports.ts';
 import { refusalOf, typeRecipe } from '../testing/recipes.ts';
@@ -112,6 +118,14 @@ test('with a store each product has what that store says of it, and the store is
   await search();
   assert.deepEqual(kroger.store_ids, [MAIN_STREET.id, undefined]);
   assertNotKept(server, MAIN_STREET.id);
+});
+
+test('all that Kroger found at a store is passed on, also what is sold out, for one term', async (t) => {
+  const { kroger, ada } = await start(t);
+  const search = await searchFor(ada, { ...PANCAKES, ingredients: [{ name: 'eggs' }] });
+  const { ingredients } = await productsIn(await search({ store_id: MAIN_STREET.id }));
+  assert.deepEqual(ingredients[0]?.products, EGGS_AT_STORE);
+  assert.deepEqual(kroger.terms, ['eggs']);
 });
 
 test('a store id not of the form Kroger gives is refused, and Kroger is not asked', async (t) => {
