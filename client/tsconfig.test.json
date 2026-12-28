@@ -6,6 +6,7 @@
       "@/*": ["./src/*"],
       "react-native": ["./src/testing/react-native.tsx"],
       "expo": ["./src/testing/expo.ts"],
+      "expo-file-system": ["./src/testing/file-system.ts"],
       "expo-image-picker": ["./src/testing/image-picker.ts"],
       "expo-router": ["./src/testing/screen-stubs.tsx"],
       "expo-router/react-navigation": ["./src/testing/screen-stubs.tsx"],

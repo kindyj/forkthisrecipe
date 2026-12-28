@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 
-import { image_picker_stub } from '../testing/index.ts';
+import { image_picker_stub, phone_files_stub } from '../testing/index.ts';
 import { CameraNotAllowedError, picturesFor } from './index.ts';
 
 const phone = picturesFor('ios');
@@ -45,6 +45,34 @@ test('the iPhone’s camera opens once the member allows it, and closing it take
   image_picker_stub.is_camera_allowed = false;
   await assert.rejects(phone.take(), CameraNotAllowedError);
   assert.equal(image_picker_stub.opened.length, 1);
+});
+
+/** Has the picker give pictures, each of which it leaves a file of. */
+function pickFiles(...pictures: (string | null)[]) {
+  resetPicker();
+  phone_files_stub.clear();
+  const assets = pictures.map((base64, index) => ({
+    ...asset(base64),
+    uri: `file:///Caches/ImagePicker/${index}.heic`,
+  }));
+  for (const { uri } of assets) phone_files_stub.add(uri);
+  image_picker_stub.answer = { canceled: false, assets };
+}
+
+test('what the iPhone’s picker leaves of a picture is deleted once it is picked', async () => {
+  for (const pick of [() => phone.take(), () => phone.choose(4)]) {
+    pickFiles('AAAA', null, 'BBBB');
+    phone_files_stub.add('file:///Documents/another.jpg');
+    assert.deepEqual((await pick()).jpegs_base64, ['AAAA', 'BBBB']);
+    assert.deepEqual([...phone_files_stub], ['file:///Documents/another.jpg']);
+  }
+});
+
+test('a file that cannot be deleted stops neither the pictures nor the other deletions', async () => {
+  pickFiles('AAAA', 'BBBB', 'CCCC');
+  phone_files_stub.delete('file:///Caches/ImagePicker/1.heic');
+  assert.deepEqual((await phone.choose(4)).jpegs_base64, ['AAAA', 'BBBB', 'CCCC']);
+  assert.equal(phone_files_stub.size, 0);
 });
 
 function standIn(context: TestContext, name: string, value: unknown) {

@@ -8,6 +8,7 @@ export { handed_over } from './react-native';
 export { MEMBER_ID, offline, smallServer } from './small-server';
 export { KROGER_PAGE, PANCAKES, VIDEO } from './small-recipe-box';
 export { smallPictures } from './small-pictures';
+export { phone_files_stub } from './file-system';
 export { image_picker_stub } from './image-picker';
 export { pageTitle, themeColor } from './small-document';
 export { OPENED_AT_MS } from './still-device';

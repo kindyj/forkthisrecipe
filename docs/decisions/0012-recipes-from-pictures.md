@@ -14,7 +14,7 @@ For the later steps the AI already says which of four things it sees: a written 
 - The site does not keep the pictures, only the recipe.
 - The member may say where the recipe is from. It is shown as a note with no link.
 - A written recipe read from pictures has no public page, out of respect for whoever wrote the book.
-- The iPhone app uses `expo-image-picker`.
+- The iPhone app uses `expo-image-picker`, and `expo-file-system` to delete the copies it leaves.
 
 ## No public page, by construction
 
@@ -63,7 +63,7 @@ Read on 2026-12-27: Google's pages on [pictures](https://ai.google.dev/gemini-ap
 - **The iPhone app sends every pixel at a low JPEG quality.** `expo-image-picker` cannot make a picture smaller, and doing so would need another package, `expo-image-manipulator`. With `base64: true` it gives a JPEG also for a HEIC picture. How large those are on a real phone is not known: if four are refused as too large, that package is the answer.
 - **"Take a picture" is offered in the app and where a finger is the main pointer.** On a computer it would only open the files.
 - **The camera asks for permission. Choosing does not,** because the system's own chooser gives the app only what was picked. The sentences are in `client/app.json`.
-- **On the iPhone the picker leaves a copy of each picture in the app's own cache folder,** for a HEIC picture from the library the original file. The app does not send it. The picker has no way to turn this off or to delete the copy (its documentation and types for SDK 58, read on 2026-12-28); iOS may clear that folder when it needs room. Deleting it takes `expo-file-system`, which would be a new package of the client's own. The website leaves no copy. So the screen says that the pictures are not kept on our server, and not that no copy exists.
+- **On the iPhone the picker also writes a copy of each picture to the app's own cache folder,** for a HEIC picture from the library the original file. It has no way to turn this off. The app has the picture as Base64 as soon as it is picked and never opens the file, so it deletes the copy then, with `expo-file-system`: before the picture is shown, and so also when it is removed, not sent, or refused. If a deletion fails the picture is used all the same, and iOS clears that folder when it needs room. The website writes no copy.
 - **None of it has been tried on an iPhone.**
 
 ## Not built

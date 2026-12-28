@@ -18,6 +18,9 @@ const NETWORK = {
   globals: ['fetch', 'XMLHttpRequest', 'WebSocket', 'EventSource'],
   modules: [
     'expo/fetch',
+    // It sends and fetches files too.
+    'expo-file-system',
+    'expo-file-system/legacy',
     'undici',
     ...bothSpellings('http', 'https', 'http2', 'net', 'tls', 'dgram'),
   ],
@@ -120,6 +123,8 @@ export default defineConfig(
   { files: ['client/src/**'], rules: forbid(NETWORK, CLOCK, SQLITE, CONSOLE) },
   // The implementations behind the interfaces, each let off its own rule only.
   { files: ['client/src/api/**'], rules: forbid(CLOCK, SQLITE, CONSOLE) },
+  // It deletes a file of the picker's, and sends nothing.
+  { files: ['client/src/pictures/phone-pictures.ts'], rules: forbid(CLOCK, SQLITE, CONSOLE) },
   { files: ['client/src/device/system-device.ts'], rules: forbid(NETWORK, SQLITE, CONSOLE) },
   // Tests use it to see that nothing was written.
   { files: ['client/src/testing/console-calls.ts'], rules: forbid(NETWORK, CLOCK, SQLITE) },

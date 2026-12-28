@@ -37,6 +37,7 @@ const FORBIDDEN = [
   ["export const reply = global.fetch('/');", PROPERTY],
   ["export const socket = new globalThis.WebSocket('/');", PROPERTY],
   ["export { fetch } from 'expo/fetch';", IMPORT],
+  ["export { File } from 'expo-file-system';", IMPORT],
   ["export { request } from 'node:http';", IMPORT],
   ["export { request } from 'node:https';", IMPORT],
   ["export { request } from 'https';", IMPORT],
@@ -140,6 +141,7 @@ const ALLOWED_CODE = [
   ['client/src/api/request.ts', NETWORK_CODE],
   ['server/src/testing/test-server.ts', NETWORK_CODE],
   ['client/src/device/system-device.ts', CLOCK_CODE],
+  ['client/src/pictures/phone-pictures.ts', NETWORK_CODE],
   ['server/src/ports/system-clock.ts', CLOCK_CODE],
   ['server/src/ports/sqlite-database.ts', SQLITE_CODE],
   ['server/src/ports/resend-mail.ts', NETWORK_CODE],
@@ -148,6 +150,7 @@ const ALLOWED_CODE = [
   ['server/src/ports/managed-identity.ts', NETWORK_CODE],
   // Neighbours of those files, which are let off nothing.
   ['client/src/device/device.ts', []],
+  ['client/src/pictures/web-pictures.ts', []],
   ['client/src/app/index.tsx', []],
   ['client/src/session.ts', []],
   ['server/src/api/routes.ts', []],

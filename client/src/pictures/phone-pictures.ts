@@ -1,3 +1,4 @@
+import { File } from 'expo-file-system';
 import {
   launchCameraAsync,
   launchImageLibraryAsync,
@@ -42,10 +43,23 @@ export const phonePictures: Pictures = {
 
 function toPicked({ assets }: ImagePickerResult): Picked {
   const pictures = (assets ?? []).map(({ base64 }) => base64);
+  for (const { uri } of assets ?? []) deleteCopy(uri);
   const jpegs_base64 = pictures.filter((base64) => typeof base64 === 'string');
   return {
     jpegs_base64,
     unreadable_count: pictures.length - jpegs_base64.length,
     left_out_count: 0,
   };
+}
+
+/**
+ * The picker writes each picture to the app's cache folder as well. The app has it as Base64 by now
+ * and never opens that file, so it goes at once, whatever becomes of the picture.
+ */
+function deleteCopy(uri: string) {
+  try {
+    new File(uri).delete();
+  } catch {
+    // The picture is no worse for it, and iOS clears the folder when it needs room.
+  }
 }
