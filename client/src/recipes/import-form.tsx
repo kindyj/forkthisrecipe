@@ -5,7 +5,8 @@ import { Actions, Button, Problem, Quiet, Status, type useSend } from '@/ui';
 
 interface ImportFormProps {
   choice: ReactNode;
-  field: ReactNode;
+  /** Takes what the button does, where a key in it does the same. */
+  field: ReactNode | ((submit: () => void) => ReactNode);
   /** What else to know before sending. */
   about?: string;
   /** What has to end before the recipe can be read, while it lasts. */
@@ -35,7 +36,7 @@ export function ImportForm({
   const { is_sending, problem, send } = sending;
 
   const submit = () =>
-    send(async () => {
+    void send(async () => {
       try {
         await onSubmit();
       } catch (error) {
@@ -48,7 +49,7 @@ export function ImportForm({
     <>
       {/* Looking at another way would hide what became of this one. */}
       {!is_sending && choice}
-      {field}
+      {typeof field === 'function' ? field(submit) : field}
       <Quiet>{use_words}</Quiet>
       <AllowanceLine allowance={allowance} />
       {about && <Quiet>{about}</Quiet>}
@@ -59,7 +60,7 @@ export function ImportForm({
         <Button
           label={submit_label}
           is_disabled={is_sending || not_ready_words !== undefined}
-          onPress={() => void submit()}
+          onPress={submit}
         />
       </Actions>
     </>

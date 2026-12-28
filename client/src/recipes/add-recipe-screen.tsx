@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { EMPTY_DRAFT, RecipeForm } from '@/recipe-content';
 import { useServices } from '@/services';
 import { ChoiceRow, Page, Quiet, ShownError, TextField, useIsOpen, useMadeId, useSend } from '@/ui';
+import { DishField } from './dish-field';
 import { ImportForm } from './import-form';
 import { PicturesField } from './pictures-field';
 import { useChosenPictures } from './use-chosen-pictures';
@@ -150,19 +151,14 @@ export function AddRecipeScreen() {
           key="dish"
           choice={choice}
           sending={sending}
-          field={
-            <TextField
-              label="Dish"
-              hint="Its name, and who makes it if it is from a restaurant or a brand. If you have the recipe, use “Paste text” instead."
-              // A field of one line would join the lines of a recipe pasted here, and hide that it is one.
-              multiline
-              is_short
-              blurOnSubmit
+          field={(submit) => (
+            <DishField
               value={dish_text}
-              editable={!is_sending}
-              onChangeText={change(setDishText)}
+              is_sending={is_sending}
+              onChange={change(setDishText)}
+              onSubmit={submit}
             />
-          }
+          )}
           use_words="Having a recipe written uses one import."
           about="The AI writes its own recipe for something like the dish, and may search the web for it. It gets a public page here, and whoever asks for the same dish is given it too. The page does not say who asked. What you change stays in your household."
           submit_label="Write a recipe"

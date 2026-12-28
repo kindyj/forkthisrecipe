@@ -107,7 +107,7 @@ Those that are a use end with `This took one of your imports.`, except to an adm
 - **The mark stands under the title,** on the household's recipe and on the public page: "Written by AI, modelled on the … by …. It is not the maker's own recipe."
 - **The public page is `/recreations/<recreation_id>`.** A visitor who wants to save it is brought back after signing up. An admin sees a button there that removes it.
 - **What Google sends to show with a search** is held in the memory of the device that asked, until the session ends or the app is closed, and shown on the recipe.
-  - The website puts it in an `iframe` with `sandbox` and a content policy that allow styles and links, and no script, form or request. Before that the browser's own parser takes out what would connect to another server by itself, such as `<link rel="preconnect">`, and has every link open a tab of its own (`withLinksApart`). It never becomes part of the page.
+  - The website puts it in an `iframe` with `sandbox` and a content policy that allow styles and links, and no script, form or request. These two are the guarantee. Before that the browser's own parser takes out elements that suggestions have no use for, such as `<link rel="preconnect">`, and has links open a tab of their own (`withLinksApart`). That is a help, and nothing relies on it. It never becomes part of the page.
   - The iPhone app has nothing that shows HTML, since that needs another package. It shows the searches as links to Google.
 
 ## Limits and cost

@@ -101,15 +101,21 @@ function smallElement(name: string, given: Record<string, string> = {}) {
   };
 }
 
+/** Elements that search suggestions have no use for. */
+const TAKEN_OUT = [
+  ...['link', 'meta', 'base', 'template', 'iframe', 'object', 'embed', 'math', 'animate', 'set'],
+];
+
 test('every link in somebody else’s HTML is made to open a tab, and what loads by itself goes', (context) => {
   const elements = [
-    ...['link', 'meta', 'base', 'template'].map((name) => smallElement(name)),
+    ...TAKEN_OUT.map((name) => smallElement(name)),
     smallElement('a', {
       ...{ href: 'HTTPS://www.google.com/search?q=1', target: '_self' },
-      ...{ rel: 'opener', ping: 'https://a.example' },
+      ...{ rel: 'opener', ping: 'https://a.example', 'xlink:href': '/account' },
     }),
     smallElement('a', { href: 'javascript:alert(1)' }),
     smallElement('area', { href: '/account' }),
+    smallElement('svg', { class: 'logo' }),
     smallElement('div', { class: 'chips' }),
   ];
   const page = {
@@ -136,13 +142,19 @@ test('every link in somebody else’s HTML is made to open a tab, and what loads
   assert.deepEqual(
     elements.map(({ name, is_removed }) => [name, is_removed]),
     [
-      ...['link', 'meta', 'base', 'template'].map((name) => [name, true]),
-      ...['a', 'a', 'area', 'div'].map((name) => [name, false]),
+      ...TAKEN_OUT.map((name) => [name, true]),
+      ...['a', 'a', 'area', 'svg', 'div'].map((name) => [name, false]),
     ],
   );
   const apart = { target: '_blank', rel: 'noopener noreferrer' };
   assert.deepEqual(
-    elements.slice(4).map(({ attributes }) => Object.fromEntries(attributes)),
-    [{ href: 'HTTPS://www.google.com/search?q=1', ...apart }, apart, apart, { class: 'chips' }],
+    elements.slice(TAKEN_OUT.length).map(({ attributes }) => Object.fromEntries(attributes)),
+    [
+      { href: 'HTTPS://www.google.com/search?q=1', ...apart },
+      apart,
+      apart,
+      { class: 'logo' },
+      { class: 'chips' },
+    ],
   );
 });

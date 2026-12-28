@@ -9,6 +9,7 @@ import {
   offline,
   openScreen,
   refusal,
+  smallBrowser,
   smallPictures,
   smallServer,
 } from '../testing/index.ts';
@@ -21,8 +22,8 @@ const WEB_SEARCH: WebSearch = {
   queries: ['big one #1 sauce'],
 };
 
-async function openNaming(server = smallServer()) {
-  const opening = { token: 'token-1', server };
+async function openNaming(server = smallServer(), browser?: ReturnType<typeof smallBrowser>) {
+  const opening = { token: 'token-1', server, ...(browser && { browser }) };
   const screen = await openScreen(createElement(AddRecipeScreen), opening);
   await screen.press('Name a dish');
   return { server, ...screen };
@@ -149,8 +150,45 @@ test('what went wrong is no longer said once the name is changed', async () => {
 test('the field keeps the lines of what is pasted, as a browser does only where it takes several', async () => {
   const { field } = await openNaming();
   assert.equal(field('Dish').multiline, true);
-  // So that Enter ends the typing. A browser adds a line break all the same, which is not sent.
-  assert.equal(field('Dish').blurOnSubmit, true);
+});
+
+test('Enter on the website sends the name, adds no line, and leaves the focus where it is', async () => {
+  const { server, type, pressKey, field, visited } = await openNaming(
+    smallServer(),
+    smallBrowser(),
+  );
+  await type('Dish', NAME);
+  // One that ends the writing of a character is not for the field, nor is another key.
+  assert.equal(await pressKey('Dish', { key: 'Enter', isComposing: true }), false);
+  assert.equal(await pressKey('Dish', { key: 'Enter', keyCode: 229 }), false);
+  assert.equal(await pressKey('Dish', { key: 'Enter', shiftKey: true }), false);
+  assert.equal(await pressKey('Dish', { key: 'a' }), false);
+  assert.deepEqual(server.writes(), []);
+  assert.equal(await pressKey('Dish', { key: 'Enter' }), true);
+  assert.deepEqual(
+    sentBodies(server).map(({ dish_text }) => dish_text),
+    [NAME],
+  );
+  assert.equal(visited.length, 1);
+  assert.ok(!field('Dish').blurOnSubmit);
+});
+
+test('Enter does not send a recipe of several lines as a dish', async () => {
+  const { server, type, pressKey, text } = await openNaming(smallServer(), smallBrowser());
+  await type('Dish', 'Pancakes\n200 g flour');
+  await pressKey('Dish', { key: 'Enter' });
+  assert.ok(text().includes('That is more than a name.'));
+  assert.deepEqual(server.writes(), []);
+});
+
+test('in the iPhone app the return key sends the name once', async () => {
+  const { server, type, pressKey, submitField, field } = await openNaming();
+  await type('Dish', NAME);
+  assert.equal(field('Dish').submitBehavior, 'submit');
+  assert.equal(await pressKey('Dish', { key: 'Enter' }), false);
+  assert.deepEqual(server.writes(), []);
+  await submitField('Dish');
+  assert.equal(server.writes().length, 1);
 });
 
 test('a dish in pictures opens as a recreation, with its search', async () => {
