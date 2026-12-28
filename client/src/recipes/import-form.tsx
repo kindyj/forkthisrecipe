@@ -4,7 +4,6 @@ import { AllowanceLine, useAllowance } from '@/allowance';
 import { Actions, Button, Problem, Quiet, Status, type useSend } from '@/ui';
 
 interface ImportFormProps {
-  choice: ReactNode;
   /** Takes what the button does, where a key in it does the same. */
   field: ReactNode | ((submit: () => void) => ReactNode);
   /** What else to know before sending. */
@@ -22,7 +21,6 @@ interface ImportFormProps {
 
 /** One of the ways that have the AI read or write the recipe, which counts as an import. */
 export function ImportForm({
-  choice,
   field,
   about,
   not_ready_words,
@@ -47,8 +45,6 @@ export function ImportForm({
     });
   return (
     <>
-      {/* Looking at another way would hide what became of this one. */}
-      {!is_sending && choice}
       {typeof field === 'function' ? field(submit) : field}
       <Quiet>{use_words}</Quiet>
       <AllowanceLine allowance={allowance} />

@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from 'react-native';
 
 import { useTheme } from '@/theme';
-import { Radio } from './radio';
+import { Radio, RadioGroup } from './radio';
 
 interface ChoiceRowProps<Value extends string> {
   label: string;
@@ -22,7 +22,7 @@ export function ChoiceRow<Value extends string>({
   return (
     <View style={styles.field}>
       <Text style={[styles.label, { color: theme.text }]}>{label}</Text>
-      <View role="radiogroup" aria-label={label} style={styles.row}>
+      <RadioGroup aria-label={label} style={styles.row}>
         {choices.map((choice) => {
           const is_chosen = choice.value === value;
           return (
@@ -42,7 +42,7 @@ export function ChoiceRow<Value extends string>({
             </Radio>
           );
         })}
-      </View>
+      </RadioGroup>
     </View>
   );
 }

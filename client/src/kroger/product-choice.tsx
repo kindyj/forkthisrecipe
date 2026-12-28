@@ -1,8 +1,8 @@
 import type { KrogerModality, KrogerProduct, KrogerProducts } from '@forkthisrecipe/shared';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 
-import { Button, Card, Quiet, Subheading } from '@/ui';
+import { Button, Card, Quiet, RadioGroup, Subheading } from '@/ui';
 import { atStoreWords, canGet, firstToGet, inOrderToShow, MODALITY_WORDS } from './at-store';
 import { Choice } from './choice';
 
@@ -40,7 +40,7 @@ export function ProductChoice({ ingredient, modality, chosen_upc, onChoose }: Pr
       {chosen && canGet(chosen, modality) === false && (
         <Quiet>{`The product you chose is not available for ${way} now.`}</Quiet>
       )}
-      <View role="radiogroup" aria-label={name} style={styles.choices}>
+      <RadioGroup aria-label={name} style={styles.choices}>
         {shown.map((product, index) => (
           <Choice
             key={index}
@@ -59,7 +59,7 @@ export function ProductChoice({ ingredient, modality, chosen_upc, onChoose }: Pr
           is_chosen={chosen_upc === null}
           onPress={() => onChoose(null)}
         />
-      </View>
+      </RadioGroup>
       {few.length < products.length && (
         <Button
           label={`Show ${more_words}`}

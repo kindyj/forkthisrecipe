@@ -10,7 +10,7 @@ export { MoreButton } from './more-button';
 export { OutsideLink, readHttpsAddress } from './outside-link';
 export { Heading, Page, Paragraph, Quiet, Subheading, TextLink } from './page';
 export { Problem } from './problem';
-export { Radio } from './radio';
+export { Radio, RadioGroup } from './radio';
 export { Status } from './status';
 export { TextField } from './text-field';
 export { ThemeChoice } from './theme-choice';

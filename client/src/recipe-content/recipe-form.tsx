@@ -23,6 +23,11 @@ interface RecipeFormProps {
   way_back: { href: Href; label: string };
   /** What stands above the first page's fields. */
   intro?: ReactNode;
+  /**
+   * Another way to give the recipe, drawn under the intro in place of the first page's fields. The
+   * intro stays as it is while one way is changed for another.
+   */
+  instead?: ReactNode;
   /** What else is asked for before saving. */
   children?: ReactNode;
   /** Kept by the screen, so that what was typed outlives this form. */
@@ -38,6 +43,7 @@ export function RecipeForm({
   title,
   way_back,
   intro,
+  instead,
   children,
   draft,
   onChange,
@@ -52,14 +58,7 @@ export function RecipeForm({
     return (
       <Page key="words" title={title} way_back={way_back} wide_width="form">
         {intro}
-        <DraftFields draft={draft} onChange={onChange} />
-        <Problem words={problem} />
-        <Actions>
-          <Button
-            label="Next: check the ingredients"
-            onPress={() => void send(async () => setIngredients(readIngredients(draft)))}
-          />
-        </Actions>
+        {instead ?? <WordsPage draft={draft} onChange={onChange} onRead={setIngredients} />}
       </Page>
     );
   }
@@ -96,7 +95,30 @@ export function RecipeForm({
   );
 }
 
-function DraftFields({ draft, onChange }: Pick<RecipeFormProps, 'draft' | 'onChange'>) {
+type DraftProps = Pick<RecipeFormProps, 'draft' | 'onChange'>;
+
+/** The words, and what was wrong with them, which is forgotten when they leave the screen. */
+function WordsPage({
+  draft,
+  onChange,
+  onRead,
+}: DraftProps & { onRead: (ingredients: Ingredient[]) => void }) {
+  const { problem, send } = useSend();
+  return (
+    <>
+      <DraftFields draft={draft} onChange={onChange} />
+      <Problem words={problem} />
+      <Actions>
+        <Button
+          label="Next: check the ingredients"
+          onPress={() => void send(async () => onRead(readIngredients(draft)))}
+        />
+      </Actions>
+    </>
+  );
+}
+
+function DraftFields({ draft, onChange }: DraftProps) {
   const fieldFor = (name: Exclude<keyof RecipeDraft, 'known_ingredients'>) => ({
     value: draft[name],
     onChangeText: (text: string) => onChange({ ...draft, [name]: text }),

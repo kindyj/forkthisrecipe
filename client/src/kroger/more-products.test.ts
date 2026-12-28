@@ -122,3 +122,37 @@ test('fewer is not offered when all four of four would stay on the page', async 
   assert.ok(!hasButton('flour: show fewer'));
   assert.equal(pictures().length, 4);
 });
+
+const LARGE = 'flour: Large Eggs, $2.00, Temporarily out of stock, Not available for delivery';
+const BROWN = 'flour: Brown Eggs, $2.00, Temporarily out of stock, Not available for delivery';
+const MEDIUM = 'flour: Medium Eggs, $3.00, Available for delivery';
+const NONE = 'flour: leave it out';
+
+test('the arrows move among the products shown, and Tab stops at the chosen one', async () => {
+  const { radios, focus, sendKey, focusedLabel } = await openEggs();
+  const stops = () => radios().flatMap(({ label, is_tab_stop }) => (is_tab_stop ? [label] : []));
+  // Delivery or pickup, then the flour, then the salt.
+  assert.deepEqual(stops(), [
+    'Delivery',
+    MEDIUM,
+    'salt: Iodized Salt, $3.00, Available for delivery',
+  ]);
+  focus(MEDIUM);
+  const reached: (string | undefined)[] = [];
+  for (const key of ['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowUp']) {
+    assert.equal(await sendKey({ key }), true);
+    reached.push(focusedLabel());
+  }
+  assert.deepEqual(reached, [LARGE, BROWN, NONE, MEDIUM, NONE]);
+  assert.deepEqual(stops()[1], NONE);
+  assert.ok(radios().some(({ label, is_chosen }) => label === NONE && is_chosen));
+});
+
+test('the arrows choose pickup or delivery in turn, and the focus stays on the row', async () => {
+  const { focus, sendKey, focusedLabel } = await openEggs();
+  focus('Delivery');
+  for (const way of ['Pickup', 'Delivery']) {
+    await sendKey({ key: 'ArrowDown' });
+    assert.equal(focusedLabel(), way);
+  }
+});

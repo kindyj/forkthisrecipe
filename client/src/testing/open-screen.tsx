@@ -18,7 +18,13 @@ import { app_state_listeners, shown_buttons, shown_inputs, shown_window } from '
 import { recordedServer } from './recorded-server';
 import { stillDevice } from './still-device';
 import { router_stub } from './screen-stubs';
-import { focusedLabel, smallContainer } from './small-document';
+import {
+  focusedLabel,
+  sendKey,
+  smallContainer,
+  type KeyInit,
+  type SmallNode,
+} from './small-document';
 import { smallPictures } from './small-pictures';
 
 interface Opening {
@@ -204,6 +210,29 @@ export async function openScreen(
     },
     /** The label of the control that has the keyboard's focus. */
     focusedLabel,
+    /** The radios on the page now, and whether Tab stops at each. */
+    radios: () =>
+      container.all.filter(isRadio).map((radio) => ({
+        label: radio.attributes.get('aria-label') ?? radio.textContent,
+        is_tab_stop: radio.attributes.get('tabindex') === '0',
+        is_chosen: radio.attributes.get('aria-checked') === 'true',
+      })),
+    /** Puts the keyboard's focus on the radio with this label. */
+    focus(label: string) {
+      const radio = container.all.filter(isRadio).find((node) => {
+        return (node.attributes.get('aria-label') ?? node.textContent) === label;
+      });
+      assert.ok(radio, `a radio labelled ${label}`);
+      radio.focus();
+    },
+    /** A real key, sent through react-native-web. Says whether the browser was kept from it. */
+    async sendKey(init: KeyInit) {
+      let is_kept = false;
+      await settle(() => {
+        is_kept = sendKey(init);
+      });
+      return is_kept;
+    },
     type(label: string, text: string) {
       const { onChangeText } = findField(label);
       assert.ok(onChangeText, `a field to type in labelled ${label}`);
@@ -242,6 +271,8 @@ export async function openScreen(
     },
   };
 }
+
+const isRadio = ({ attributes }: SmallNode) => attributes.get('role') === 'radio';
 
 function findButton(label: string) {
   return [...shown_buttons].find(
