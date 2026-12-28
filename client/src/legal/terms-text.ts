@@ -38,7 +38,7 @@ export const TERMS_OF_USE: LegalDocument = {
         'reach, or try to reach, an account or household that is not yours;',
         'try to break, overload or find ways into the service;',
         'send invitations to people who would not want them;',
-        'submit anything unlawful, or paste text you are not allowed to use;',
+        'submit anything unlawful, or send text or pictures you are not allowed to use;',
         'bring in a link that is private or gives access to something private;',
         'ask for a page to be removed, unless you made the original, act for whoever did, or have another honest reason.',
       ],

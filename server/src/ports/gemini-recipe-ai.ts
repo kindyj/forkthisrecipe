@@ -5,12 +5,15 @@ import { readBoundedJson } from './bounded-body.ts';
 import {
   answerSchema,
   checkAnswerSchema,
+  picturesAnswerSchema,
   readAnswerSchema,
   rewriteAnswerSchema,
 } from './gemini-answers.ts';
 import {
   CHECK_SCHEMA,
   geminiBody,
+  picturePart,
+  PICTURES_SCHEMA,
   READ_SCHEMA,
   REWRITE_SCHEMA,
   type GeminiPart,
@@ -23,7 +26,13 @@ import {
   refusalReason,
 } from './gemini-failures.ts';
 import { geminiFiles } from './gemini-files.ts';
-import { CHECK_PROMPT, REWRITE_PROMPT, TEXT_PROMPT, VIDEO_PROMPT } from './gemini-prompts.ts';
+import {
+  CHECK_PROMPT,
+  PICTURES_PROMPT,
+  REWRITE_PROMPT,
+  TEXT_PROMPT,
+  VIDEO_PROMPT,
+} from './gemini-prompts.ts';
 import { AiSentError, type AiSpend, type ReadOutcome, type RecipeAi } from './recipe-ai.ts';
 import { failureName, type SendRequest } from './send-request.ts';
 
@@ -31,6 +40,8 @@ const MODELS_URL = `${GEMINI_ORIGIN}/v1beta/models`;
 const VIDEO_TIMEOUT_MS = 60_000;
 const VIDEO_WAIT_MS = 1_000;
 const TEXT_TIMEOUT_MS = 30_000;
+/** With the 60 seconds the pictures have to arrive, 5 are left of the 125 that Cloudflare waits. */
+const PICTURES_TIMEOUT_MS = 60_000;
 
 /** What `fetch` fails with while it has no connection, so that nothing can have been sent. */
 const NOT_CONNECTED = [
@@ -146,6 +157,18 @@ export function geminiRecipeAi({
       ),
     readText: (text) =>
       read([{ text: TEXT_PROMPT }, { text }], AbortSignal.timeout(TEXT_TIMEOUT_MS)),
+    async readPictures(pictures) {
+      const { answer, spend } = await ask(
+        [{ text: PICTURES_PROMPT }, ...pictures.map(picturePart)],
+        {
+          json_schema: PICTURES_SCHEMA,
+          schema: picturesAnswerSchema,
+          signal: AbortSignal.timeout(PICTURES_TIMEOUT_MS),
+        },
+      );
+      if (answer.seen !== 'written_recipe') return { kind: 'no_recipe', seen: answer.seen, spend };
+      return { kind: 'recipe', content: recipeContentSchema.parse(answer), spend };
+    },
     async rewrite(content, change_note) {
       const { answer, spend } = await ask(
         [{ text: REWRITE_PROMPT }, { text: JSON.stringify(content) }, { text: change_note }],

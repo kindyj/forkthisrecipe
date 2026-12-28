@@ -31,7 +31,7 @@ export function RecipeScreen() {
     const waiting = { title: 'Recipe', way_back: WAY_BACK, wide_width: 'full', problem } as const;
     return <LoadingPage {...waiting} onRetry={() => void reload()} />;
   }
-  const { id, source, current_version, times_cooked } = recipe;
+  const { id, source, where_from, current_version, times_cooked } = recipe;
   return (
     <Page title={recipe.title} way_back={WAY_BACK} wide_width="full">
       {problem && <LoadProblem words={problem} onRetry={() => void reload()} />}
@@ -62,6 +62,12 @@ export function RecipeScreen() {
         }
       >
         {source && <SourceCredit source={source} />}
+        {where_from && (
+          <>
+            <Heading>Where it is from</Heading>
+            <Paragraph>{where_from}</Paragraph>
+          </>
+        )}
         <Heading>What we did with it</Heading>
         <LinkButton href={`/recipes/${id}/edit`} label="Fork it" tone="plain" />
         <Quiet>Make your own version. This one is kept.</Quiet>

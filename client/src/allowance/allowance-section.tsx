@@ -11,8 +11,8 @@ export function AllowanceSection() {
       {problem && <LoadProblem words={problem} onRetry={() => void reload()} />}
       <AllowanceLine allowance={allowance} />
       <Paragraph>
-        Reading a recipe from a link or from text uses one import. So does describing a change when
-        you log a cooking, and checking a version. Typing a recipe by hand uses none.
+        Reading a recipe from a link, from pictures or from text uses one import. So does describing
+        a change when you log a cooking, and checking a version. Typing a recipe by hand uses none.
       </Paragraph>
       {allowance?.tier === 'admin' && <BetaTesters />}
     </>

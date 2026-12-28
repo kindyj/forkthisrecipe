@@ -11,7 +11,7 @@ How recipes, versions, cookings, sources and the AI allowance work on the server
 - **A cooking is one time a version was cooked:** when, a verdict, an optional change note (what was different this time) and an optional next-time note (what to try next).
 - **A change note becomes a version.** The AI rewrites the version that was cooked, which need not be the current one. The new version becomes current. The cooking is saved first, so nothing that goes wrong with the AI loses it, and the reply says what happened.
 - **A next-time note is open until a member marks it done or dismisses it.** It never changes a version.
-- **A public page shows a source only,** never a household's versions, cookings or typed recipes. The website already serves its page for `/r/<source_id>`, which is where the screen belongs.
+- **A public page shows a source only,** never a household's versions, cookings, typed recipes or recipes read from pictures. The website already serves its page for `/r/<source_id>`, which is where the screen belongs.
 - **Anybody can have a source removed.** It is hidden at once and nobody can import it again. Households that saved it keep their copies and the credit.
 
 ## Rules for every route
@@ -19,7 +19,7 @@ How recipes, versions, cookings, sources and the AI allowance work on the server
 - Paths start with `/api`. Bodies and replies are JSON. A 204 has no body. Every answer carries `Cache-Control: no-store`.
 - "Signed in" means the header `Authorization: Bearer <token>`. Without a valid one: 401 `Sign in to continue.`
 - **An error is `{ "error": "<sentence>" }`** (`errorReplySchema`), and the sentence can be shown as it is. A 400 for a wrong field starts with its path, such as `content.steps: Too small: …`, so check a form with the shared schema before sending it.
-- 413 `That is too long to save.` answers a body over 100 kB, which is lower than all the limits of a recipe's fields together.
+- 413 `That is too long to save.` answers a body over 100 kB, except where pictures are sent (`0012-recipes-from-pictures.md`), which is lower than all the limits of a recipe's fields together.
 - 500 `Something went wrong. Try again.` is a fault of the server's.
 - **The device makes the ids of recipes, versions and cookings,** as a random UUID, once for each thing and not for each attempt. Sending the same request again after a lost answer is safe: it adds nothing and answers 200 with what is there, in place of 201. That holds while the first request is still waiting for the AI: it is asked once. The first version of a recipe gets its id from the server.
 - **Take the id from the reply.** Importing a link the household has already gives the recipe it has, under that recipe's own id.
@@ -31,24 +31,25 @@ How recipes, versions, cookings, sources and the AI allowance work on the server
 
 ## Recipes
 
-A reply called **Recipe** is `recipeSchema`: the recipe's place in the box, its `source` credit or null, `current_version` with its content and check, the newest 50 `versions` without content, and the newest 50 `open_next_time_notes`.
+A reply called **Recipe** is `recipeSchema`: the recipe's place in the box, its `source` credit or null, `where_from` or null, `current_version` with its content and check, the newest 50 `versions` without content, and the newest 50 `open_next_time_notes`.
 
-| Method and path                                           | Request                       | Reply                                                      |
-| --------------------------------------------------------- | ----------------------------- | ---------------------------------------------------------- |
-| `GET /api/recipes`                                        | `?cursor=`                    | 200 `recipeListSchema`, the newest added first             |
-| `POST /api/recipes`                                       | `addRecipeRequestSchema`      | 201 or 200 Recipe. A typed recipe, no AI                   |
-| `POST /api/recipes/import`                                | `importRecipeRequestSchema`   | 201 or 200 Recipe. One use, if the site has no such source |
-| `POST /api/recipes/from-text`                             | `pasteRecipeRequestSchema`    | 201 or 200 Recipe. One use                                 |
-| `GET /api/recipes/:recipe_id`                             |                               | 200 Recipe                                                 |
-| `DELETE /api/recipes/:recipe_id`                          |                               | 204. Its versions and cookings go with it                  |
-| `GET /api/recipes/:recipe_id/versions`                    | `?cursor=`                    | 200 `versionListSchema`, the newest first                  |
-| `GET /api/recipes/:recipe_id/versions/:version_id`        |                               | 200 `versionSchema`, with its content and check            |
-| `POST /api/recipes/:recipe_id/versions/:version_id/check` | No body                       | 200 `versionSchema`, with the new check. One use           |
-| `POST /api/recipes/:recipe_id/versions`                   | `addVersionRequestSchema`     | 201 or 200 Recipe. The new version is current              |
-| `PUT /api/recipes/:recipe_id/current-version`             | `currentVersionRequestSchema` | 200 Recipe                                                 |
+| Method and path                                           | Request                       | Reply                                                           |
+| --------------------------------------------------------- | ----------------------------- | --------------------------------------------------------------- |
+| `GET /api/recipes`                                        | `?cursor=`                    | 200 `recipeListSchema`, the newest added first                  |
+| `POST /api/recipes`                                       | `addRecipeRequestSchema`      | 201 or 200 Recipe. A typed recipe, no AI                        |
+| `POST /api/recipes/import`                                | `importRecipeRequestSchema`   | 201 or 200 Recipe. One use, if the site has no such source      |
+| `POST /api/recipes/from-pictures`                         | `readPicturesRequestSchema`   | 201 or 200 Recipe. One use. See `0012-recipes-from-pictures.md` |
+| `POST /api/recipes/from-text`                             | `pasteRecipeRequestSchema`    | 201 or 200 Recipe. One use                                      |
+| `GET /api/recipes/:recipe_id`                             |                               | 200 Recipe                                                      |
+| `DELETE /api/recipes/:recipe_id`                          |                               | 204. Its versions and cookings go with it                       |
+| `GET /api/recipes/:recipe_id/versions`                    | `?cursor=`                    | 200 `versionListSchema`, the newest first                       |
+| `GET /api/recipes/:recipe_id/versions/:version_id`        |                               | 200 `versionSchema`, with its content and check                 |
+| `POST /api/recipes/:recipe_id/versions/:version_id/check` | No body                       | 200 `versionSchema`, with the new check. One use                |
+| `POST /api/recipes/:recipe_id/versions`                   | `addVersionRequestSchema`     | 201 or 200 Recipe. The new version is current                   |
+| `PUT /api/recipes/:recipe_id/current-version`             | `currentVersionRequestSchema` | 200 Recipe                                                      |
 
 - `versions_next_cursor` in a Recipe is the cursor for `GET …/versions`.
-- `made_by` is `import` for what the AI read from a link or pasted text, `member` for what was written by hand, and `ai` for a rewrite after a cooking.
+- `made_by` is `import` for what the AI read from a link, pasted text or pictures, `member` for what was written by hand, and `ai` for a rewrite after a cooking.
 - `made_from_version_id` in `addVersionRequestSchema` is the version of this recipe that the new one was written from. It is optional. A version added by hand, which is what "Fork it" does, sends the version that was ours as the screen opened. An older app leaves it out, and then none is recorded.
 - `check` is null until the version is checked. It is the latest one: `summary`, `findings` and `checked_at_ms`. An empty `findings` means that the AI found nothing. The lists of versions do not have it.
 - `last_cooking` is the one with the latest `cooked_at_ms`, not the last one logged.
@@ -75,7 +76,7 @@ A reply called **Recipe** is `recipeSchema`: the recipe's place in the box, its 
 | 422    | `That page could not be read. Check the link, or paste the recipe as text instead.`                                                | Import of a web page. Not counted                                                                                                           |
 | 422    | `That Facebook reel could not be read. It may be private or need a sign-in. Check the link, or paste the recipe as text instead.`  | Import of a reel, whatever the reason. Not counted                                                                                          |
 | 422    | `That Instagram post could not be read. It may be private or need a sign-in. Check the link, or paste the recipe as text instead.` | Import of a post, whatever the reason. Not counted                                                                                          |
-| 429    | `Too many attempts. Wait a while and try again.`                                                                                   | Over 30 imports and pastes an hour from one address                                                                                         |
+| 429    | `Too many attempts. Wait a while and try again.`                                                                                   | Over 30 imports, pastes and requests with pictures an hour from one address                                                                 |
 | 429    | `Too many attempts. Wait a while and try again.`                                                                                   | Over 30 checks an hour from one address                                                                                                     |
 | 429    | See [AI allowance](#ai-allowance)                                                                                                  | Import, pasted text and a check                                                                                                             |
 | 503    | `Reading recipes with AI is not set up yet. You can type the recipe in instead.`                                                   | Import and pasted text, with no key on the server                                                                                           |
@@ -84,7 +85,9 @@ A reply called **Recipe** is `recipeSchema`: the recipe's place in the box, its 
 | 503    | `The version was not checked, because AI is not set up yet.`                                                                       | A check, with no key on the server                                                                                                          |
 | 503    | `The AI could not check this version just now. Try again later.`                                                                   | A check                                                                                                                                     |
 
-Both kinds of 429, and the 503 about too many videos, carry a `Retry-After` header in seconds.
+Both kinds of 429, and the 503s about too many videos and too many pictures, carry a `Retry-After` header in seconds.
+
+The errors about pictures are in `0012-recipes-from-pictures.md`. The others in this table that name pasted text are the same for pictures, except the 422.
 
 ### Links
 
@@ -146,7 +149,7 @@ Logging a cooking answers `{ cooking, version_outcome, message }`. **The cooking
 
 ## AI allowance
 
-A **use** is one thing the AI is asked to do: read a link the site had not read, read pasted text, follow a cooking's change note, or check a version. It is one paid question, except for a Facebook reel or Instagram post whose words hold no recipe: that takes a second, about its video, and is still one use.
+A **use** is one thing the AI is asked to do: read a link the site had not read, read pasted text, read the pictures of one recipe, follow a cooking's change note, or check a version. It is one paid question, except for a Facebook reel or Instagram post whose words hold no recipe: that takes a second, about its video, and is still one use.
 
 | Tier    | Who                                         | Uses                                                |
 | ------- | ------------------------------------------- | --------------------------------------------------- |
@@ -202,7 +205,7 @@ A **use** is one thing the AI is asked to do: read a link the site had not read,
   - None of this has been tried against the live API. The pages and the videos were read from Instagram and Facebook with the server's own code on 2026-12-25, from a home connection and not from the host.
 - **A site that keeps its text somewhere of its own is a `PageSite`** in `page-site.ts`: its hosts, and how to read a page of it.
 - **A video's title and creator come from YouTube's oEmbed.** If that fails the import still works, with the recipe's own title and the link as the credit.
-- What a video, a page or a member's text says is given to the AI as content to read and never as instructions, and its answer is checked against `recipeContentSchema` before it is kept.
+- What a video, a page, a picture or a member's text says is given to the AI as content to read and never as instructions, and its answer is checked against `recipeContentSchema` before it is kept.
 
 ## Not built
 

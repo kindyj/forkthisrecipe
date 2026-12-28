@@ -68,6 +68,10 @@ export class SmallNode {
   removeChild(child: SmallNode) {
     this.childNodes.splice(this.childNodes.indexOf(child), 1);
     child.parentNode = null;
+    // As in a browser, what has the focus loses it when it leaves the page.
+    if (child.all.some((node) => node === small_document.activeElement)) {
+      small_document.activeElement = null;
+    }
     return child;
   }
 
@@ -77,6 +81,10 @@ export class SmallNode {
   removeAttribute(name: string) {
     this.attributes.delete(name);
   }
+  /** As in a browser, a control that is disabled does not take the focus. */
+  focus() {
+    if (this.attributes.get('aria-disabled') !== 'true') small_document.activeElement = this;
+  }
   addEventListener() {}
   removeEventListener() {}
 }
@@ -85,7 +93,8 @@ class SmallFrame {}
 
 const small_document = {
   nodeType: 9,
-  activeElement: null,
+  /** What has the keyboard's focus. */
+  activeElement: null as SmallNode | null,
   /** What the browser's tab says. */
   title: '',
   /** The page's own element, whose background shows around the app. */
@@ -107,6 +116,11 @@ const small_document = {
 
 /** The colour the page last gave the browser's own bar. */
 export const themeColor = () => small_document.theme_color.content;
+
+/** What a screen reader calls the control that has the focus. */
+export const focusedLabel = () =>
+  small_document.activeElement?.attributes.get('aria-label') ??
+  small_document.activeElement?.textContent;
 
 /** The name the page was last given. */
 export const pageTitle = () => small_document.title;

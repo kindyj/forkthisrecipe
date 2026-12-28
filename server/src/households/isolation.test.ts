@@ -8,6 +8,7 @@ import { apiRoutes } from '../testing/app-routes.ts';
 import { ADAS_ITEM, standInKroger } from '../testing/kroger.ts';
 import { addMember, mailedToken, type TestMember } from '../testing/members.ts';
 import { FINDINGS, PANCAKES } from '../testing/recipe-ports.ts';
+import { jpeg } from '../testing/pictures.ts';
 import { cook, PAGE_URL, typeRecipe } from '../testing/recipes.ts';
 import { householdTables } from '../testing/schema-walk.ts';
 import { startTestServer, type TestServer } from '../testing/test-server.ts';
@@ -33,6 +34,7 @@ const SEEDED_TEXTS = [
   'Ada family pancakes',
   'Ada used less salt',
   'Ada wants more milk',
+  'The book of Ada’s aunt',
   FINDINGS.summary,
   ADAS_ITEM.upc,
 ];
@@ -48,8 +50,12 @@ const SEEDS: Record<string, (neighbours: Neighbours) => Promise<unknown>> = {
     server.api('POST', '/password-reset', { body: { email: ada.email } }),
   invitations: ({ ada }) =>
     ada.api('POST', '/household/invitations', { email: 'invited@example.test' }),
-  // `startNeighbours` adds these three, since the paths in ROUTES name them.
-  recipes: async ({ recipe }) => recipe.id,
+  // `startNeighbours` adds a recipe, its version and its cooking, since the paths in ROUTES name them.
+  // A second one, since only a recipe read from pictures says where it is from.
+  recipes: ({ ada }) =>
+    ada.api('POST', '/recipes/from-pictures', {
+      ...{ id: randomUUID(), pictures: [jpeg()], where_from: 'The book of Ada’s aunt' },
+    }),
   recipe_versions: async ({ recipe }) => recipe.current_version.id,
   cookings: async ({ cooking_id }) => cooking_id,
   version_checks: ({ ada, recipe }) =>
@@ -115,6 +121,12 @@ const ROUTES: RouteCase[] = [
     method: 'POST',
     path: '/recipes/from-text',
     body: ({ recipe }) => ({ id: recipe.id, text: 'Mix and fry.' }),
+    status: 201,
+  },
+  {
+    method: 'POST',
+    path: '/recipes/from-pictures',
+    body: ({ recipe }) => ({ id: recipe.id, pictures: [jpeg()] }),
     status: 201,
   },
   { method: 'GET', path: '/recipes/:recipe_id', status: 404 },

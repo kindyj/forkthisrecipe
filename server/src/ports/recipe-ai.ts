@@ -17,6 +17,19 @@ export type ReadOutcome =
   | { kind: 'recipe'; content: RecipeContent; spend: AiSpend }
   | { kind: 'not_a_recipe'; spend: AiSpend };
 
+/** What pictures show when no written recipe can be read in them. */
+export type SeenInstead =
+  /** A dish, a menu or a packaged food. */
+  | 'food'
+  /** Plainly no food and no recipe. */
+  | 'not_food'
+  /** Blurred, dark or cut off, or it cannot be told what they show. */
+  | 'unreadable';
+
+export type PicturesOutcome =
+  | { kind: 'recipe'; content: RecipeContent; spend: AiSpend }
+  | { kind: 'no_recipe'; seen: SeenInstead; spend: AiSpend };
+
 export type RewriteOutcome =
   | { kind: 'recipe'; content: RecipeContent; change_summary: string; spend: AiSpend }
   /** The note does not say what to change, such as "everybody liked it". */
@@ -38,6 +51,8 @@ export interface RecipeAi {
   readVideoFile(video: VideoFile, signal: AbortSignal): Promise<ReadOutcome>;
   /** Reads a web page's text or what a member pasted. */
   readText(text: string): Promise<ReadOutcome>;
+  /** Reads the recipe written in pictures, each a JPEG as Base64. They are the pages of one recipe. */
+  readPictures(pictures: string[]): Promise<PicturesOutcome>;
   rewrite(content: RecipeContent, change_note: string): Promise<RewriteOutcome>;
   /** Looks for problems in a recipe. `earlier` is what it said before it was changed, if known. */
   check(content: RecipeContent, earlier: RecipeContent | null): Promise<CheckOutcome>;

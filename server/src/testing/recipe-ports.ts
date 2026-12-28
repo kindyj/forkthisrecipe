@@ -11,6 +11,7 @@ import type {
   CheckOutcome,
   Page,
   PageReader,
+  PicturesOutcome,
   ReadOutcome,
   RecipeAi,
   VideoFacts,
@@ -47,9 +48,17 @@ type Rewriting = Awaited<ReturnType<RecipeAi['rewrite']>>;
 /** An AI for tests: gives the answers it holds, and keeps what it was asked. */
 export function standInRecipeAi() {
   const stand_in = {
-    asked: [] as { kind: 'video' | 'video_file' | 'text' | 'rewrite' | 'check'; about: string }[],
+    asked: [] as {
+      kind: 'video' | 'video_file' | 'text' | 'pictures' | 'rewrite' | 'check';
+      about: string;
+    }[],
     /** Gives the next answers. A test replaces it to fail, or to do something meanwhile. */
     read: async (): Promise<ReadOutcome> => ({ kind: 'recipe', content: PANCAKES, spend: SPEND }),
+    look: async (): Promise<PicturesOutcome> => ({
+      kind: 'recipe',
+      content: PANCAKES,
+      spend: SPEND,
+    }),
     revise: async (content: RecipeContent, change_note: string): Promise<Rewriting> => ({
       kind: 'recipe',
       content: { ...content, notes: `Rewritten: ${change_note}` },
@@ -72,6 +81,10 @@ export function standInRecipeAi() {
       stand_in.asked.push({ kind: 'text', about: text });
       return stand_in.read();
     },
+    readPictures(pictures: string[]) {
+      stand_in.asked.push({ kind: 'pictures', about: pictures.join(' ') });
+      return stand_in.look();
+    },
     rewrite(content: RecipeContent, change_note: string) {
       stand_in.asked.push({ kind: 'rewrite', about: change_note });
       return stand_in.revise(content, change_note);
@@ -86,10 +99,14 @@ export function standInRecipeAi() {
 
 /** Makes the AI slow enough that a second request arrives while it works on the first. */
 export function slowDown(recipe_ai: ReturnType<typeof standInRecipeAi>): void {
-  const { read, revise, inspect } = recipe_ai;
+  const { read, look, revise, inspect } = recipe_ai;
   recipe_ai.read = async () => {
     await wait(250);
     return read();
+  };
+  recipe_ai.look = async () => {
+    await wait(250);
+    return look();
   };
   recipe_ai.revise = async (...asked) => {
     await wait(250);

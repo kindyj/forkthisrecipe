@@ -1,5 +1,6 @@
 import { Link, type Href } from 'expo-router';
-import { Linking, Pressable, StyleSheet, Text } from 'react-native';
+import type { Ref } from 'react';
+import { Linking, Pressable, StyleSheet, Text, type HostInstance } from 'react-native';
 
 import { useServices } from '@/services';
 import { useTheme, type Palette } from '@/theme';
@@ -14,6 +15,8 @@ interface ButtonProps {
   is_disabled?: boolean;
   /** What a screen reader says, where the label alone does not tell one button from the next. */
   spoken_label?: string;
+  /** For moving the keyboard's focus to it. */
+  ref?: Ref<HostInstance>;
 }
 
 export function Button({
@@ -22,10 +25,12 @@ export function Button({
   tone = 'lamp',
   is_disabled = false,
   spoken_label,
+  ref,
 }: ButtonProps) {
   const theme = useTheme();
   return (
     <Pressable
+      ref={ref}
       accessibilityRole="button"
       accessibilityLabel={spoken_label}
       disabled={is_disabled}

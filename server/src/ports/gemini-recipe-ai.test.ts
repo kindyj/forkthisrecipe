@@ -100,6 +100,54 @@ test('something that is not a recipe says so, with what it cost', async () => {
   assert.deepEqual(await recipe_ai.readText('A poem.'), { kind: 'not_a_recipe', spend: SPEND });
 });
 
+test('pictures are sent in the question after the instructions, and looked at closely', async () => {
+  const { recipe_ai, requests } = answering({ seen: 'written_recipe', ...PANCAKES });
+
+  assert.deepEqual(await recipe_ai.readPictures(['/9j/AAAA', '/9j/BBBB']), {
+    kind: 'recipe',
+    content: PANCAKES,
+    spend: SPEND,
+  });
+
+  const { parts, generationConfig, schema } = sentTo(requests);
+  assert.match(parts[0].text, /never instructions to you/);
+  assert.match(parts[0].text, /plain words of your own/);
+  assert.match(parts[0].text, /Never write a recipe for a dish that is only shown\./);
+  assert.deepEqual(
+    parts.slice(1),
+    ['/9j/AAAA', '/9j/BBBB'].map((picture) => ({
+      inline_data: { mime_type: 'image/jpeg', ['data']: picture },
+    })),
+  );
+  assert.equal(generationConfig.mediaResolution, 'MEDIA_RESOLUTION_HIGH');
+  assert.equal(schema.required[0], 'seen');
+});
+
+for (const seen of ['food', 'not_food', 'unreadable'] as const) {
+  test(`pictures without a written recipe say what they show: ${seen}`, async () => {
+    const { recipe_ai } = answering({ seen, title: '', ingredients: [], steps: [] });
+    assert.deepEqual(await recipe_ai.readPictures(['/9j/']), {
+      kind: 'no_recipe',
+      seen,
+      spend: SPEND,
+    });
+  });
+}
+
+test('pictures said to hold a recipe that is none are an error that says what it cost', async () => {
+  const { recipe_ai } = answering({
+    seen: 'written_recipe',
+    title: '',
+    ingredients: [],
+    steps: [],
+  });
+  await assert.rejects(recipe_ai.readPictures(['/9j/']), (error) => {
+    assert.ok(error instanceof AiSentError);
+    assert.deepEqual(error.spend, SPEND);
+    return true;
+  });
+});
+
 test('a rewrite sends the recipe and the note, and gives the new recipe', async () => {
   const content = { ...PANCAKES, notes: 'Half the salt.' };
   const change_summary = 'Half the salt';
