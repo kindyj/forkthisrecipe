@@ -1,5 +1,5 @@
 export const CONTACT_EMAIL = 'contact@forkthisrecipe.com';
-export const EFFECTIVE_DATE = 'December 27, 2026';
+export const EFFECTIVE_DATE = 'December 28, 2026';
 export const YOUTUBE_TERMS_URL = 'https://www.youtube.com/t/terms' as const;
 export const GOOGLE_PRIVACY_URL = 'https://policies.google.com/privacy' as const;
 

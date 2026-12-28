@@ -48,13 +48,14 @@ export const TERMS_OF_USE: LegalDocument = {
       paragraphs: [
         'You allow us to store and copy what you submit, show it to your household, and send it to the companies that help run the service, including an AI provider. What you add to a household stays with it if you leave.',
         'For a link you bring in, you also allow us to read what it leads to, make a recipe from it with AI, and publish that recipe with a credit and a link to the original. The public page is ours to run, and may stay if you leave.',
+        'For a dish you name or show in a picture, you also allow us to have AI write a recipe for it, publish it and give it to others. The public page is ours to run, and may stay if you leave.',
         `Videos are played by YouTube. By playing one or bringing in a YouTube link you also agree to YouTube’s Terms of Service (${YOUTUBE_TERMS_URL}).`,
       ],
     },
     {
       heading: 'Copyright',
       paragraphs: [
-        'To ask for a public recipe page to be removed, use the button on it.',
+        `To ask for a public recipe page to be removed, use the button on it, or write to ${CONTACT_EMAIL} if it has none.`,
         `A notice under the United States Digital Millennium Copyright Act goes to ${CONTACT_EMAIL} and must include:`,
       ],
       bullets: [

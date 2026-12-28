@@ -20,6 +20,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'Who is in your household and when each member joined, and the address of each person invited and who invited them.',
         'The recipes, versions and cookings your household saves, with their dates and times, your clock’s difference from UTC, verdicts and notes, where you say a recipe is from, and which member added each.',
         'For a recipe from a link: the link, the original’s title, if it has one, its creator’s name and page, the recipe as rewritten by AI, and which member brought it in first.',
+        'For a dish you name or show in a picture: the dish’s name, its maker’s name, and the recipe AI writes for it.',
         'The latest AI check of a version: its summary, its findings and when it was made.',
         'Each use of the AI: who, when, what kind, the allowance and model, and the amount of text, pictures or video.',
         'The products you choose for a Kroger cart, whether they are for pickup or delivery, and which recipe they are for.',
@@ -39,7 +40,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       paragraphs: [],
       bullets: [
         'Your household: everything saved in it, and its members’ email addresses and joining dates. An invitation shows your email address to the person invited.',
-        'Google Gemini, an AI service: the video link, the text of the web page, or the words and the video file of an Instagram or Facebook post, when you bring in a link; the text you paste; the pictures you have a recipe read from; when you log a cooking with a change note, that note and the recipe; and, when you have a version checked, that version and an earlier one. We do not add your name or email address, but anything in the text, note or pictures is sent. We use Google’s paid service: Google does not use this to improve its products, keeps what is sent and what comes back for up to 55 days to detect abuse, and its staff may look at something that is flagged. It may be held outside the United States.',
+        'Google Gemini, an AI service: the video link, the text of the web page, or the words and the video file of an Instagram or Facebook post, when you bring in a link; the text you paste; the name of a dish you type; the pictures you have a recipe read from; when you log a cooking with a change note, that note and the recipe; and, when you have a version checked, that version and an earlier one. To write a recipe for a dish, Google may search the web for it. We do not add your name or email address, but anything in the text, note or pictures is sent. We use Google’s paid service: Google does not use this to improve its products, keeps what is sent and what comes back for up to 55 days to detect abuse, and its staff may look at something that is flagged. It may be held outside the United States.',
         `YouTube: we use YouTube API Services. YouTube is sent the link of a video you bring in. If you play a video, YouTube receives your IP address and which video it is, and may store or read information in your browser and collect information about you across sites. Google’s privacy policy is at ${GOOGLE_PRIVACY_URL}.`,
         'Facebook, if you bring in a Facebook link: the link.',
         'Instagram, if you bring in an Instagram link: the link.',
@@ -55,6 +56,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       heading: 'Public recipe pages',
       paragraphs: [
         'A recipe from a link gets a page that anybody can open. It shows the recipe as rewritten by AI, the original’s title, if it has one, its creator’s name and page, and the link itself. It does not show who brought it in, or your versions, cookings or notes.',
+        'A recipe AI writes for a dish you name or show in a picture also gets a page that anybody can open, and is given to others who ask for that dish. It shows the recipe, the dish and its maker.',
       ],
     },
     {
@@ -79,7 +81,7 @@ export const PRIVACY_POLICY: LegalDocument = {
         'Your account: until it is deleted. What a household saves: until a member deletes it or the household is deleted.',
         'Records of AI use, public recipe pages (a removed one is hidden, not deleted), removal requests and beta testers’ addresses: until we delete them.',
         'IP addresses used to limit requests: in memory only, for limits of 15 minutes or an hour, until cleared as later requests are counted. Microsoft Azure and Cloudflare may keep their own logs.',
-        'Text you paste and pictures you have a recipe read from: not stored by us.',
+        'Text you paste, the words you type to name a dish, and pictures you have a recipe read from: not stored by us.',
         'The ZIP code you enter and the Kroger store you choose: not stored on our server.',
         'Copies of our email at Resend: 30 days when this was written.',
         'The products you choose for a Kroger cart, whether they are for pickup or delivery, and which recipe they are for: until you come back from Kroger, signed in here. Otherwise they expire after 10 minutes, and are cleared by the time the next such request is made.',
@@ -97,7 +99,7 @@ export const PRIVACY_POLICY: LegalDocument = {
       heading: 'If you are in the EEA, the UK or Switzerland',
       paragraphs: [
         'Joshua Kindy is the controller of your information, and the contact address is at the top. The recipients and the time each thing is kept are listed above.',
-        'We use what you give us to provide the service you ask for (contract; without an email address there can be no account). We limit requests, send invitations, count costs, choose beta testers, publish and credit recipes from links, and handle removal requests on the basis of our legitimate interests in a service that is safe, affordable and fair to creators.',
+        'We use what you give us to provide the service you ask for (contract; without an email address there can be no account). We limit requests, send invitations, count costs, choose beta testers, publish and credit recipes from links, publish recipes for dishes, and handle removal requests on the basis of our legitimate interests in a service that is safe, affordable and fair to creators.',
         'You give your information directly to us in the United States, where it is stored and where the law may protect it less than where you live.',
         'You have the right to access your information, to have it corrected or deleted, to restrict its use, and to receive it in a portable form. You also have the right to complain to your data protection authority.',
         'You have the right to object to our use of your information based on legitimate interests.',
