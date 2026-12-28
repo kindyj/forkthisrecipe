@@ -22,6 +22,7 @@ for (const [written, plain] of [
   ['Use ![a pan](//shop.example/pan.png) for it', 'Use a pan for it'],
   ['Stir <a href="//shop.example" onclick="x()">well</a>.<br/>', 'Stir well.'],
   ['Stir<!-- hidden --> well <script>x</script>', 'Stir well x'],
+  ['Stir <<b>i>well</<b>i>', 'Stir well'],
   ['Click javascript:alert(1) here', 'Click here'],
 ] as const) {
   test(`without links and markup: ${written}`, () => {
