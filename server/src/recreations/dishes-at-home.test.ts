@@ -63,45 +63,40 @@ test('a dish that only another household has costs a use', async (t) => {
   assert.equal(await usesLeft(ada), 4);
 });
 
-test('a request that was refused costs one use, however often it is sent', async (t) => {
-  const { server, ada } = await start(t, { free_uses_per_month: 1 });
-  server.recipe_ai.identify = async () => ({ kind: 'no_dish', why: 'unclear', spend: SPEND });
-  const id = randomUUID();
-  for (let sent = 0; sent < 3; sent += 1) {
-    await refusalOf(askForDish(ada, 'Soup', id), 422);
-    assert.equal(await usesLeft(ada), 0);
-  }
-  server.recipe_ai.identify = async () => {
-    throw new AiSentError('its answer broke off', SPEND);
-  };
-  await refusalOf(askForDish(ada, 'Soup', id), 503);
-  const uses = server.database.all('SELECT is_free FROM ai_uses');
-  assert.deepEqual(
-    uses.map(({ is_free }) => is_free),
-    [0, 1, 1, 1],
-  );
-
-  assert.match(await refusalOf(askForDish(ada, 'Soup'), 429), /You have used your 1 AI uses/);
-});
-
-test('a request that is sent more than 20 times a day is a use again', async (t) => {
+test('a dish that had to be written again to be told from one at home is a use', async (t) => {
   const { server, ada } = await start(t);
-  server.recipe_ai.identify = async () => ({ kind: 'no_dish', why: 'unclear', spend: SPEND });
-  const id = randomUUID();
-  for (let sent = 0; sent < 21; sent += 1) await refusalOf(askForDish(ada, 'Soup', id), 422);
-  assert.equal(await usesLeft(ada), 4);
-  await refusalOf(askForDish(ada, 'Soup', id), 422);
+  const { invent } = server.recipe_ai;
+  const first = await recreatedRecipe(ada, 'Omelette');
+  server.recipe_ai.invent = (_dish, may_search) =>
+    invent({ dish_name: 'Omelette', maker_name: null }, may_search);
+  const again = await askForDish(ada, 'Omelet');
+  assert.equal(recipeSchema.parse(await again.json()).id, first.id);
   assert.equal(await usesLeft(ada), 3);
 });
 
-test('the same id from another member is another request', async (t) => {
+test('a request sent again after it was refused asks the AI again, and is a use again', async (t) => {
   const { server, ada } = await start(t);
-  const eve = addMember(server, 'eve@example.test');
-  server.recipe_ai.identify = async () => ({ kind: 'no_dish', why: 'unclear', spend: SPEND });
+  const { identify } = server.recipe_ai;
   const id = randomUUID();
+  const refuse = async () => ({ kind: 'no_dish', why: 'unclear', spend: SPEND }) as const;
+  server.recipe_ai.identify = refuse;
   await refusalOf(askForDish(ada, 'Soup', id), 422);
-  await refusalOf(askForDish(eve, 'Soup', id), 422);
-  assert.deepEqual([await usesLeft(ada), await usesLeft(eve)], [4, 4]);
+  await refusalOf(askForDish(ada, 'Soup', id), 422);
+  assert.equal(await usesLeft(ada), 3);
+
+  // The same id for something else, and again once its recipe is deleted.
+  server.recipe_ai.identify = identify;
+  for (const [dish_text, uses_left] of [
+    ['Stew', 2],
+    ['Pie', 1],
+  ] as const) {
+    assert.equal((await askForDish(ada, dish_text, id)).status, 201);
+    assert.equal(await usesLeft(ada), uses_left);
+    // Its recipe is there, so this is the same request.
+    assert.equal((await askForDish(ada, dish_text, id)).status, 200);
+    assert.equal(await usesLeft(ada), uses_left);
+    assert.equal((await ada.api('DELETE', `/recipes/${id}`)).status, 204);
+  }
 });
 
 test('a member has so many of them free a day, and then they are uses', async (t) => {
@@ -119,24 +114,24 @@ test('a member has so many of them free a day, and then they are uses', async (t
   assert.equal(await usesLeft(ada), 3);
 });
 
-test('what is free is not among the uses of the whole site', async (t) => {
+test('what is free is among the uses of the whole site', async (t) => {
   const { server, ada } = await start(t, { site_uses_per_day: 2 });
   await recreatedRecipe(ada, 'Omelette');
   await askForDish(ada, 'Omelette');
-  await askForDish(ada, 'Omelette');
-  await recreatedRecipe(addMember(server, 'eve@example.test'), 'Soup');
-  const bob = addMember(server, 'bob@example.test');
-  assert.match(await refusalOf(askForDish(bob, 'Stew'), 429), /^Everybody together/);
+  assert.equal(await usesLeft(ada), 0);
+  const eve = addMember(server, 'eve@example.test');
+  assert.match(await refusalOf(askForDish(eve, 'Soup'), 429), /^Everybody together/);
 });
 
 test('a use does not say which recipe it was for', async (t) => {
   const { server, ada } = await start(t);
-  const { id } = await recreatedRecipe(ada, 'Omelette');
-  await askForDish(ada, 'Omelette');
+  const id = randomUUID();
+  const { invent } = server.recipe_ai;
+  server.recipe_ai.invent = async () => {
+    throw new AiSentError('its answer broke off', SPEND);
+  };
+  await refusalOf(askForDish(ada, 'Omelette', id), 503);
+  server.recipe_ai.invent = invent;
+  assert.equal((await askForDish(ada, 'Omelette', id)).status, 201);
   assert.ok(!JSON.stringify(server.database.all('SELECT * FROM ai_uses')).includes(id));
-  const uses = server.database.all('SELECT request_id FROM ai_uses');
-  assert.deepEqual(
-    uses.map(({ request_id }) => request_id),
-    [null, null],
-  );
 });

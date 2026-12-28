@@ -159,7 +159,7 @@ test('a search whose queries never became known counts as several', async (t) =>
   };
   await refusalOf(askForDish(ada, 'Soup'), 503);
   const [writing] = server.database.all('SELECT queries_count FROM recreation_writings');
-  assert.equal(writing?.queries_count, 30);
+  assert.equal(writing?.queries_count, 10);
 });
 
 test('a search that failed counts the queries it reported, and one that did not say counts several', async (t) => {
@@ -178,7 +178,7 @@ test('a search that failed counts the queries it reported, and one that did not 
   const counts = server.database.all('SELECT queries_count FROM recreation_writings');
   assert.deepEqual(
     counts.map(({ queries_count }) => queries_count),
-    [20, 30],
+    [20, 10],
   );
 });
 
@@ -242,7 +242,7 @@ test('a search that came second and never answered counts as many queries too', 
     return { kind: 'unknown', web_search: null, queries_count: 0, spend: SPEND };
   };
   await refusalOf(askForDish(ada, 'Soup'), 503);
-  assert.deepEqual(writingsOf(server), [{ member_id: ada.id, has_search: 1, queries_count: 30 }]);
+  assert.deepEqual(writingsOf(server), [{ member_id: ada.id, has_search: 1, queries_count: 10 }]);
 });
 
 test('a dish that needs no search is counted without one', async (t) => {

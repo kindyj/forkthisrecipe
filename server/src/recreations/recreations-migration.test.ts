@@ -35,7 +35,7 @@ test('making room for recreations keeps every recipe and use, and their rules', 
 
   assert.deepEqual(
     rows('ai_uses'),
-    uses.map((use) => ({ ...use, is_free: 0, request_id: null })),
+    uses.map((use) => ({ ...use, is_free: 0 })),
   );
   assert.equal(indexes_before.length, 2);
   assert.deepEqual(indexes(), indexes_before);

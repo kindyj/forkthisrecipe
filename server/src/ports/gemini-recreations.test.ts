@@ -129,6 +129,54 @@ test('how many queries there were is not known when what is said of them cannot 
   }
 });
 
+test('how many there were is not known either when only something else is said of a search', async () => {
+  const { searchEntryPoint } = GROUNDING;
+  for (const grounding of [
+    { searchEntryPoint },
+    { webSearchQueries: [], searchEntryPoint },
+    { groundingChunks: [{ web: { uri: 'https://example.com' } }] },
+  ]) {
+    const { recipe_ai } = gemini(() => answering(RECIPE, grounding));
+    const outcome = await recipe_ai.recreate(BIG_ONE, { may_search: true, signal });
+    assert.equal(outcome.queries_count, null, JSON.stringify(grounding));
+  }
+  for (const candidates of [[], undefined]) {
+    const { recipe_ai } = gemini(() => Response.json({ candidates, usageMetadata: USAGE }));
+    await assert.rejects(
+      recipe_ai.recreate(BIG_ONE, { may_search: true, signal }),
+      isPaidWithQueries(null),
+    );
+  }
+});
+
+test('an answer that says nothing of a search made none', async () => {
+  for (const grounding of [undefined, {}, { webSearchQueries: [] }]) {
+    const { recipe_ai } = gemini(() => answering(RECIPE, grounding));
+    const outcome = await recipe_ai.recreate(BIG_ONE, { may_search: true, signal });
+    assert.equal(outcome.queries_count, 0);
+  }
+});
+
+test('a recipe has no links or markup in any of its texts', async () => {
+  const written = {
+    ...RECIPE,
+    title: '<b>Homemade</b> Big One',
+    notes: 'See https://a.example/x?y=1',
+    steps: ['Mix, as on www.b.example.', 'https://c.example'],
+  };
+  const { recipe_ai } = gemini(() => answering(written));
+  const outcome = await recipe_ai.recreate(BIG_ONE, { may_search: false, signal });
+  assert.ok(outcome.kind === 'recreation');
+  const { title, notes, steps } = outcome.content;
+  assert.deepEqual([title, notes, steps], ['Homemade Big One', 'See', ['Mix, as on.']]);
+});
+
+test('a recipe of which nothing is left without its links is of an unknown dish', async () => {
+  const { recipe_ai } = gemini(() => answering({ ...RECIPE, title: 'https://a.example' }));
+  const outcome = await recipe_ai.recreate(BIG_ONE, { may_search: false, signal });
+  assert.equal(outcome.kind, 'unknown');
+});
+
 test('a failure says how many queries were reported before it', async () => {
   const many = { ...GROUNDING, webSearchQueries: Array(20).fill('q') };
   const ask = (...answers: (() => Response)[]) =>

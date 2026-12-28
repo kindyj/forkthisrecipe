@@ -129,7 +129,7 @@ test('a use is kept with what it cost, and outlives the account without its name
   const cost = { kind: 'text', tier: 'free', used_at_ms, model_id, input_tokens, output_tokens };
   assert.deepEqual(use, {
     ...{ ...cost, id: use?.id, member_id: ada.id },
-    ...{ is_free: 0, request_id: null },
+    is_free: 0,
   });
 
   await ada.api('DELETE', '/account');
