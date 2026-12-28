@@ -93,7 +93,7 @@ export function standInRecipeAi() {
       ...{ is_search_needed: false, spend: SPEND },
     }),
     invent: async (dish: NamedDish, may_search: boolean): Promise<RecreationOutcome> => ({
-      ...{ kind: 'recreation', dish, other_names: [] },
+      ...{ kind: 'recreation', dish, queries_count: may_search ? 1 : 0 },
       content: { ...PANCAKES, title: `Homemade ${dish.dish_name}` },
       ...{ web_search: may_search ? WEB_SEARCH : null, spend: SPEND },
     }),

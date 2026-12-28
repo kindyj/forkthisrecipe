@@ -141,6 +141,26 @@ test('a search whose queries never became known counts as several', async (t) =>
   assert.equal(writing?.queries_count, 3);
 });
 
+test('a search that failed counts the queries it reported, and one that did not say counts several', async (t) => {
+  const { server, ada } = await start(t);
+  needSearches(server);
+  const { invent } = server.recipe_ai;
+  server.recipe_ai.invent = async () => {
+    throw new AiSentError('its answer could not be read', SPEND, 20);
+  };
+  await refusalOf(askForDish(ada, 'Soup'), 503);
+  server.recipe_ai.invent = async (...asked) => ({
+    ...(await invent(...asked)),
+    queries_count: null,
+  });
+  await recreatedRecipe(ada, 'Stew');
+  const counts = server.database.all('SELECT queries_count FROM recreation_writings');
+  assert.deepEqual(
+    counts.map(({ queries_count }) => queries_count),
+    [20, 3],
+  );
+});
+
 test('a question that was not sent does not count', async (t) => {
   const { server, ada } = await start(t);
   server.recipe_ai.invent = async () => {
@@ -168,4 +188,37 @@ test('the site recreates a few dishes at once, and one member not all of them', 
   assert.throws(() => takePlace('zoe'), busy);
   free();
   takePlace('zoe');
+});
+
+test('a dish the site has needs no place, and a new one without a place is refused after its name was looked at', async (t) => {
+  const { server, ada } = await start(t);
+  await recreatedRecipe(addMember(server, 'eve@example.test'), 'Omelette');
+  let finish = () => {};
+  const held = new Promise<void>((resolve) => (finish = resolve));
+  const { invent } = server.recipe_ai;
+  const both_asked = new Promise<void>((resolve) => {
+    let asked_count = 0;
+    server.recipe_ai.invent = async (...asked) => {
+      asked_count += 1;
+      if (asked_count === 2) resolve();
+      await held;
+      return invent(...asked);
+    };
+  });
+  const waiting = [askForDish(ada, 'Soup'), askForDish(ada, 'Stew')];
+  await both_asked;
+
+  await recreatedRecipe(ada, 'Omelette');
+  const uses = () => server.database.all('SELECT id FROM ai_uses').length;
+  const uses_before = uses();
+  const busy = await askForDish(ada, 'Pie');
+  assert.equal(busy.status, 503);
+  assert.equal(busy.headers.get('retry-after'), '60');
+  assert.match(await busy.text(), /Too many dishes/);
+  assert.equal(uses(), uses_before + 1);
+  assert.equal(server.recipe_ai.asked.at(-1)?.kind, 'dish');
+
+  finish();
+  for (const answer of await Promise.all(waiting)) assert.equal(answer.status, 201);
+  await recreatedRecipe(ada, 'Pie');
 });

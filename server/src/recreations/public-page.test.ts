@@ -85,6 +85,9 @@ test('an admin removes a recreation: its page goes, the copies stay, and the dis
   assert.equal(copy.recreation?.is_removed, true);
   assert.equal(copy.recreation?.dish_name, 'Omelette');
   assert.deepEqual(copy.current_version, recipe.current_version);
+  // The site itself keeps nothing of the recipe.
+  const kept = server.database.get('SELECT * FROM recreations WHERE id = ?', recreation_id);
+  assert.deepEqual([kept?.content, kept?.is_removed], [null, 1]);
 
   const anew = await recreate(eve, 'Omelette');
   assert.notEqual(anew, recreation_id);

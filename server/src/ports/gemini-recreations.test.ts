@@ -12,7 +12,7 @@ const TWICE = { model_id: MODEL, input_tokens: 1800, output_tokens: 150 };
 const signal = new AbortController().signal;
 
 const BIG_ONE = { maker_name: 'Example Diner', dish_name: 'Big One' };
-const RECIPE = { is_known: true, ...BIG_ONE, other_names: ['The Big 1'], ...PANCAKES };
+const RECIPE = { is_known: true, ...BIG_ONE, ...PANCAKES };
 const GROUNDING = {
   webSearchQueries: ['example diner big one ingredients'],
   searchEntryPoint: { renderedContent: '<div class="container">chips</div>' },
@@ -78,23 +78,86 @@ for (const names of ['no_food', 'unclear'] as const) {
   });
 }
 
-test('a dish without a name is an error that says what it cost', async () => {
+test('a dish whose names cannot be names is unclear', async () => {
+  for (const names of [
+    { dish_name: ' ', maker_name: null },
+    { dish_name: 'Big <One>', maker_name: null },
+    { dish_name: 'Big One', maker_name: 'example.com' },
+  ]) {
+    const { recipe_ai } = gemini(() =>
+      answering({ names: 'dish', ...names, is_search_needed: false }),
+    );
+    assert.deepEqual(await recipe_ai.nameDish('x', signal), {
+      ...{ kind: 'no_dish', why: 'unclear', spend: SPEND },
+    });
+  }
+});
+
+test('a recipe for a dish whose names cannot be names is of an unknown dish', async () => {
+  const { recipe_ai } = gemini(() => answering({ ...RECIPE, dish_name: 'Big\nOne' }));
+  const outcome = await recipe_ai.recreate(BIG_ONE, { may_search: false, signal });
+  assert.equal(outcome.kind, 'unknown');
+});
+
+const isPaidWithQueries = (queries_count: number | null) => (error: unknown) => {
+  assert.ok(error instanceof AiSentError);
+  assert.equal(error.queries_count, queries_count);
+  return true;
+};
+
+test('queries are counted also when one of them cannot be read', async () => {
   const { recipe_ai } = gemini(() =>
-    answering({ names: 'dish', dish_name: ' ', maker_name: null, is_search_needed: false }),
+    answering(RECIPE, { ...GROUNDING, webSearchQueries: ['one', { is: 'odd' }, 'three'] }),
   );
-  await assert.rejects(recipe_ai.nameDish('x', signal), (error) => {
-    assert.ok(error instanceof AiSentError);
-    assert.deepEqual(error.spend, SPEND);
-    return true;
-  });
+  const outcome = await recipe_ai.recreate(BIG_ONE, { may_search: true, signal });
+  assert.equal(outcome.queries_count, 3);
+  assert.deepEqual(outcome.web_search, { ...WEB_SEARCH, queries: ['one', 'three'] });
+});
+
+test('how many queries there were is not known when what is said of them cannot be read', async () => {
+  for (const grounding of [{ webSearchQueries: 'many' }, { searchEntryPoint: 3 }]) {
+    const { recipe_ai } = gemini(() => answering(RECIPE, grounding));
+    const outcome = await recipe_ai.recreate(BIG_ONE, { may_search: true, signal });
+    assert.equal(outcome.queries_count, null);
+  }
+});
+
+test('a failure says how many queries were reported before it', async () => {
+  const many = { ...GROUNDING, webSearchQueries: Array(20).fill('q') };
+  const ask = (...answers: (() => Response)[]) =>
+    gemini(...answers).recipe_ai.recreate(BIG_ONE, { may_search: true, signal });
+  await assert.rejects(
+    ask(() => saying('Sure!', many)),
+    isPaidWithQueries(20),
+  );
+  await assert.rejects(
+    ask(() => saying('', many)),
+    isPaidWithQueries(20),
+  );
+  await assert.rejects(
+    ask(refusing, () => saying('Ham.', many), refusing),
+    isPaidWithQueries(20),
+  );
+  await assert.rejects(
+    ask(
+      refusing,
+      () => saying('Ham.', many),
+      () => saying('Sure!'),
+    ),
+    isPaidWithQueries(20),
+  );
+  await assert.rejects(
+    ask(() => new Response('{')),
+    isPaidWithQueries(null),
+  );
 });
 
 test('a dish the AI knows is recreated in one question that cannot search', async () => {
   const { recipe_ai, bodies } = gemini(() => answering(RECIPE));
 
   assert.deepEqual(await recipe_ai.recreate(BIG_ONE, { may_search: false, signal }), {
-    ...{ kind: 'recreation', dish: BIG_ONE, other_names: ['The Big 1'], content: PANCAKES },
-    ...{ web_search: null, spend: SPEND },
+    ...{ kind: 'recreation', dish: BIG_ONE, content: PANCAKES },
+    ...{ web_search: null, queries_count: 0, spend: SPEND },
   });
 
   assert.equal(bodies[0]?.tools, undefined);
@@ -180,7 +243,7 @@ test('a dish nobody knows is unknown, with what was searched for', async () => {
   const unknown = { is_known: false, title: '', ingredients: [], steps: [] };
   const { recipe_ai } = gemini(() => answering(unknown, GROUNDING));
   assert.deepEqual(await recipe_ai.recreate(BIG_ONE, { may_search: true, signal }), {
-    ...{ kind: 'unknown', web_search: WEB_SEARCH, spend: SPEND },
+    ...{ kind: 'unknown', web_search: WEB_SEARCH, queries_count: 1, spend: SPEND },
   });
 });
 

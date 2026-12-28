@@ -88,31 +88,96 @@ test('another household that asks for the same dish is given the one that is kep
   for (const hers of [ada.id, ada.household_id, first.id]) assert.ok(!answer.includes(hers));
 });
 
-test('asked for by its whole name, a kept dish needs no question to the AI, and is one use', async (t) => {
+/** Has the AI write another dish than the one it was given, under the names in `proper`. */
+function writeAs({ recipe_ai }: TestServer, proper: (dish: NamedDish) => NamedDish) {
+  const { invent } = recipe_ai;
+  recipe_ai.invent = (dish, may_search) => invent(proper(dish), may_search);
+}
+
+/** What is typed as "maker: dish" names the two, and anything else a dish that is nobody's. */
+function readMakers({ recipe_ai }: TestServer) {
+  recipe_ai.identify = async (dish_text) => {
+    const [first = '', second] = dish_text.split(': ');
+    const dish =
+      second === undefined
+        ? { maker_name: null, dish_name: first }
+        : { maker_name: first, dish_name: second };
+    return { kind: 'dish', dish, is_search_needed: false, spend: SPEND };
+  };
+}
+
+test('a dish of a maker is another than nobody’s dish of the same words', async (t) => {
   const { server, ada, eve } = await start(t);
-  knowOnlyByName(server);
-  await recreatedRecipe(ada, 'that big one');
-  server.recipe_ai.asked = [];
-
-  await recreatedRecipe(eve, 'EXAMPLE DINER big one');
-
-  assert.deepEqual(server.recipe_ai.asked, []);
-  assert.equal(await usesLeft(eve), 4);
+  readMakers(server);
+  const nobodys = await recreatedRecipe(ada, 'Example Diner Big One');
+  const makers = await recreatedRecipe(eve, 'Example Diner: Big One');
+  assert.notEqual(makers.recreation?.recreation_id, nobodys.recreation?.recreation_id);
+  assert.equal(makers.recreation?.maker_name, 'Example Diner');
 });
 
-test('a dish is also found by the other names the AI gave it, of the same maker', async (t) => {
+test('a dish is given again by the name it was asked for by, when its maker calls it otherwise', async (t) => {
   const { server, ada, eve } = await start(t);
-  knowOnlyByName(server);
-  const { invent } = server.recipe_ai;
-  server.recipe_ai.invent = async (...asked) => ({
-    ...(await invent(...asked)),
-    other_names: ['Number 1'],
-  });
-  const { recreation } = await recreatedRecipe(ada, 'that big one');
+  readMakers(server);
+  writeAs(server, () => BIG_ONE);
+  const first = await recreatedRecipe(ada, 'Example Diner: Large One');
+  assert.equal(first.recreation?.dish_name, 'Big One');
   server.recipe_ai.asked = [];
 
-  assert.deepEqual((await recreatedRecipe(eve, 'example diner number 1')).recreation, recreation);
-  assert.deepEqual(server.recipe_ai.asked, []);
+  const second = await recreatedRecipe(eve, 'example diner: large one');
+
+  assert.deepEqual(second.recreation, first.recreation);
+  assert.deepEqual(askedKinds(server), ['dish']);
+});
+
+test('that name leads there within one maker only', async (t) => {
+  const { server, ada, eve } = await start(t);
+  readMakers(server);
+  const { invent } = server.recipe_ai;
+  writeAs(server, () => BIG_ONE);
+  await recreatedRecipe(ada, 'Large One');
+  await recreatedRecipe(addMember(server, 'bob@example.test'), 'Another Diner: Large One');
+  server.recipe_ai.invent = invent;
+
+  for (const [asked, maker_name] of [
+    ['Large One', null],
+    ['Another Diner: Large One', 'Another Diner'],
+  ] as const) {
+    const { recreation } = await recreatedRecipe(eve, asked);
+    assert.deepEqual([recreation?.dish_name, recreation?.maker_name], ['Large One', maker_name]);
+  }
+});
+
+test('nobody’s dish is found by its proper name only', async (t) => {
+  const { server, ada, eve } = await start(t);
+  readMakers(server);
+  const { invent } = server.recipe_ai;
+  writeAs(server, () => ({ maker_name: null, dish_name: 'Mud pie' }));
+  await recreatedRecipe(ada, 'Omelette');
+  server.recipe_ai.invent = invent;
+  assert.equal((await recreatedRecipe(eve, 'Omelette')).recreation?.dish_name, 'Omelette');
+});
+
+test('a dish’s proper name takes the place of the same name that another was asked for by', async (t) => {
+  const { server, ada, eve } = await start(t);
+  const bob = addMember(server, 'bob@example.test');
+  readMakers(server);
+  const { invent } = server.recipe_ai;
+  writeAs(server, () => BIG_ONE);
+  const big_one = await recreatedRecipe(ada, 'Example Diner: Large One');
+  server.recipe_ai.invent = invent;
+  writeAs(server, () => ({ maker_name: 'Example Diner', dish_name: 'Large One' }));
+  const large_one = await recreatedRecipe(eve, 'Example Diner: The Largest');
+  assert.notDeepEqual(large_one.recreation, big_one.recreation);
+
+  assert.deepEqual(
+    (await recreatedRecipe(bob, 'Example Diner: Large One')).recreation,
+    large_one.recreation,
+  );
+  // The one that lost the name keeps its own.
+  assert.deepEqual(
+    (await recreatedRecipe(bob, 'Example Diner: Big One')).recreation,
+    big_one.recreation,
+  );
 });
 
 test('when the AI learns that a dish is one the site has, the one that is kept stands', async (t) => {
@@ -130,13 +195,9 @@ test('when the AI learns that a dish is one the site has, the one that is kept s
   assert.equal(second.title, first.title);
   assert.deepEqual(second.recreation, first.recreation);
   assert.equal(rowsOf(server, 'recreations').length, 1);
-  // The name it was asked for by leads there from now on.
-  server.recipe_ai.asked = [];
-  await recreatedRecipe(addMember(server, 'bob@example.test'), 'Large One');
-  assert.deepEqual(server.recipe_ai.asked, []);
 });
 
-test('what a member typed reaches neither the question for the recipe nor the database', async (t) => {
+test('only the names of the dish and its maker go on to the question for the recipe, and to the database', async (t) => {
   const { server, ada } = await start(t);
   knowOnlyByName(server);
 
@@ -187,7 +248,9 @@ for (const [why, words] of [
 
 test('a dish that is not known is searched for before it is refused, and nothing is saved', async (t) => {
   const { server, ada } = await start(t);
-  server.recipe_ai.invent = async () => ({ kind: 'unknown', web_search: null, spend: SPEND });
+  server.recipe_ai.invent = async () => ({
+    ...{ kind: 'unknown', web_search: null, queries_count: 0, spend: SPEND },
+  });
 
   const refusal = await refusalOf(askForDish(ada, 'Omelette'), 422);
 

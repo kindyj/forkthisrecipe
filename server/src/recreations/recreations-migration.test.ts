@@ -60,6 +60,18 @@ test('one name leads to one recreation', () => {
   const database = databaseInUse();
   migrate(database);
   database.exec(`INSERT INTO recreations VALUES ('n', NULL, 'Soup', '{}', 0, 1);
-    INSERT INTO recreation_names VALUES ('soup', 'n');`);
-  assert.throws(() => database.exec("INSERT INTO recreation_names VALUES ('soup', 'n')"), /UNIQUE/);
+    INSERT INTO recreation_names VALUES ('soup', 'n', 1);`);
+  assert.throws(
+    () => database.exec("INSERT INTO recreation_names VALUES ('soup', 'n', 0)"),
+    /UNIQUE/,
+  );
+});
+
+test('a recreation has its recipe until it is removed, and none from then on', () => {
+  const database = databaseInUse();
+  migrate(database);
+  database.exec("INSERT INTO recreations VALUES ('n', NULL, 'Soup', '{}', 0, 1)");
+  assert.throws(() => database.run('UPDATE recreations SET is_removed = 1'), /CHECK/);
+  assert.throws(() => database.run('UPDATE recreations SET content = NULL'), /CHECK/);
+  database.run('UPDATE recreations SET is_removed = 1, content = NULL');
 });
