@@ -89,7 +89,7 @@ export function geminiQuestions({ api_key, model_id, sendRequest }: QuestionOpti
     const asked = {
       spend: spendOf(reply.data?.usageMetadata),
       web_search: webSearchOf(grounding),
-      queries_count: reply.success ? (grounding ? grounding.queries_count : 0) : null,
+      queries_count: candidate ? (grounding ? grounding.queries_count : 0) : null,
     };
     if (!text) throw sentFailure('its answer could not be read', asked);
     return { text, ...asked };

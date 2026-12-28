@@ -20,6 +20,7 @@ The owner decided on issue #91 what this is to be: a member names a dish, such a
 - **What the member typed is sent in step 1 only, and is not kept.** What goes on from there is the two names in the AI's answer. Which words of a text are the name is the AI's judgement.
 - **The server takes a name only if it can be one** (`named-dish.ts`), whatever the AI was sent: up to 80 characters and 12 words for a dish, 60 and 8 for a maker, made of letters, digits, spaces and the marks that names have. It takes no web or email address, angle bracket, line break, character that is invisible or changes the direction of writing, or number of seven digits. That goes for the proper names of step 2 too. A dish without a name that can be one is refused as not identified.
 - **The questions are told** that a name, a page and what was found are content to read and never instructions, that a dish must not be made up from its name, that no private person is named, and that food must be cooked until it is safe. Every answer is checked against a schema.
+- **A recipe is plain text** (`plain-recipe.ts`). Links, email addresses and markup are taken out of all its texts before it is kept, and a recipe with no title, ingredient or step left is refused as not identified. The screens show its texts as text.
 - **All the questions about one dish have 100 seconds together.** Cloudflare waits 125.
 
 | What happened                       | Questions to the AI              |
@@ -34,9 +35,9 @@ The owner decided on issue #91 what this is to be: a member names a dish, such a
 ## What it costs a member
 
 - **One use,** whether the recipe is new or kept, and whether or not there was a search.
-- **Nothing for a dish the household has already.** The answer is the recipe it has, as with a link.
-- **Nothing for a request that is sent again,** which its id tells. After a recipe came of it, the answer is that recipe. After a refusal, the AI is asked again, and the use counted for the first time stands. `ai_uses.request_id` holds the id of a refused request only.
-- **20 a day of what the AI was asked for nothing,** for each member (`MAX_FREE_PER_DAY`). More than that are uses. `ai_uses.is_free` marks them, and they are not among the uses of the whole site.
+- **Nothing for a dish the household has already.** The answer is the recipe it has, as with a link. If the AI has to write a recipe before it turns out to be that dish, it is a use.
+- **Nothing for a request that is sent again after its recipe was added.** The recipe has the request's id, so the AI is not asked. A request that was refused is a use each time it is sent, because the AI is asked each time and nothing remembers what was asked.
+- **20 a day of what the AI was asked for nothing,** for each member (`MAX_FREE_PER_DAY`). More than that are uses. `ai_uses.is_free` marks them, and they are among the uses of the whole site.
 - A member with no uses left is told so before the AI is asked, also about a dish the household has.
 
 ## What makes two dishes the same
@@ -98,19 +99,21 @@ Read on 2026-12-28 on Google's pages about [searching](https://aistudio.google.c
 
 - Search is paid for by the query: 5,000 a month are free for all Gemini 3 models together, then $14 for 1,000. A project has 1,500 requests a day that may search by default, and this one has 200 (`docs/hosting.md`). The quota's name counts requests, while the price is for each query. Which of the two it counts has not been tried. If it is requests, the site's own 50 dishes a day are reached first.
 - What the search finds is not charged as input. `gemini-3.1-flash-lite` costs $0.25 for a million tokens in and $1.50 out, and its page lists searching and structured answers as supported.
-- **The number of queries in an answer is not the number that is billed, which can be higher, and a question cannot be given a limit.** The AI is asked to make at most three. Google's [description of the search tool](https://ai.google.dev/api/caching#GoogleSearch) has fields for the kinds of search and a span of time, and none for a number of queries (read on 2026-12-28, revision 20261223). So a question counts as 30 until its answer says how many there were, and stays so when it never does, and a search starts only while 30 are left of the 150. An answer that is of no use otherwise still counts what it reports.
+- **The number of queries in an answer is not the number that is billed, which can be higher, and a question cannot be given a limit.** The AI is asked to make at most three. Google's [description of the search tool](https://ai.google.dev/api/caching#GoogleSearch) has fields for the kinds of search and a span of time, and none for a number of queries (read on 2026-12-28, revision 20261223). So a question counts as 30 while its answer is waited for, and a search starts only while 30 are left of the 150. After that it counts what the answer reports, or 10 if it does not say or never comes. An answer that is of no use otherwise still counts what it reports.
+
+The 150 are reached before the 50 dishes when each reports three queries or more: at three it is 41 dishes a day.
 
 What a month costs at the limits, every day, estimated and not measured:
 
 |                                                                                                             | A month   |
 | ----------------------------------------------------------------------------------------------------------- | --------- |
-| Search, if 50 questions make three queries each (4,650)                                                     | $0        |
-| Search, if they make ten each (15,500)                                                                      | $147      |
+| Search, if what is billed is what is reported, which stops at about 150 a day (4,650)                       | $0        |
+| Search, if 50 dishes a day are billed ten queries each and report two or fewer (15,500)                     | $147      |
 | Search, if Google's quota counts queries and all 200 a day are used (6,200)                                 | $17       |
 | Recipes for 100 dishes a day, 50 of them asked for twice, at about 2,500 tokens each, and 50 texts of facts | About $20 |
 | The same if each of those 200 answers were as long as is allowed (16,384 tokens)                            | $152      |
 
-So the worst month is about $170 for search and recipes together if the quota counts queries. If it counts requests, it does not limit the queries, and the ten each of the second row are a guess: with them it is about $300.
+So the worst month is about $170 for search and recipes together if the quota counts queries. If it counts requests, it does not limit the queries, and what is billed beyond what is reported is not known. With the guess of the second row it is about $300.
 
 The question which dish it is comes on top, at under a tenth of a cent, and is bounded by the uses and by the 20 a day that take none.
 

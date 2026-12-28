@@ -41,43 +41,28 @@ export class AiFailedError extends ReplyError {
 /** More than these in a day are uses, because the AI is paid for each. */
 const MAX_FREE_PER_DAY = 20;
 
-interface Use {
-  member: SignedInMember;
-  kind: UseKind;
-  /** Given where a request that is sent again is not to cost a second use. */
-  request_id?: string;
-}
-
 interface UseOutcome {
   spend: AiSpend;
+  /** Whether it takes none of the member's uses. */
   is_free?: boolean;
-  /** Set when nothing came of it for the member. */
-  refusal?: unknown;
 }
 
 /**
  * Asks the AI on a member's behalf and counts it as one use. The use is taken before asking, so that
  * requests sent together cannot pass the limit, and given back unless the AI may have been paid.
  * The caller may have waited for a page first, so the member is checked again as it is taken.
- *
- * It is free when the outcome says so, or when the member had a use for the same request already.
  */
 export async function useAi<Outcome extends UseOutcome>(
   { database, clock, allowance_limits, log_error }: AllowanceOptions,
-  { member, kind, request_id }: Use,
+  { member, kind }: { member: SignedInMember; kind: UseKind },
   ask: () => Promise<Outcome>,
 ): Promise<Outcome> {
   const now_ms = clock.now().getTime();
   const use_id = database.transaction(() => {
     checkStillInHousehold(database, member);
-    const is_free =
-      request_id !== undefined &&
-      isKnownRequest(database, member.id, request_id) &&
-      countFreeToday(database, member.id, now_ms) < MAX_FREE_PER_DAY;
     const standing = readStanding(database, allowance_limits, { member, now_ms });
-    if (standing.spent && !is_free) throw new OutOfAllowanceError(standing, now_ms);
-    const { tier } = standing;
-    return takeUse(database, { member_id: member.id, tier, kind, now_ms, is_free, request_id });
+    if (standing.spent) throw new OutOfAllowanceError(standing, now_ms);
+    return takeUse(database, { member_id: member.id, tier: standing.tier, kind, now_ms });
   });
 
   let outcome: Outcome;
@@ -91,41 +76,20 @@ export async function useAi<Outcome extends UseOutcome>(
     throw new AiFailedError();
   }
   recordSpend(database, use_id, outcome.spend);
-  // The recipe that came of it has that id, and a use does not say which one it was for.
-  if (!outcome.refusal) {
-    database.run('UPDATE ai_uses SET request_id = NULL WHERE id = ?', use_id);
-  }
   if (outcome.is_free && countFreeToday(database, member.id, now_ms) < MAX_FREE_PER_DAY) {
     database.run('UPDATE ai_uses SET is_free = 1 WHERE id = ?', use_id);
   }
   return outcome;
 }
 
-function isKnownRequest(database: Database, member_id: string, request_id: string): boolean {
-  const row = database.get(
-    'SELECT id FROM ai_uses WHERE member_id = ? AND request_id = ?',
-    ...[member_id, request_id],
-  );
-  return row !== undefined;
-}
-
 function takeUse(
   database: Database,
-  use: {
-    member_id: string;
-    tier: string;
-    kind: UseKind;
-    now_ms: number;
-    is_free: boolean;
-    request_id: string | undefined;
-  },
+  use: { member_id: string; tier: string; kind: UseKind; now_ms: number },
 ): string {
   const id = randomUUID();
   database.run(
-    `INSERT INTO ai_uses (id, member_id, tier, kind, used_at_ms, is_free, request_id)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    'INSERT INTO ai_uses (id, member_id, tier, kind, used_at_ms) VALUES (?, ?, ?, ?, ?)',
     ...[id, use.member_id, use.tier, use.kind, use.now_ms],
-    ...[use.is_free ? 1 : 0, use.request_id ?? null],
   );
   return id;
 }

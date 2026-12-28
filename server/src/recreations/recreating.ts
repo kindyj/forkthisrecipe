@@ -32,7 +32,7 @@ export interface RecreationOptions extends Ports, AllowanceOptions {
 }
 
 export interface GivenRecreation {
-  /** The household has it already, so it takes no use. */
+  /** The household has it, and the AI had nothing to write. It takes no use then. */
   is_free: boolean;
   recreation: KeptRecreation;
   /** For the member who asked, and nobody else. Null when this answer took no search. */
@@ -57,13 +57,13 @@ const NO_DISH_WORDS = {
 export async function recreateFromText(
   options: RecreationOptions,
   member: SignedInMember,
-  { id, dish_text }: RecreateDishRequest,
+  { dish_text }: RecreateDishRequest,
 ): Promise<GivenRecreation> {
   const { recipe_ai } = options;
   const signal = AbortSignal.timeout(RECREATION_TIMEOUT_MS);
   const outcome = await useAi(
     options,
-    { member, kind: 'recreation', request_id: id },
+    { member, kind: 'recreation' },
     async (): Promise<RecreatingOutcome> => {
       const named = await recipe_ai.nameDish(dish_text, signal);
       if (named.kind === 'no_dish') {
@@ -137,8 +137,7 @@ async function writeDish(
     ...{ ...outcome, asked_dish: dish },
     now_ms: clock.now().getTime(),
   });
-  const is_free = isInHousehold(database, member.household_id, recreation.recreation_id);
-  return { recreation, web_search: outcome.web_search, spend, is_free };
+  return { recreation, web_search: outcome.web_search, spend, is_free: false };
 }
 
 interface WritingQuestion {
@@ -156,18 +155,15 @@ async function writeOnce(
   { recipe_ai }: RecreationOptions,
   { dish, writing, may_search, is_second = false, spent, signal }: WritingQuestion,
 ): Promise<RecreationOutcome> {
-  // What a search was taken to make stays where the answer does not say.
-  const setQueries = (queries_count: number | null) => {
-    if (may_search && queries_count !== null) writing.setQueries(queries_count);
-  };
   try {
     const outcome = await recipe_ai.recreate(dish, { may_search, signal });
-    setQueries(outcome.queries_count);
+    if (may_search) writing.endSearch(outcome.queries_count);
     return { ...outcome, spend: addSpend(spent, outcome.spend) };
   } catch (error) {
     const is_sent = error instanceof AiSentError;
-    if (is_sent) setQueries(error.queries_count);
-    else if (is_second) writing.giveSearchBack();
+    if (is_sent) {
+      if (may_search) writing.endSearch(error.queries_count);
+    } else if (is_second) writing.giveSearchBack();
     else writing.giveBack();
     const message = error instanceof Error ? error.message : 'The dish was not recreated.';
     throw new AiSentError(message, addSpend(spent, is_sent ? error.spend : NOTHING_ASKED));

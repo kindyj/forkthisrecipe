@@ -23,7 +23,7 @@ export interface Grounding {
  * https://aistudio.google.com/docs/google-search
  */
 const groundingSchema = z
-  .object({
+  .looseObject({
     webSearchQueries: z.array(z.unknown()).default([]),
     searchEntryPoint: z
       .object({
@@ -31,13 +31,17 @@ const groundingSchema = z
       })
       .optional(),
   })
-  .transform(({ webSearchQueries, searchEntryPoint }): Grounding => ({
-    queries_count: webSearchQueries.length,
+  .transform(({ webSearchQueries, searchEntryPoint, ...others }): Grounding => ({
+    queries_count: webSearchQueries.length || (hasMore(searchEntryPoint, others) ? null : 0),
     queries: webSearchQueries
       .filter((query) => typeof query === 'string')
       .map((query) => query.slice(0, MAX_QUERY_LENGTH)),
     suggestions_html: searchEntryPoint?.renderedContent ?? null,
   }));
+
+/** Whether something else tells of a search. */
+const hasMore = (searchEntryPoint: object | undefined, others: object) =>
+  searchEntryPoint !== undefined || Object.keys(others).length > 0;
 
 const UNREADABLE_GROUNDING: Grounding = {
   queries_count: null,

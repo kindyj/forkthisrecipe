@@ -12,6 +12,7 @@ import {
   SEARCHING_RECREATION_PROMPT,
 } from './gemini-recreation-prompts.ts';
 import { readNamedDish } from './named-dish.ts';
+import { plainRecipe } from './plain-recipe.ts';
 import { addSpend, AiSentError, type RecipeAi, type RecreationOutcome } from './recipe-ai.ts';
 
 /**
@@ -35,9 +36,11 @@ export function geminiRecreations(
       ...{ json_schema: RECREATION_SCHEMA, schema: recreationAnswerSchema },
       ...{ may_search, signal },
     });
-    const dish = answer.is_known ? readNamedDish(answer) : undefined;
-    if (!answer.is_known || !dish) return { kind: 'unknown', ...asked };
-    return { kind: 'recreation', dish, content: recipeContentSchema.parse(answer), ...asked };
+    if (!answer.is_known) return { kind: 'unknown', ...asked };
+    const dish = readNamedDish(answer);
+    const content = plainRecipe(recipeContentSchema.parse(answer));
+    if (!dish || !content) return { kind: 'unknown', ...asked };
+    return { kind: 'recreation', dish, content, ...asked };
   }
 
   /** Undefined when the model does not take such a question, which costs nothing. */

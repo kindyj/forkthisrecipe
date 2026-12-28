@@ -23,11 +23,13 @@ export const RECREATION_LIMITS = {
 };
 
 /**
- * What a search is taken to make until its answer says, and for good if it never does. That many have
- * to be left for one to start. It is asked to make three, and nothing in the request can hold it to
+ * What a search is taken to make while its answer is waited for. That many have to be left for one to
+ * start. It is asked to make three, and nothing in the request can hold it to
  * that: https://ai.google.dev/api/caching#GoogleSearch
  */
-const UNKNOWN_QUERIES = 30;
+const WAITING_QUERIES = 30;
+/** What it is taken to have made when it ended and did not say. */
+const UNREPORTED_QUERIES = 10;
 
 const countsSchema = z.object({
   writings: z.int(),
@@ -46,8 +48,8 @@ interface Asking {
 export interface Writing {
   /** Counts a search for a dish that was taken without one, or gives the refusal. */
   addSearch(now_ms: number): ReplyError | undefined;
-  /** Keeps how many queries the answer reported. */
-  setQueries(queries_count: number): void;
+  /** Keeps how many queries the answer reported, or null for one that did not say. */
+  endSearch(queries_count: number | null): void;
   /** For a search that was not sent, when another question was. */
   giveSearchBack(): void;
   /** For a dish about which no question was sent. */
@@ -76,7 +78,7 @@ export function takeWriting(
     database.run(
       `INSERT INTO recreation_writings (id, member_id, has_search, queries_count, asked_at_ms)
        VALUES (?, (SELECT id FROM members WHERE id = ?), ?, ?, ?)`,
-      ...[id, member.id, has_search ? 1 : 0, has_search ? UNKNOWN_QUERIES : 0, now_ms],
+      ...[id, member.id, has_search ? 1 : 0, has_search ? WAITING_QUERIES : 0, now_ms],
     );
     return undefined;
   });
@@ -86,10 +88,10 @@ export function takeWriting(
       database.transaction(() => {
         const words = searchRefusal(countToday(database, { member, now_ms: search_at_ms }));
         if (words) return refuse(words, search_at_ms);
-        setSearch(true, UNKNOWN_QUERIES);
+        setSearch(true, WAITING_QUERIES);
         return undefined;
       }),
-    setQueries: (queries_count) => setSearch(true, queries_count),
+    endSearch: (queries_count) => setSearch(true, queries_count ?? UNREPORTED_QUERIES),
     giveSearchBack: () => setSearch(false, 0),
     giveBack: () => database.run('DELETE FROM recreation_writings WHERE id = ?', id),
   };
@@ -128,7 +130,7 @@ function searchRefusal({ own_searches, searches, queries }: Counts): string | un
   if (own_searches >= member_searches_per_day) {
     return `That dish has to be looked up on the web, and you have had ${member_searches_per_day} looked up today.`;
   }
-  return searches >= site_searches_per_day || queries + UNKNOWN_QUERIES > site_queries_per_day
+  return searches >= site_searches_per_day || queries + WAITING_QUERIES > site_queries_per_day
     ? 'That dish has to be looked up on the web, and the site has looked up as many today as it can.'
     : undefined;
 }

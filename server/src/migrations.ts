@@ -341,10 +341,9 @@ const RECREATIONS = `
     model_id TEXT,
     input_tokens INTEGER,
     output_tokens INTEGER,
-    is_free INTEGER NOT NULL DEFAULT 0 CHECK (is_free IN (0, 1)),
-    request_id TEXT
+    is_free INTEGER NOT NULL DEFAULT 0 CHECK (is_free IN (0, 1))
   ) STRICT;
-  INSERT INTO new_ai_uses SELECT *, 0, NULL FROM ai_uses;
+  INSERT INTO new_ai_uses SELECT *, 0 FROM ai_uses;
   DROP TABLE ai_uses;
   ALTER TABLE new_ai_uses RENAME TO ai_uses;
   CREATE INDEX ai_uses_by_member ON ai_uses (member_id, used_at_ms);
