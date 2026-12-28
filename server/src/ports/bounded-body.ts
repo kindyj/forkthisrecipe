@@ -1,44 +1,56 @@
+import { growingBuffer } from '../growing-buffer.ts';
+
 /**
- * Reads at most `max_bytes` of an answer, for as long as `signal` allows, and drops the connection
- * there. It listens to the signal itself: once `fetch` has given its answer, Node 22 may no longer
- * end the body with the signal that `fetch` was given.
+ * How many pieces of an answer are read. A network carries about 1,200 bytes at a time, so a page of
+ * 1 MB comes in under 1,000. A server that sends its page line by line makes more of them: this
+ * leaves room for 1 MB in lines of 33 bytes.
+ */
+export const MAX_CHUNKS = 32_000;
+
+/** An answer came in more pieces than are read. What did come is not given, as it is not all. */
+export class TooManyChunksError extends Error {
+  override name = 'TooManyChunksError';
+}
+
+/**
+ * Reads at most `max_bytes` of an answer into one buffer, for as long as `signal` allows, and drops
+ * the connection there. Throws a `TooManyChunksError` after `MAX_CHUNKS` pieces. It listens to the
+ * signal itself: once `fetch` has given its answer, Node 22 may no longer end the body with the
+ * signal that `fetch` was given.
  */
 export async function readBoundedBody(
   response: Response,
   max_bytes: number,
   signal: AbortSignal,
 ): Promise<{ bytes: Uint8Array; is_cut: boolean }> {
-  const chunks: Uint8Array[] = [];
-  let bytes_left = max_bytes;
-  let is_cut = false;
+  const body = growingBuffer(max_bytes);
   const reader = response.body?.getReader();
-  let end = () => {};
-  const ended = new Promise<never>((_resolve, reject) => {
-    end = () => reject(signal.reason);
-  });
-  // Without a body nothing below waits for it, and a rejection nobody handles ends the process.
-  ended.catch(() => {});
-  signal.addEventListener('abort', end, { once: true });
-  if (signal.aborted) end();
+  if (!reader) return { bytes: body.filled(), is_cut: false };
+  // Not waited for, since what failed to come may not end either.
+  const letGo = () => void reader.cancel().catch(() => {});
+  // This ends the read that is waiting too, so no read has to be raced against the signal.
+  signal.addEventListener('abort', letGo, { once: true });
+  if (signal.aborted) letGo();
   try {
-    while (reader && !is_cut) {
-      const { done, value } = await Promise.race([ended, reader.read()]);
-      if (done) break;
-      chunks.push(value.subarray(0, bytes_left));
-      is_cut = value.length > bytes_left;
+    let bytes_left = max_bytes;
+    for (let chunks_count = 1; ; chunks_count += 1) {
+      const { done, value } = await reader.read();
+      signal.throwIfAborted();
+      if (done) return { bytes: body.filled(), is_cut: false };
+      if (chunks_count > MAX_CHUNKS) throw new TooManyChunksError();
+      body.append(value.subarray(0, bytes_left));
+      if (value.length > bytes_left) return { bytes: body.filled(), is_cut: true };
       bytes_left -= value.length;
     }
   } finally {
-    signal.removeEventListener('abort', end);
-    // Not waited for, since what failed to come may not end either.
-    reader?.cancel().catch(() => {});
+    signal.removeEventListener('abort', letGo);
+    letGo();
   }
-  return { bytes: Buffer.concat(chunks), is_cut };
 }
 
 /**
  * Reads an answer as JSON, or gives undefined when it is longer than allowed or not JSON. Throws
- * when it breaks off or `signal` ends it.
+ * when it breaks off, comes in too many pieces or `signal` ends it.
  */
 export async function readBoundedJson(
   response: Response,

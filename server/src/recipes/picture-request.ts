@@ -8,6 +8,7 @@ import {
 } from '@forkthisrecipe/shared';
 import type { Request } from 'express';
 
+import { growingBuffer } from '../growing-buffer.ts';
 import { ReplyError } from '../reply-error.ts';
 import type { SentPictures } from './adding.ts';
 
@@ -19,7 +20,6 @@ export const ARRIVAL_TIMEOUT_MS = 60_000;
  * the largest request comes in some 13,000, and twice that if each of them is split.
  */
 export const MAX_CHUNKS = 32_000;
-const FIRST_BUFFER_BYTES = 64 * 1024;
 
 /**
  * How many of the marks `[`, `{`, `,` and `:` a request has at most. Outside its texts: the object
@@ -108,33 +108,13 @@ function countMarks(chunk: Buffer): number {
   return marks_count;
 }
 
-/** One buffer that grows as it is filled. It is never given more than `MAX_BODY_BYTES`. */
-function growingBuffer() {
-  let buffer = Buffer.allocUnsafe(FIRST_BUFFER_BYTES);
-  let size_bytes = 0;
-  return {
-    append(chunk: Buffer) {
-      const needed_bytes = size_bytes + chunk.length;
-      if (needed_bytes > buffer.length) {
-        const grown_bytes = Math.max(needed_bytes, 2 * buffer.length);
-        const larger = Buffer.allocUnsafe(Math.min(grown_bytes, MAX_BODY_BYTES));
-        buffer.copy(larger, 0, 0, size_bytes);
-        buffer = larger;
-      }
-      chunk.copy(buffer, size_bytes);
-      size_bytes = needed_bytes;
-    },
-    filled: () => buffer.subarray(0, size_bytes),
-  };
-}
-
 /**
  * Reads a request's body into one buffer, up to the limits and until `signal` ends it. After most
  * refusals what still comes is let go of and not cut off, or the sender would never read the answer.
  */
 function readWholeBody(request: Request, signal: AbortSignal): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const body = growingBuffer();
+    const body = growingBuffer(MAX_BODY_BYTES);
     let size_bytes = 0;
     let marks_count = 0;
     let chunks_count = 0;
