@@ -33,8 +33,9 @@ export class OutOfAllowanceError extends ReplyError {
 
 /** The AI could not be reached or its answer was no use. */
 export class AiFailedError extends ReplyError {
-  constructor() {
-    super(503, 'The AI could not read that just now. Try again later, or type the recipe in.');
+  constructor(kind: UseKind) {
+    const what = kind === 'recreation' ? 'write a recipe for that dish' : 'read that';
+    super(503, `The AI could not ${what} just now. Try again later, or type the recipe in.`);
   }
 }
 
@@ -73,7 +74,7 @@ export async function useAi<Outcome extends UseOutcome>(
     else database.run('DELETE FROM ai_uses WHERE id = ?', use_id);
     if (error instanceof ReplyError) throw error;
     log_error(error);
-    throw new AiFailedError();
+    throw new AiFailedError(kind);
   }
   recordSpend(database, use_id, outcome.spend);
   if (outcome.is_free && countFreeToday(database, member.id, now_ms) < MAX_FREE_PER_DAY) {

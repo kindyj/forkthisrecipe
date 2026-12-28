@@ -83,6 +83,7 @@ The owner decided on issue #91 what this is to be: a member names a dish, such a
 | 429    | `The site has taken as many new dishes today as it can. Try again from …`                            |                                                                                |
 | 429    | `That dish has to be looked up on the web, and you have had 5 looked up today. …`                    |                                                                                |
 | 429    | `That dish has to be looked up on the web, and the site has looked up as many today as it can. …`    |                                                                                |
+| 503    | `The AI could not write a recipe for that dish just now. Try again later, or type the recipe in.`    | It could not be reached, or its answer was no use                              |
 | 503    | `The site is looking up other dishes just now. Try again in a minute.`                               | The searches that are waited for hold what is left of the day's queries. A use |
 | 503    | `Too many dishes are being recreated just now. Try again in a minute.`                               | Four are being written already, or two of the same member's                    |
 

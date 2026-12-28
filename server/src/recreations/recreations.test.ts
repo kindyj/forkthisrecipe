@@ -289,7 +289,10 @@ test('a failure after a question was paid for is a use, with what was paid', asy
   server.recipe_ai.invent = async () => {
     throw new Error('the AI is away');
   };
-  assert.match(await refusalOf(askForDish(ada, 'Omelette'), 503), /could not read that just now/);
+  assert.match(
+    await refusalOf(askForDish(ada, 'Omelette'), 503),
+    /^The AI could not write a recipe for that dish just now\. Try again later/,
+  );
   assert.equal(await usesLeft(ada), 4);
   assert.equal(rowsOf(server, 'ai_uses')[0]?.input_tokens, 1200);
 
