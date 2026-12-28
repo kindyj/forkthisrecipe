@@ -112,7 +112,7 @@ function CookingCard({ cooking, onChange }: { cooking: Cooking; onChange: () => 
                 })
               }
             />
-            <Button label="Keep it" tone="plain" onPress={close} />
+            <Button label="Keep it" tone="plain" is_disabled={is_sending} onPress={close} />
           </Actions>
         </>
       ) : (
