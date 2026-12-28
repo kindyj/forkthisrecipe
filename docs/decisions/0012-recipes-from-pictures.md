@@ -6,7 +6,7 @@ The owner decided on issue #91 what this is to be. It is built in three steps:
 2. **A dish is recreated from a picture of it or from its name.** See `0013-recreations.md`.
 3. **A member who sends pictures that are plainly not food waits before sending more,** an hour the first time and longer each time after. Not built.
 
-For the later steps the AI already says which of four things it sees: a written recipe, food without one, plainly no food, or something it cannot read. Only the words the member gets depend on it now, and nothing records it.
+The AI says which of four things it sees: a written recipe, food without one, plainly no food, or something it cannot read. Food it can name is recreated for the same use, and the rest is refused. Nothing records what was seen.
 
 ## What the owner decided for this step
 
@@ -24,22 +24,22 @@ For the later steps the AI already says which of four things it sees: a written 
 
 ## The request
 
-`POST /api/recipes/from-pictures` takes `readPicturesRequestSchema`: the recipe's `id`, one to four `pictures` as JPEG in Base64, in order, and `where_from` or nothing. It answers as pasted text does. JSON needs no package to parse, and the iPhone's picker gives Base64 anyway. The price is a third more to send.
+`POST /api/recipes/from-pictures` takes `readPicturesRequestSchema`: the recipe's `id`, one to four `pictures` as JPEG in Base64, in order, and `where_from` or nothing. It answers with `recreatedRecipeSchema`, whose `web_search` is null for a written recipe. JSON needs no package to parse, and the iPhone's picker gives Base64 anyway. The price is a third more to send.
 
-| Status | Message                                                                               | When                                                                                       |
-| ------ | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| 400    | `A recipe can be read from 1 to 4 pictures.`                                          |                                                                                            |
-| 400    | `Where it is from can have 200 characters at most.`                                   |                                                                                            |
-| 400    | `That request does not hold pictures as they are sent here.`                          | Anything else the schema refuses, or more between its values than a valid request can have |
-| 400    | `The pictures did not arrive.`                                                        | The request ended early, or was not read to its end                                        |
-| 400    | `The pictures took too long to arrive. Try again on a better connection.`             | Over 60 seconds                                                                            |
-| 413    | `One of those pictures is too large. Each can have 5 MB.`                             |                                                                                            |
-| 413    | `Those pictures are too large together. Send fewer, or smaller ones.`                 | Over 12 MB                                                                                 |
-| 415    | `One of those is not a JPEG picture, so it cannot be read.`                           | By its first bytes, not by a name                                                          |
-| 422    | `Those pictures show food, but no written recipe. …`                                  | A use                                                                                      |
-| 422    | `No recipe was found in those pictures. …`                                            | Plainly not food. A use                                                                    |
-| 422    | `Those pictures could not be read. Take them again from closer or in better light. …` | A use                                                                                      |
-| 503    | `Too many pictures are being read just now. Try again in a minute.`                   | Three requests are held already, or two of the same member's. With `Retry-After`           |
+| Status | Message                                                                                        | When                                                                                       |
+| ------ | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| 400    | `A recipe can be read from 1 to 4 pictures.`                                                   |                                                                                            |
+| 400    | `Where it is from can have 200 characters at most.`                                            |                                                                                            |
+| 400    | `That request does not hold pictures as they are sent here.`                                   | Anything else the schema refuses, or more between its values than a valid request can have |
+| 400    | `The pictures did not arrive.`                                                                 | The request ended early, or was not read to its end                                        |
+| 400    | `The pictures took too long to arrive. Try again on a better connection.`                      | Over 60 seconds                                                                            |
+| 413    | `One of those pictures is too large. Each can have 5 MB.`                                      |                                                                                            |
+| 413    | `Those pictures are too large together. Send fewer, or smaller ones.`                          | Over 12 MB                                                                                 |
+| 415    | `One of those is not a JPEG picture, so it cannot be read.`                                    | By its first bytes, not by a name                                                          |
+| 422    | `Those pictures show food, but it could not be told which dish it is, so nothing was saved. …` | A use                                                                                      |
+| 422    | `No recipe was found in those pictures. …`                                                     | Plainly not food. A use                                                                    |
+| 422    | `Those pictures could not be read. Take them again from closer or in better light. …`          | A use                                                                                      |
+| 503    | `Too many pictures are being read just now. Try again in a minute.`                            | Three requests are held already, or two of the same member's. With `Retry-After`           |
 
 - **A use counts as it does for a link or pasted text:** also when no recipe is found, because the AI was asked. Refusals before that cost nothing.
 - **Every refusal is written for a member,** since the app shows it as it is. That is why this route does not use `parseBody`, which answers with the schema's own words.
@@ -48,7 +48,7 @@ For the later steps the AI already says which of four things it sees: a written 
 - **What else a request holds is bounded too, before it is parsed:** the marks that JSON puts between values are counted as they come, and more than the largest valid request can have, its note included, are refused. A new field in `readPicturesRequestSchema` needs `MAX_MARKS` in `picture-request.ts` raised.
 - **12 MB in all is 16 MB as Base64,** below the 20 MB that Google's [page on pictures](https://ai.google.dev/gemini-api/docs/image-understanding) gives for a question with pictures in it. Another of its pages says 100 MB.
 - **A request of 12 MB took about 65 MB of the server's memory** when measured on a PC, so the site holds three at once. What the website sends is far smaller.
-- **Time:** 60 seconds for the pictures to arrive and 60 for the AI, together below the 125 that Cloudflare waits.
+- **Time:** 60 seconds for the pictures to arrive and 60 for the AI, together below the 125 that Cloudflare waits. A dish that is then recreated has until 115 seconds after the request began.
 - **Nothing of a picture is written** to the disk, the database or the log. A test looks for one in all three after a recipe, a refusal and a failure.
 
 ## The question to the AI
