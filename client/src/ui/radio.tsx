@@ -37,15 +37,17 @@ const STEPS: Record<string, number> = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1
  * else the first, and the arrows go round its radios. Every child is one radio.
  */
 export function RadioGroup({ children, ...shown }: Omit<ViewProps, 'role'>) {
-  const radios = Children.toArray(children) as ReactElement<Choosable>[];
+  // A child that is no radio has neither of these, and is passed over.
+  const radios = Children.toArray(children) as ReactElement<Partial<Choosable>>[];
   const nodes = useRef<(Shown | null)[]>([]);
   const chosen_index = radios.findIndex((radio) => radio.props.is_chosen);
-  const tab_stop_index = Math.max(0, chosen_index);
+  const first_index = radios.findIndex((radio) => radio.props.onPress !== undefined);
+  const tab_stop_index = chosen_index >= 0 ? chosen_index : first_index;
 
   const moveFrom = (index: number, step: number) => {
     const next = (index + step + radios.length) % radios.length;
     nodes.current[next]?.focus();
-    radios[next]?.props.onPress();
+    radios[next]?.props.onPress?.();
   };
 
   return (

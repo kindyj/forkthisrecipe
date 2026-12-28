@@ -9,7 +9,7 @@ import { useState } from 'react';
 
 import { EMPTY_DRAFT, RecipeForm } from '@/recipe-content';
 import { useServices } from '@/services';
-import { ChoiceRow, Page, Quiet, ShownError, TextField, useIsOpen, useMadeId, useSend } from '@/ui';
+import { ChoiceRow, Quiet, ShownError, TextField, useIsOpen, useMadeId, useSend } from '@/ui';
 import { DishField } from './dish-field';
 import { ImportForm } from './import-form';
 import { PicturesField } from './pictures-field';
@@ -62,135 +62,131 @@ export function AddRecipeScreen() {
     if (web_search && session.getToken() === token) web_searches.remember(recipe.id, web_search);
     openRecipe(recipe);
   };
-  const choice = (
-    <ChoiceRow label="How do you have it?" choices={WAYS} value={way} onChoose={change(setWay)} />
-  );
-
-  if (way === 'typed') {
-    return (
-      <RecipeForm
-        title={TITLE}
-        way_back={WAY_BACK}
-        intro={
+  const readForm =
+    way === 'typed' ? undefined : way === 'link' ? (
+      <ImportForm
+        key="link"
+        sending={sending}
+        field={
+          <TextField
+            label="Link"
+            hint="A YouTube video, a Facebook or Instagram reel, or a web page with a recipe."
+            autoCapitalize="none"
+            autoCorrect={false}
+            inputMode="url"
+            value={link}
+            onChangeText={change(setLink)}
+          />
+        }
+        about="A recipe from a link also gets a public page here, with credit to its creator. What you change stays in your household."
+        waiting_words="Reading the recipe. A video can take more than a minute. Keep this page open."
+        onSubmit={async () => {
+          const url = readTyped(link, 2000, 'Paste a link first.');
+          openRecipe(await api.importRecipe({ id: makeId({ url }), url }));
+        }}
+      />
+    ) : way === 'pictures' ? (
+      <ImportForm
+        key="pictures"
+        sending={sending}
+        field={
           <>
-            {choice}
-            <Quiet>Typing a recipe in uses none of your imports.</Quiet>
+            <PicturesField chosen={chosen} is_sending={is_sending} />
+            <TextField
+              label="Where it is from (optional)"
+              hint="For a written recipe: a book or a person, for example. It is shown with the recipe."
+              maxLength={MAX_WHERE_FROM_LENGTH}
+              value={where_from}
+              editable={!is_sending}
+              onChangeText={change(setWhereFrom)}
+            />
           </>
         }
-        draft={draft}
-        onChange={setDraft}
-        submit_label="Save to our recipe box"
-        onSubmit={async (content) =>
-          openRecipe(await api.addRecipe({ id: makeId(content), content }))
+        about="The pictures are used to read the recipe and are not kept on our server. A written recipe is for your household only and gets no public page. If they show a dish instead, the AI writes its own recipe for something like it, and that one gets a public page."
+        not_ready_words={
+          chosen.is_opening ? 'You can have the recipe read once the pictures are open.' : undefined
         }
+        waiting_words="Sending the pictures and reading the recipe. This can take two minutes. Keep this page open."
+        onSubmit={async () => {
+          const { pictures } = chosen;
+          chosen.forgetProblem();
+          if (pictures.length === 0) throw new ShownError('Take or choose a picture first.');
+          const id = makeId({ picture_ids: pictures.map((picture) => picture.id), where_from });
+          const jpegs = pictures.map(({ jpeg_base64 }) => jpeg_base64);
+          const sent = { id, pictures: jpegs, where_from, may_recreate_dish: true };
+          await openRecreated(() => api.readPictures(sent));
+        }}
+      />
+    ) : way === 'dish' ? (
+      <ImportForm
+        key="dish"
+        sending={sending}
+        field={(submit) => (
+          <DishField
+            value={dish_text}
+            is_sending={is_sending}
+            onChange={change(setDishText)}
+            onSubmit={submit}
+          />
+        )}
+        use_words="Having a recipe written uses one import, even if no recipe comes of it. A dish your household already has usually uses none."
+        about="The AI writes its own recipe for something like the dish, and may search the web for it. It gets a public page here, and whoever asks for the same dish is given it too. What you change stays in your household."
+        submit_label="Write a recipe"
+        waiting_words="Finding out about the dish and writing a recipe. This can take two minutes. Keep this page open."
+        onSubmit={async () => {
+          const named = readDish(dish_text);
+          const sent = { id: makeId({ named }), dish_text: named };
+          await openRecreated(() => api.recreateDish(sent));
+        }}
+      />
+    ) : (
+      <ImportForm
+        key="text"
+        sending={sending}
+        field={
+          <TextField
+            label="The recipe"
+            hint="Copy it from anywhere. It does not have to be tidy."
+            multiline
+            value={text}
+            onChangeText={change(setText)}
+          />
+        }
+        waiting_words="Reading the recipe. This can take a minute. Keep this page open."
+        onSubmit={async () => {
+          const pasted = readTyped(text, 30_000, 'Paste the recipe first.');
+          openRecipe(await api.pasteRecipe({ id: makeId({ pasted }), text: pasted }));
+        }}
       />
     );
-  }
+
+  // One form for every way, so that the row of ways is never taken off the page and keeps the focus.
   return (
-    <Page title={TITLE} way_back={WAY_BACK} wide_width="form">
-      {way === 'link' ? (
-        <ImportForm
-          key="link"
-          choice={choice}
-          sending={sending}
-          field={
-            <TextField
-              label="Link"
-              hint="A YouTube video, a Facebook or Instagram reel, or a web page with a recipe."
-              autoCapitalize="none"
-              autoCorrect={false}
-              inputMode="url"
-              value={link}
-              onChangeText={change(setLink)}
-            />
-          }
-          about="A recipe from a link also gets a public page here, with credit to its creator. What you change stays in your household."
-          waiting_words="Reading the recipe. A video can take more than a minute. Keep this page open."
-          onSubmit={async () => {
-            const url = readTyped(link, 2000, 'Paste a link first.');
-            openRecipe(await api.importRecipe({ id: makeId({ url }), url }));
-          }}
-        />
-      ) : way === 'pictures' ? (
-        <ImportForm
-          key="pictures"
-          choice={choice}
-          sending={sending}
-          field={
-            <>
-              <PicturesField chosen={chosen} is_sending={is_sending} />
-              <TextField
-                label="Where it is from (optional)"
-                hint="For a written recipe: a book or a person, for example. It is shown with the recipe."
-                maxLength={MAX_WHERE_FROM_LENGTH}
-                value={where_from}
-                editable={!is_sending}
-                onChangeText={change(setWhereFrom)}
-              />
-            </>
-          }
-          about="The pictures are used to read the recipe and are not kept on our server. A written recipe is for your household only and gets no public page. If they show a dish instead, the AI writes its own recipe for something like it, and that one gets a public page."
-          not_ready_words={
-            chosen.is_opening
-              ? 'You can have the recipe read once the pictures are open.'
-              : undefined
-          }
-          waiting_words="Sending the pictures and reading the recipe. This can take two minutes. Keep this page open."
-          onSubmit={async () => {
-            const { pictures } = chosen;
-            chosen.forgetProblem();
-            if (pictures.length === 0) throw new ShownError('Take or choose a picture first.');
-            const id = makeId({ picture_ids: pictures.map((picture) => picture.id), where_from });
-            const jpegs = pictures.map(({ jpeg_base64 }) => jpeg_base64);
-            const sent = { id, pictures: jpegs, where_from, may_recreate_dish: true };
-            await openRecreated(() => api.readPictures(sent));
-          }}
-        />
-      ) : way === 'dish' ? (
-        <ImportForm
-          key="dish"
-          choice={choice}
-          sending={sending}
-          field={(submit) => (
-            <DishField
-              value={dish_text}
-              is_sending={is_sending}
-              onChange={change(setDishText)}
-              onSubmit={submit}
+    <RecipeForm
+      title={TITLE}
+      way_back={WAY_BACK}
+      intro={
+        <>
+          {/* Looking at another way would hide what became of this one. */}
+          {!is_sending && (
+            <ChoiceRow
+              label="How do you have it?"
+              choices={WAYS}
+              value={way}
+              onChoose={change(setWay)}
             />
           )}
-          use_words="Having a recipe written uses one import, even if no recipe comes of it. A dish your household already has usually uses none."
-          about="The AI writes its own recipe for something like the dish, and may search the web for it. It gets a public page here, and whoever asks for the same dish is given it too. What you change stays in your household."
-          submit_label="Write a recipe"
-          waiting_words="Finding out about the dish and writing a recipe. This can take two minutes. Keep this page open."
-          onSubmit={async () => {
-            const named = readDish(dish_text);
-            const sent = { id: makeId({ named }), dish_text: named };
-            await openRecreated(() => api.recreateDish(sent));
-          }}
-        />
-      ) : (
-        <ImportForm
-          key="text"
-          choice={choice}
-          sending={sending}
-          field={
-            <TextField
-              label="The recipe"
-              hint="Copy it from anywhere. It does not have to be tidy."
-              multiline
-              value={text}
-              onChangeText={change(setText)}
-            />
-          }
-          waiting_words="Reading the recipe. This can take a minute. Keep this page open."
-          onSubmit={async () => {
-            const pasted = readTyped(text, 30_000, 'Paste the recipe first.');
-            openRecipe(await api.pasteRecipe({ id: makeId({ pasted }), text: pasted }));
-          }}
-        />
-      )}
-    </Page>
+          {way === 'typed' && <Quiet>Typing a recipe in uses none of your imports.</Quiet>}
+        </>
+      }
+      instead={readForm}
+      draft={draft}
+      onChange={setDraft}
+      submit_label="Save to our recipe box"
+      onSubmit={async (content) =>
+        openRecipe(await api.addRecipe({ id: makeId(content), content }))
+      }
+    />
   );
 }
 

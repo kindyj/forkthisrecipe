@@ -3,7 +3,14 @@ import { test } from 'node:test';
 
 import { createElement } from 'react';
 
-import { DESKTOP_WIDTH, offline, openScreen, OPENED_AT_MS, smallServer } from '../testing/index.ts';
+import {
+  DESKTOP_WIDTH,
+  offline,
+  openScreen,
+  OPENED_AT_MS,
+  smallBrowser,
+  smallServer,
+} from '../testing/index.ts';
 import { LogCookingScreen } from './index.ts';
 
 async function openLogging(prepare: (server: ReturnType<typeof smallServer>) => void = () => {}) {
@@ -142,4 +149,19 @@ test('a wide window puts the fields in pairs, and keeps what was typed on a phon
   assert.equal(field('What did you change?').value, 'Half the sugar');
   await press('Save');
   assert.ok(text().includes('Verdict: It was fine.'));
+});
+
+test('the arrows choose how it was, one after another, and the focus stays on the row', async () => {
+  const server = smallServer();
+  const { id: recipe_id } = server.box.seedRecipe();
+  const { focus, sendKey, focusedLabel, radios } = await openScreen(
+    createElement(LogCookingScreen),
+    { token: 'token-1', server, params: { recipe_id }, browser: smallBrowser() },
+  );
+  focus('Make again');
+  for (const verdict of ['It was fine', 'Never again']) {
+    await sendKey({ key: 'ArrowDown' });
+    assert.equal(focusedLabel(), verdict);
+    assert.ok(radios().some(({ label, is_chosen }) => label === verdict && is_chosen));
+  }
 });

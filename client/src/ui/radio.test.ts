@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { createElement, useState } from 'react';
+import { Text } from 'react-native';
 
 import { openScreen, smallBrowser, smallServer } from '../testing/index.ts';
 import { ChoiceRow } from './choice-row.tsx';
+import { Radio, RadioGroup } from './radio.tsx';
 import { ThemeChoice } from './theme-choice.tsx';
 
 async function openAppearance() {
@@ -110,5 +112,29 @@ test('in the iPhone app the radios are left as they were, and the arrows do noth
   assert.deepEqual(tabStops(), ['Small', 'Middle', 'Large']);
   focus('Middle');
   assert.equal(await sendKey({ key: 'ArrowDown' }), false);
+  assert.deepEqual(chosen, []);
+});
+
+test('a child of a group that is no radio is passed over by Tab, and an arrow to it does nothing', async () => {
+  const chosen: string[] = [];
+  const radio = (label: string) =>
+    createElement(
+      Radio,
+      { key: label, is_chosen: false, onPress: () => void chosen.push(label) },
+      createElement(Text, null, label),
+    );
+  const group = createElement(
+    RadioGroup,
+    null,
+    createElement(Text, { key: 'words' }, 'Sizes'),
+    radio('Small'),
+  );
+  const { focus, sendKey, radios, focusedLabel } = await openScreen(group, {
+    ...{ server: smallServer(), browser: smallBrowser() },
+  });
+  assert.deepEqual(radios(), [{ label: 'Small', is_tab_stop: true, is_chosen: false }]);
+  focus('Small');
+  await sendKey({ key: 'ArrowDown' });
+  assert.equal(focusedLabel(), 'Small');
   assert.deepEqual(chosen, []);
 });

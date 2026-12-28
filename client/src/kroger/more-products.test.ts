@@ -147,3 +147,12 @@ test('the arrows move among the products shown, and Tab stops at the chosen one'
   assert.deepEqual(stops()[1], NONE);
   assert.ok(radios().some(({ label, is_chosen }) => label === NONE && is_chosen));
 });
+
+test('the arrows choose pickup or delivery in turn, and the focus stays on the row', async () => {
+  const { focus, sendKey, focusedLabel } = await openEggs();
+  focus('Delivery');
+  for (const way of ['Pickup', 'Delivery']) {
+    await sendKey({ key: 'ArrowDown' });
+    assert.equal(focusedLabel(), way);
+  }
+});
