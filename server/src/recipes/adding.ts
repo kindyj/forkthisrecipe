@@ -12,7 +12,7 @@ import type { z } from 'zod';
 import { useAi } from '../allowance/index.ts';
 import type { SignedInMember } from '../auth/index.ts';
 import { checkStillInHousehold } from '../households/index.ts';
-import type { Database, SeenInstead } from '../ports/index.ts';
+import type { Database, Ports, SeenInstead } from '../ports/index.ts';
 import {
   recreateDish,
   recreateFromText,
@@ -158,7 +158,7 @@ interface Read {
  * request is still waiting for the answer.
  */
 function readOnceAndAdd<Sent extends { id: string }>(
-  { database, clock }: SourceReaderOptions,
+  { database, clock }: Pick<Ports, 'database' | 'clock'>,
   read: (member: SignedInMember, sent: Sent) => Promise<Read>,
 ): AddRead<Sent> {
   const readings = new Map<string, Promise<Read>>();

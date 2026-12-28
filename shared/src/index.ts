@@ -105,6 +105,16 @@ export {
   type StartKrogerTripRequest,
 } from './kroger.ts';
 export {
+  mistakeSchema,
+  reportMistakeReplySchema,
+  reportMistakeRequestSchema,
+  reportOutcomeSchema,
+  type Mistake,
+  type ReportMistakeReply,
+  type ReportMistakeRequest,
+  type ReportOutcome,
+} from './mistake-reports.ts';
+export {
   base64ByteCount,
   MAX_PICTURE_BYTES,
   MAX_PICTURES,

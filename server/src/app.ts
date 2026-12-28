@@ -11,12 +11,14 @@ import { householdRoutes } from './households/routes.ts';
 import { krogerRoutes } from './kroger/routes.ts';
 import { landingRoutes } from './landing/routes.ts';
 import type { Ports } from './ports/index.ts';
+import { mistakeReportRoutes } from './mistake-reports/routes.ts';
 import { pictureRoutes } from './recipes/picture-routes.ts';
 import { recreationRecipeRoutes } from './recipes/recreation-routes.ts';
 import { recipeRoutes } from './recipes/routes.ts';
 import { recreationPlaces } from './recreations/index.ts';
 import { recreationRoutes } from './recreations/routes.ts';
 import { ReplyError } from './reply-error.ts';
+import { videoSlots } from './sources/index.ts';
 import { sourceRoutes } from './sources/routes.ts';
 import { webExportRoutes } from './web-export.ts';
 
@@ -53,6 +55,7 @@ export function createApp({
   const recipe_options = {
     ...{ ...ports, public_url, countAttempt, allowance_limits, log_error },
     takeRecreationPlace: recreationPlaces(),
+    video_slots: videoSlots(),
   };
   // Before the reader of JSON, which would refuse pictures for their size.
   app.use('/api', pictureRoutes(recipe_options));
@@ -66,6 +69,7 @@ export function createApp({
   app.use('/api', recreationRecipeRoutes(recipe_options));
   app.use('/api', recipeRoutes(recipe_options));
   app.use('/api', cookingRoutes(recipe_options));
+  app.use('/api', mistakeReportRoutes(recipe_options));
   app.use('/api', krogerRoutes(recipe_options));
   app.use('/api', (_request, response) => {
     response.status(404).json({ error: 'Not found.' });

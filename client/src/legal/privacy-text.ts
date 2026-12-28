@@ -19,7 +19,8 @@ export const PRIVACY_POLICY: LegalDocument = {
         'If you sign in with Google: your email address and the number that identifies your Google account, which we store, and whether Google has verified the address and whether it is a work or school account, which we only check.',
         'Who is in your household and when each member joined, and the address of each person invited and who invited them.',
         'The recipes, versions and cookings your household saves, with their dates and times, your clock’s difference from UTC, verdicts and notes, where you say a recipe is from, and which member added each.',
-        'For a recipe from a link: the link, the original’s title, if it has one, its creator’s name and page, the recipe as rewritten by AI, and which member brought it in first.',
+        'For a recipe from a link: the link, the original’s title, if it has one, its creator’s name and page, the recipe as rewritten by AI, with ingredients and amounts corrected as members reported them, and which member brought it in first.',
+        'Each mistake reported in a recipe from a link: what was reported, its outcome, when, and which member reported it.',
         'For a dish you name or show in a picture: the dish’s name, its maker’s name, and the recipe AI writes for it.',
         'The latest AI check of a version: its summary, its findings and when it was made.',
         'Each use of the AI: who, when, what kind, the allowance and model, the amount of text, pictures or video, and any web searches made for it.',
@@ -40,10 +41,10 @@ export const PRIVACY_POLICY: LegalDocument = {
       paragraphs: [],
       bullets: [
         'Your household: everything saved in it, and its members’ email addresses and joining dates. An invitation shows your email address to the person invited.',
-        'Google Gemini, an AI service: the video link, the text of the web page, or the words and the video file of an Instagram or Facebook post, when you bring in a link; the text you paste; the name of a dish you type; the pictures you have a recipe read from; when you log a cooking with a change note, that note and the recipe; and, when you have a version checked, that version and an earlier one. To write a recipe for a dish, Google may search the web for it. We do not add your name or email address, but anything in the text, note or pictures is sent. We use Google’s paid service: Google does not use this to improve its products, keeps what is sent and what comes back for up to 55 days to detect abuse, and its staff may look at something that is flagged. It may be held outside the United States.',
+        'Google Gemini, an AI service: the video link, the text of the web page, or the words and the video file of an Instagram or Facebook post, when you bring in a link or report a mistake in a recipe from one; the text you paste; the name of a dish you type; the pictures you have a recipe read from; when you log a cooking with a change note, that note and the recipe; and, when you have a version checked, that version and an earlier one. To write a recipe for a dish, Google may search the web for it. We do not add your name or email address, but anything in the text, note or pictures is sent. We use Google’s paid service: Google does not use this to improve its products, keeps what is sent and what comes back for up to 55 days to detect abuse, and its staff may look at something that is flagged. It may be held outside the United States.',
         `YouTube: we use YouTube API Services. YouTube is sent the link of a video you bring in. If you play a video, YouTube receives your IP address and which video it is, and may store or read information in your browser and collect information about you across sites. Google’s privacy policy is at ${GOOGLE_PRIVACY_URL}.`,
-        'Facebook, if you bring in a Facebook link: the link.',
-        'Instagram, if you bring in an Instagram link: the link.',
+        'Facebook, if you bring in a Facebook link or report a mistake in a recipe from one: the link.',
+        'Instagram, if you bring in an Instagram link or report a mistake in a recipe from one: the link.',
         'Kroger: the names of a recipe’s ingredients, as searches, when you open the page for adding them to a Kroger cart, with the Kroger store you chose, if any; the ZIP code you enter to find a store; and the products you choose and whether they are for pickup or delivery, if you go on to add them, which go into your cart under your own Kroger sign-in. That page shows product pictures that your device loads from Kroger, so Kroger receives your IP address and your kind of browser or device, and may set cookies.',
         'Google, if you sign in with Google: that you are signing in here. Google also provides our mailbox and so holds what you email us.',
         'Microsoft Azure, which hosts the server and database in the United States: everything we store, your IP address and your kind of browser or device.',
@@ -55,7 +56,7 @@ export const PRIVACY_POLICY: LegalDocument = {
     {
       heading: 'Public recipe pages',
       paragraphs: [
-        'A recipe from a link gets a page that anybody can open. It shows the recipe as rewritten by AI, the original’s title, if it has one, its creator’s name and page, and the link itself. It does not show who brought it in, or your versions, cookings or notes.',
+        'A recipe from a link gets a page that anybody can open. It shows the recipe as rewritten by AI, with ingredients and amounts corrected as members reported them, the original’s title, if it has one, its creator’s name and page, and the link itself. It does not show who brought it in, or your versions, cookings or notes.',
         'A recipe AI writes for a dish you name or show in a picture also gets a page that anybody can open, and is given to others who ask for that dish. It shows the recipe, the dish and its maker.',
       ],
     },

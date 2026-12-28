@@ -14,6 +14,7 @@ How recipes, versions, cookings, sources and the AI allowance work on the server
 - **A recreation is a recipe the AI wrote for a dish somebody named,** once for the whole site. See `0013-recreations.md`.
 - **A public page shows a source or a recreation only,** never a household's versions, cookings, typed recipes or recipes read from pictures. The website already serves its page for `/r/<source_id>`, which is where the screen belongs.
 - **Anybody can have a source removed.** It is hidden at once and nobody can import it again. Households that saved it keep their copies and the credit.
+- **A source can be corrected** after a member reports that it was read wrong. The route, and how its use is counted, are in `0014-mistake-reports.md`.
 
 ## Rules for every route
 
@@ -160,12 +161,13 @@ A **use** is one thing the AI is asked to do: read a link the site had not read,
 | `beta`  | A member whose address is a beta tester's   | `BETA_USES_PER_DAY`, 20 unless set, each UTC day    |
 | `free`  | Everybody else                              | `FREE_USES_PER_MONTH`, 5 unless set, each UTC month |
 
+- **Reading a source again for a mistake report is a use too,** of the member's or of the site's only. See `0014-mistake-reports.md`.
 - **The site has a limit too:** `SITE_USES_PER_DAY`, 300 unless set, for everybody but admins together, each UTC day.
 - Uses are counted for each tier apart, so a new beta tester starts with none used.
 - A use is taken before the AI is asked, so requests sent together cannot pass the limit. It is given back if the AI did no work: no connection was made, or the AI answered with an error status such as 429 or 500. Otherwise it may have been paid for, so it counts: also when the AI times out, loses the connection, or answers something of no use or "not a recipe".
 - When the second question about a post fails, or cannot be asked, the first was paid for, so the use counts.
 - Once a post's video was opened the use counts, whatever comes of it and also when there was no caption to ask about. Its row has no model and no tokens if nothing was asked.
-- Each use is a row in `ai_uses`: the member (null once deleted), tier, kind, time, model, and input and output tokens, which are those of all its questions together. `is_free` marks one that took none of the member's uses, and `is_given_back` one that was given back (`0013-recreations.md`). Output includes the model's thinking, which is billed as output.
+- Each use is a row in `ai_uses`: the member (null once deleted), tier, kind, time, model, and input and output tokens, which are those of all its questions together. `is_free` marks one that took none of the member's uses, and `is_given_back` one that was given back (`0013-recreations.md`). `is_site_only` marks one that counts for the site's day and not for the member (`0014-mistake-reports.md`). Output includes the model's thinking, which is billed as output.
 - 429 `You have used your 5 imports for this month. More are available from 2027-01-01 at 00:00 UTC. You can still type recipes in.` For a beta tester it says `today`.
 - 429 `Everybody together has used up what the site can read with AI today. More are available from … UTC. You can still type recipes in.`
 

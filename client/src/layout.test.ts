@@ -65,7 +65,7 @@ test('only these screens open without signing in', async () => {
 test('a signed-in member opens the app at home, not at the screens for signing in', async () => {
   const { text } = await openScreen(layout, { token: 'token-1', is_app_start: true });
   const recipe = 'recipes/[recipe_id]';
-  const recipe_screens = ['index', 'cook', 'cookings', 'edit', 'versions/index'];
+  const recipe_screens = ['index', 'cook', 'cookings', 'edit', 'report-mistake', 'versions/index'];
   assert.deepEqual(text().split(' blocked, go to  index '), [
     [
       'index add-recipe',

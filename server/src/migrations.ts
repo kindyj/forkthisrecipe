@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { checkReferences } from './check-references.ts';
+import { MISTAKE_REPORTS } from './mistake-reports/migration.ts';
 import type { Database } from './ports/index.ts';
 
 const ACCOUNTS_AND_HOUSEHOLDS = `
@@ -363,6 +365,7 @@ export const MIGRATIONS = [
   RECREATIONS,
   `ALTER TABLE ai_uses ADD COLUMN is_given_back INTEGER NOT NULL DEFAULT 0
     CHECK (is_given_back IN (0, 1))`,
+  MISTAKE_REPORTS,
 ];
 
 const versionRowSchema = z.object({ user_version: z.int() });
@@ -388,12 +391,4 @@ export function migrate(database: Database, migrations = MIGRATIONS): void {
   } finally {
     database.exec('PRAGMA foreign_keys = ON');
   }
-}
-
-/** Does by hand what SQLite does while foreign keys are on. */
-function checkReferences(database: Database, version: number): void {
-  const tables = new Set(database.all('PRAGMA foreign_key_check').map(({ table }) => table));
-  if (tables.size === 0) return;
-  const names = [...tables].join(', ');
-  throw new Error(`Migration ${version} leaves rows in ${names} that refer to nothing.`);
 }

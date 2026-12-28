@@ -84,7 +84,17 @@ export function RecipeScreen() {
           label={`Cookings (${times_cooked})`}
           tone="plain"
         />
-        {source && !source.is_hidden && <ShareButton page_path={`/r/${source.source_id}`} />}
+        {source && !source.is_hidden && (
+          <>
+            <LinkButton
+              href={`/recipes/${id}/report-mistake`}
+              label="Report a mistake"
+              tone="plain"
+            />
+            <Quiet>For something the site got wrong when it read the original.</Quiet>
+            <ShareButton page_path={`/r/${source.source_id}`} />
+          </>
+        )}
         {recreation && !recreation.is_removed && (
           <ShareButton page_path={`/recreations/${recreation.recreation_id}`} />
         )}

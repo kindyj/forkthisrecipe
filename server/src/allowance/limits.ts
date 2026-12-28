@@ -52,7 +52,7 @@ export function readStanding(
   const own_uses = countUses(
     database,
     window,
-    `${COUNTED} AND member_id = ? AND tier = ?`,
+    `${COUNTED} AND is_site_only = 0 AND member_id = ? AND tier = ?`,
     member.id,
     tier,
   );

@@ -10,6 +10,7 @@ How the client shows the recipe box, as built on 2026-12-24. The routes they cal
 | `/recipes/<recipe_id>/cook`                         | "I cooked this", and what came of it                                                                                         | `cookings/`            |
 | `/recipes/<recipe_id>/cookings`                     | The recipe's cookings, to read, edit and delete                                                                              | `cookings/`            |
 | `/recipes/<recipe_id>/edit`                         | "Fork it": a version by hand                                                                                                 | `versions/`            |
+| `/recipes/<recipe_id>/report-mistake`               | Reporting that a source was read wrong. See `0014-mistake-reports.md`                                                        | `mistake-reports/`     |
 | `/recipes/<recipe_id>/versions`                     | The line of versions                                                                                                         | `versions/`            |
 | `/recipes/<recipe_id>/versions/<version_id>`        | One version in full, its check, and "Make this our version"                                                                  | `versions/`            |
 | `/recipes/<recipe_id>/versions/<version_id>/kroger` | Choosing products, a store, and pickup or delivery for a Kroger cart. See `0010-kroger-cart.md`                              | `kroger/`              |

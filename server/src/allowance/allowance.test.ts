@@ -131,6 +131,7 @@ test('a use is kept with what it cost, and outlives the account without its name
     ...{ ...cost, id: use?.id, member_id: ada.id },
     is_free: 0,
     is_given_back: 0,
+    is_site_only: 0,
   });
 
   await ada.api('DELETE', '/account');

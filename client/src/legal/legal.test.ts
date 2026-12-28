@@ -120,7 +120,8 @@ test('the privacy policy names everything that is collected, and why', () => {
     'the number that identifies your Google account, which we store',
     'when each member joined, and the address of each person invited and who invited them',
     'dates and times, your clock’s difference from UTC, verdicts and notes, where you say a recipe is from, and which member',
-    'the link, the original’s title, if it has one, its creator’s name and page, the recipe as rewritten by AI, and which member brought it in first',
+    'the link, the original’s title, if it has one, its creator’s name and page, the recipe as rewritten by AI, with ingredients and amounts corrected as members reported them, and which member brought it in first',
+    'Each mistake reported in a recipe from a link: what was reported, its outcome, when, and which member reported it',
     'For a dish you name or show in a picture: the dish’s name, its maker’s name, and the recipe AI writes for it.',
     'The latest AI check of a version: its summary, its findings and when it was made',
     'Each use of the AI: who, when, what kind, the allowance and model, the amount of text, pictures or video, and any web searches made for it.',
@@ -139,10 +140,10 @@ test('the privacy policy names everything that is collected, and why', () => {
 test('the privacy policy names everybody who receives something, and what Google keeps', () => {
   const phrases = [
     ...['Google Gemini', 'YouTube API Services', 'Microsoft Azure', 'Cloudflare', 'Resend'],
-    'the video link, the text of the web page, or the words and the video file of an Instagram or Facebook post, when you bring in a link; the text you paste; the name of a dish you type; the pictures you have a recipe read from',
+    'the video link, the text of the web page, or the words and the video file of an Instagram or Facebook post, when you bring in a link or report a mistake in a recipe from one; the text you paste; the name of a dish you type; the pictures you have a recipe read from',
     'To write a recipe for a dish, Google may search the web for it.',
-    'Facebook, if you bring in a Facebook link: the link.',
-    'Instagram, if you bring in an Instagram link: the link.',
+    'Facebook, if you bring in a Facebook link or report a mistake in a recipe from one: the link.',
+    'Instagram, if you bring in an Instagram link or report a mistake in a recipe from one: the link.',
     'Kroger: the names of a recipe’s ingredients, as searches, when you open the page for adding them to a Kroger cart, with the Kroger store you chose, if any; the ZIP code you enter to find a store; and the products you choose and whether they are for pickup or delivery, if you go on to add them, which go into your cart under your own Kroger sign-in. That page shows product pictures that your device loads from Kroger, so Kroger receives your IP address and your kind of browser or device, and may set cookies.',
     'a change note, that note and the recipe',
     'when you have a version checked, that version and an earlier one',
@@ -160,6 +161,7 @@ test('the privacy policy names everybody who receives something, and what Google
 test('the privacy policy says what is public', () => {
   const phrases = [
     'a page that anybody can open',
+    'the recipe as rewritten by AI, with ingredients and amounts corrected as members reported them',
     'the original’s title, if it has one, its creator’s name and page, and the link itself',
     'does not show who brought it in, or your versions, cookings or notes',
     'A recipe AI writes for a dish you name or show in a picture also gets a page that anybody can open, and is given to others who ask for that dish. It shows the recipe, the dish and its maker.',

@@ -64,6 +64,10 @@ export default function RootLayout() {
           <Stack.Screen name="recipes/[recipe_id]/cook" options={{ title: 'I cooked this' }} />
           <Stack.Screen name="recipes/[recipe_id]/cookings" options={{ title: 'Cookings' }} />
           <Stack.Screen name="recipes/[recipe_id]/edit" options={{ title: 'Your own version' }} />
+          <Stack.Screen
+            name="recipes/[recipe_id]/report-mistake"
+            options={{ title: 'Report a mistake' }}
+          />
           <Stack.Screen name="recipes/[recipe_id]/versions/index" options={{ title: 'Versions' }} />
           <Stack.Screen
             name="recipes/[recipe_id]/versions/[version_id]"

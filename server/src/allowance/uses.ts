@@ -12,7 +12,7 @@ import {
   type Standing,
 } from './limits.ts';
 
-export type UseKind = 'link' | 'text' | 'pictures' | 'recreation' | 'cooking' | 'check';
+export type UseKind = 'link' | 'text' | 'pictures' | 'recreation' | 'cooking' | 'check' | 'report';
 
 export interface AllowanceOptions extends Pick<Ports, 'database' | 'clock'> {
   allowance_limits: AllowanceLimits;
@@ -67,6 +67,15 @@ interface UseOutcome {
   is_given_back?: boolean;
 }
 
+interface Use<Outcome> {
+  member: SignedInMember;
+  kind: UseKind;
+  /** Writes that are kept if the use can be taken, and are not made if it cannot. */
+  writeFirst?: () => void;
+  /** Whether what came back counts for the site's day only, and not for the member. */
+  isSiteOnly?: (outcome: Outcome) => boolean;
+}
+
 /**
  * Asks the AI on a member's behalf and counts it as one use. The use is taken before asking, so that
  * requests sent together cannot pass the limit, and given back unless the AI may have been paid.
@@ -74,7 +83,7 @@ interface UseOutcome {
  */
 export async function useAi<Outcome extends UseOutcome>(
   { database, clock, allowance_limits, log_error }: AllowanceOptions,
-  { member, kind }: { member: SignedInMember; kind: UseKind },
+  { member, kind, writeFirst, isSiteOnly = () => false }: Use<Outcome>,
   ask: () => Promise<Outcome>,
 ): Promise<Outcome> {
   const now_ms = clock.now().getTime();
@@ -82,6 +91,7 @@ export async function useAi<Outcome extends UseOutcome>(
     checkStillInHousehold(database, member);
     const standing = readStanding(database, allowance_limits, { member, now_ms });
     if (standing.spent) throw new OutOfAllowanceError(standing, now_ms);
+    writeFirst?.();
     return takeUse(database, { member_id: member.id, tier: standing.tier, kind, now_ms });
   });
 
@@ -105,6 +115,9 @@ export async function useAi<Outcome extends UseOutcome>(
       database.run('UPDATE ai_uses SET is_given_back = 1 WHERE id = ?', use_id);
     } else if (outcome.is_free && hasFreeLeft(database, member.id, now_ms)) {
       database.run('UPDATE ai_uses SET is_free = 1 WHERE id = ?', use_id);
+    }
+    if (isSiteOnly(outcome)) {
+      database.run('UPDATE ai_uses SET is_site_only = 1 WHERE id = ?', use_id);
     }
   });
   return outcome;

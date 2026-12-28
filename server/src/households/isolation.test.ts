@@ -7,9 +7,10 @@ import type { Recipe } from '@forkthisrecipe/shared';
 import { apiRoutes } from '../testing/app-routes.ts';
 import { ADAS_ITEM, standInKroger } from '../testing/kroger.ts';
 import { addMember, mailedToken, type TestMember } from '../testing/members.ts';
+import { MISSED, report } from '../testing/mistake-reports.ts';
 import { FINDINGS, PANCAKES } from '../testing/recipe-ports.ts';
 import { jpeg } from '../testing/pictures.ts';
-import { cook, PAGE_URL, typeRecipe } from '../testing/recipes.ts';
+import { cook, importLink, PAGE_URL, typeRecipe } from '../testing/recipes.ts';
 import { householdTables } from '../testing/schema-walk.ts';
 import { startTestServer, type TestServer } from '../testing/test-server.ts';
 
@@ -37,6 +38,7 @@ const SEEDED_TEXTS = [
   'The book of Ada’s aunt',
   FINDINGS.summary,
   ADAS_ITEM.upc,
+  'ada vanilla',
 ];
 
 /** Puts at least one row of the neighbours' into a table. */
@@ -60,6 +62,8 @@ const SEEDS: Record<string, (neighbours: Neighbours) => Promise<unknown>> = {
   cookings: async ({ cooking_id }) => cooking_id,
   version_checks: ({ ada, recipe }) =>
     ada.api('POST', `/recipes/${recipe.id}/versions/${recipe.current_version.id}/check`),
+  mistake_reports: async ({ ada }) =>
+    report(ada, await importLink(ada), { ...MISSED, ingredient_name: 'ada vanilla' }),
   kroger_trips: ({ ada, recipe }) => ada.api('POST', '/kroger/trips', krogerTripTo(recipe)),
 };
 
@@ -181,6 +185,12 @@ const ROUTES: RouteCase[] = [
     method: 'PUT',
     path: '/cookings/:cooking_id/next-time-state',
     body: () => ({ state: 'done' }),
+    status: 404,
+  },
+  {
+    method: 'POST',
+    path: '/recipes/:recipe_id/mistake-reports',
+    body: () => ({ id: randomUUID(), mistake: MISSED }),
     status: 404,
   },
   { method: 'GET', path: '/kroger/setup', status: 200 },
