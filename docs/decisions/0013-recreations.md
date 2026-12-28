@@ -155,7 +155,7 @@ What a month costs at the limits, every day, estimated and not measured:
 
 So the worst month is about $170 for search and recipes together if the quota counts queries. If it counts requests, it does not limit the queries, and what is billed beyond what is reported is not known. With the guess of the second row it is about $300.
 
-The question which dish it is comes on top, at under a tenth of a cent, and is bounded by the uses and by the 200 a day that take none.
+The question which dish it is comes on top, at under a tenth of a cent, and is bounded by the uses, by the 200 a day that take none, and by the imports an hour from one address.
 
 ## One question or two
 
