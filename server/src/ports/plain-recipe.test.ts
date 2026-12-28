@@ -23,6 +23,7 @@ for (const [written, plain] of [
   ['Stir <a href="//shop.example" onclick="x()">well</a>.<br/>', 'Stir well.'],
   ['Stir<!-- hidden --> well <script>x</script>', 'Stir well x'],
   ['Stir <<b>i>well</<b>i>', 'Stir well'],
+  ['Stir <script src=x well <!-- and rest', 'Stir script src=x well -- and rest'],
   ['Click javascript:alert(1) here', 'Click here'],
 ] as const) {
   test(`without links and markup: ${written}`, () => {

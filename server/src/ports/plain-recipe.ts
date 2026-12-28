@@ -47,9 +47,15 @@ function plainText(text: string): string {
 
 /** Again until nothing changes, since taking a tag out can leave another. */
 function withoutMarkup(text: string): string {
-  const plain = text
-    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-    .replace(/<!--.*?-->/gs, '')
-    .replace(/<\/?[a-z][^<>]*>/gi, '');
-  return plain === text ? plain : withoutMarkup(plain);
+  let plain = text;
+  let before: string;
+  do {
+    before = plain;
+    plain = before
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/<!--.*?-->/gs, '')
+      .replace(/<\/?[a-z][^<>]*>/gi, '');
+  } while (plain !== before);
+  // What never ends is no tag, and what it begins with goes. A "<" before a number is a sign.
+  return plain.replace(/<!?(?=[a-z/!-])/gi, '');
 }
