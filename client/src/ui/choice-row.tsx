@@ -1,6 +1,7 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { useTheme } from '@/theme';
+import { Radio } from './radio';
 
 interface ChoiceRowProps<Value extends string> {
   label: string;
@@ -25,10 +26,9 @@ export function ChoiceRow<Value extends string>({
         {choices.map((choice) => {
           const is_chosen = choice.value === value;
           return (
-            <Pressable
+            <Radio
               key={choice.value}
-              role="radio"
-              aria-checked={is_chosen}
+              is_chosen={is_chosen}
               onPress={() => onChoose(choice.value)}
               style={[
                 styles.choice,
@@ -39,7 +39,7 @@ export function ChoiceRow<Value extends string>({
               <Text style={[styles.words, { color: is_chosen ? theme.on_fill : theme.text }]}>
                 {choice.label}
               </Text>
-            </Pressable>
+            </Radio>
           );
         })}
       </View>

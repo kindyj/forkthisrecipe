@@ -37,9 +37,9 @@ const PICKUP_ONLY: KrogerProductAtStore = {
 const SAID_OF_EGGS = [SOLD_OUT, SOLD_OUT, SOLD_OUT, DELIVERABLE, PICKUP_ONLY, PICKUP_ONLY];
 
 /** Opens the screen for delivery from a store whose first three kinds of eggs are sold out. */
-async function openEggs() {
+async function openEggs(names = EGG_NAMES) {
   const server = smallServer();
-  const eggs = EGG_NAMES.map((name, index) =>
+  const eggs = names.map((name, index) =>
     product(`1${index}`, `${name} Eggs`, `https://www.kroger.com/product/images/${name}`),
   );
   server.box.kroger = { flour: eggs, salt: [product('3', 'Iodized Salt')] };
@@ -99,4 +99,26 @@ test('a product chosen from the rest stays on the page when they are put away', 
   assert.deepEqual(eggsShown(pictures()), ['Medium', 'Large', 'Brown', 'Small']);
   assert.ok(text().includes('The product you chose is not available for delivery now.'));
   assert.ok(hasButton('flour: show 2 more'));
+});
+
+test('Space chooses the focused product, and does not scroll the page', async () => {
+  const { press, pressKeyOnButton, sent } = await openEggs();
+  await press('flour: show 3 more');
+  const small = 'flour: Small Eggs, $4.00, Not available for delivery';
+  assert.equal(await pressKeyOnButton(small, { key: ' ' }), true);
+  await press(ADD);
+  const [trip] = sent('/kroger/trips') as { items: { upc: string }[] }[];
+  assert.equal(trip?.items[0]?.upc, '15');
+});
+
+test('fewer is not offered when all four of four would stay on the page', async () => {
+  const { press, hasButton, pictures } = await openEggs(EGG_NAMES.slice(0, 4));
+  await press('flour: show 1 more');
+  assert.ok(hasButton('flour: show fewer'));
+  await press('flour: Brown Eggs, $2.00, Temporarily out of stock, Not available for delivery');
+  assert.ok(hasButton('flour: show fewer'));
+  // The one that was fourth in line, so putting the rest away would now hide nothing.
+  await press('flour: Jumbo Eggs, $2.00, Temporarily out of stock, Not available for delivery');
+  assert.ok(!hasButton('flour: show fewer'));
+  assert.equal(pictures().length, 4);
 });
