@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test, type TestContext } from 'node:test';
 
 import { ATTEMPT_LIMITS } from '../auth/index.ts';
-import type { RecipeAi } from '../ports/index.ts';
+import { AiSentError, type RecipeAi } from '../ports/index.ts';
 import { addMember, type TestMember } from '../testing/members.ts';
 import { SPEND } from '../testing/recipe-ports.ts';
 import { refusalOf } from '../testing/recipes.ts';
@@ -52,7 +52,7 @@ test('a member has so many new recreations a day, and a kept one is not among th
 
   assert.match(
     await refused(ada),
-    /^You have asked for 10 new dishes today, counting any that could not be recreated\. .*2026-01-03.* This took one of your AI uses\.$/,
+    /^You have asked for 10 new dishes today, counting any that could not be recreated\. .*2026-01-03.* This took one of your imports\.$/,
   );
 
   await recreatedRecipe(ada, 'Omelette');
@@ -81,7 +81,22 @@ test('a dish that needed no search is refused with the same words when it turns 
   server.recipe_ai.invent = async () => ({
     ...{ kind: 'unknown', web_search: null, queries_count: 0, spend: SPEND },
   });
-  assert.match(await refused(ada), /the site has looked up .* This took one of your AI uses\.$/);
+  assert.match(await refused(ada), /the site has looked up .* This took one of your imports\.$/);
+});
+
+test('an admin, whose uses are not counted, is not told that one was taken', async (t) => {
+  const { server } = await start(t);
+  const admin = addMember(server, TEST_ADMIN_EMAIL);
+  const { identify } = server.recipe_ai;
+  server.recipe_ai.identify = async () => ({ kind: 'no_dish', why: 'unclear', spend: SPEND });
+  assert.match(await refusalOf(askForDish(admin, 'Soup'), 422), /who makes it\.$/);
+  server.recipe_ai.identify = identify;
+  server.recipe_ai.invent = async () => {
+    throw new AiSentError('its answer broke off', SPEND);
+  };
+  assert.match(await refusalOf(askForDish(admin, 'Soup'), 503), /or type the recipe in\.$/);
+  haveWritten(server, { times: member_writings_per_day, member_id: admin.id });
+  assert.match(await refused(admin), /at 00:00 UTC\.$/);
 });
 
 test('a member has so many searches a day, and dishes that need none still come', async (t) => {
@@ -92,7 +107,7 @@ test('a member has so many searches a day, and dishes that need none still come'
 
   assert.match(
     await refused(ada),
-    /^That dish has to be looked up on the web, and you have had 5 looked up today\. .*2026-01-03/,
+    /^That dish has to be looked up on the web, and you have had 5 looked up today\. .*2026-01-03.* This took one of your imports\.$/,
   );
 
   server.recipe_ai.identify = identify;
@@ -115,10 +130,7 @@ for (const [name, written, words] of [
     haveWritten(server, written);
     const refusal = await refused(admin);
     assert.match(refusal, words);
-    assert.match(
-      refusal,
-      /today as it can\. Try again from 2026-01-03 at 00:00 UTC\. This took one of your AI uses\.$/,
-    );
+    assert.match(refusal, /today as it can\. Try again from 2026-01-03 at 00:00 UTC\.$/);
     server.clock.advance(DAY_MS);
     await recreatedRecipe(admin, 'Soup');
   });
@@ -288,7 +300,7 @@ test('a dish the site has needs no place, and a new one without a place is refus
   assert.equal(busy.headers.get('retry-after'), '60');
   assert.match(
     await busy.text(),
-    /Too many dishes .* in a minute\. This took one of your AI uses\./,
+    /Too many dishes .* in a minute\. This took one of your imports\./,
   );
   assert.equal(uses(), uses_before + 1);
   assert.equal(server.recipe_ai.asked.at(-1)?.kind, 'dish');

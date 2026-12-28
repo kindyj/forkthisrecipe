@@ -106,7 +106,7 @@ test('a refusal is shown in its own words, and the last check stays', async () =
   const { server, text, press } = await openVersion();
   server.box.check = async () => DRY;
   await press('Check this version');
-  const words = 'You have used your 5 AI uses for this month. More are available from 2026-02-01.';
+  const words = 'You have used your 5 imports for this month. More are available from 2026-02-01.';
   server.box.check = async () => refusal(429, words);
   await press('Check this version again');
   assert.ok(text().includes(words) && text().includes('too dry'));

@@ -61,7 +61,7 @@ for (const [status, words] of [
   [400, 'Links from TikTok do not work yet.'],
   [422, 'No recipe was found there. You can type it in instead.'],
   [422, 'That page could not be read. Check the link, or paste the recipe as text instead.'],
-  [429, 'You have used your 5 AI uses for this month. More are available from 2027-01-01.'],
+  [429, 'You have used your 5 imports for this month. More are available from 2027-01-01.'],
   [503, 'Reading recipes with AI is not set up yet. You can type the recipe in instead.'],
 ] as const) {
   test(`shows "${words}" as written, and keeps the link`, async () => {

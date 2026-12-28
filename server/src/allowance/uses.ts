@@ -4,7 +4,13 @@ import type { SignedInMember } from '../auth/index.ts';
 import { checkStillInHousehold } from '../households/index.ts';
 import { AiSentError, type AiSpend, type Database, type Ports } from '../ports/index.ts';
 import { ReplyError } from '../reply-error.ts';
-import { countFreeToday, readStanding, type AllowanceLimits, type Standing } from './limits.ts';
+import {
+  countFreeToday,
+  isAdmin,
+  readStanding,
+  type AllowanceLimits,
+  type Standing,
+} from './limits.ts';
 
 export type UseKind = 'link' | 'text' | 'pictures' | 'recreation' | 'cooking' | 'check';
 
@@ -21,7 +27,7 @@ export class OutOfAllowanceError extends ReplyError {
     const what =
       spent === 'site'
         ? 'Everybody together has used up what the site can read with AI today.'
-        : `You have used your ${uses_allowed} AI uses for ${tier === 'beta' ? 'today' : 'this month'}.`;
+        : `You have used your ${uses_allowed} imports for ${tier === 'beta' ? 'today' : 'this month'}.`;
     const wait_secs = Math.ceil(((renews_at_ms ?? now_ms) - now_ms) / 1000);
     super(
       429,
@@ -37,6 +43,17 @@ export class AiFailedError extends ReplyError {
     const what = kind === 'recreation' ? 'write a recipe for that dish' : 'read that';
     super(503, `The AI could not ${what} just now. Try again later, or type the recipe in.`);
   }
+}
+
+/** A refusal that took a use, and says so. An admin is told nothing, whose uses are not counted. */
+export function afterUse(
+  { allowance_limits }: Pick<AllowanceOptions, 'allowance_limits'>,
+  member: SignedInMember,
+  refusal: ReplyError,
+): ReplyError {
+  if (isAdmin(allowance_limits, member)) return refusal;
+  const { status, message, retry_after_secs } = refusal;
+  return new ReplyError(status, `${message} This took one of your imports.`, retry_after_secs);
 }
 
 /** More than these in a day are uses of who asks, because the AI is paid for each. */
@@ -74,7 +91,11 @@ export async function useAi<Outcome extends UseOutcome>(
     else database.run('DELETE FROM ai_uses WHERE id = ?', use_id);
     if (error instanceof ReplyError) throw error;
     log_error(error);
-    throw new AiFailedError(kind);
+    const failed = new AiFailedError(kind);
+    const is_kept = error instanceof AiSentError;
+    throw is_kept && kind === 'recreation'
+      ? afterUse({ allowance_limits }, member, failed)
+      : failed;
   }
   recordSpend(database, use_id, outcome.spend);
   if (outcome.is_free && hasFreeLeft(database, member.id, now_ms)) {

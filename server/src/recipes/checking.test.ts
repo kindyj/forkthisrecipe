@@ -152,7 +152,7 @@ test('without uses left the AI is not asked, and the answer says when there are 
   const response = await askForCheck(ada, recipe);
   assert.ok(Number(response.headers.get('retry-after')) > 0);
   const words = await refusalOf(Promise.resolve(response), 429);
-  assert.match(words, /used your 0 AI uses.*2026-02-01 at 00:00 UTC/);
+  assert.match(words, /used your 0 imports.*2026-02-01 at 00:00 UTC/);
   assert.equal(server.recipe_ai.asked.length, 0);
 });
 

@@ -90,7 +90,7 @@ test('while searches wait for their answers, the site is busy and the day is not
     assert.equal(busy.headers.get('retry-after'), '60');
     assert.match(
       await refusalOf(Promise.resolve(busy), 503),
-      /^The site is looking up other dishes just now\. Try again in a minute\. This took one of your AI uses\.$/,
+      /^The site is looking up other dishes just now\. Try again in a minute\. This took one of your imports\.$/,
     );
     server.recipe_ai.invent = invent;
     return { ...(await invent(...asked)), queries_count: 0 };

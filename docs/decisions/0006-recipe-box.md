@@ -166,7 +166,7 @@ A **use** is one thing the AI is asked to do: read a link the site had not read,
 - When the second question about a post fails, or cannot be asked, the first was paid for, so the use counts.
 - Once a post's video was opened the use counts, whatever comes of it and also when there was no caption to ask about. Its row has no model and no tokens if nothing was asked.
 - Each use is a row in `ai_uses`: the member (null once deleted), tier, kind, time, model, and input and output tokens, which are those of all its questions together. `is_free` marks one that took none of the member's uses (`0013-recreations.md`). Output includes the model's thinking, which is billed as output.
-- 429 `You have used your 5 AI uses for this month. More are available from 2027-01-01 at 00:00 UTC. You can still type recipes in.` For a beta tester it says `today`.
+- 429 `You have used your 5 imports for this month. More are available from 2027-01-01 at 00:00 UTC. You can still type recipes in.` For a beta tester it says `today`.
 - 429 `Everybody together has used up what the site can read with AI today. More are available from … UTC. You can still type recipes in.`
 
 | Method and path                                | Request                   | Reply                                           |

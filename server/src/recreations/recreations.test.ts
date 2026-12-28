@@ -259,8 +259,8 @@ test('a copy is a recipe like any other: cooked, rewritten and forked, and the k
 });
 
 for (const [why, words] of [
-  ['no_food', /^That does not name a dish\./],
-  ['unclear', /could not be identified, so nothing was saved\. Add more detail/],
+  ['no_food', /^That does not name a dish\. .* This took one of your imports\.$/],
+  ['unclear', /could not be identified, .* Add more detail.* This took one of your imports\.$/],
 ] as const) {
   test(`a text that names no dish (${why}) saves nothing, and is a use`, async (t) => {
     const { server, ada } = await start(t);
@@ -279,7 +279,7 @@ test('a dish that is not known is searched for before it is refused, and nothing
 
   const refusal = await refusalOf(askForDish(ada, 'Omelette'), 422);
 
-  assert.match(refusal, /could not be identified, so nothing was saved/);
+  assert.match(refusal, /could not be identified, .* This took one of your imports\.$/);
   assert.deepEqual(askedKinds(server), ['dish', 'recreation', 'searching recreation']);
   assert.deepEqual([rowsOf(server, 'recipes'), rowsOf(server, 'recreations')], [[], []]);
   assert.equal(await usesLeft(ada), 4);
@@ -293,7 +293,7 @@ test('a failure after a question was paid for is a use, with what was paid', asy
   };
   assert.match(
     await refusalOf(askForDish(ada, 'Omelette'), 503),
-    /^The AI could not write a recipe for that dish just now\. Try again later/,
+    /^The AI could not write a recipe for that dish just now\. .* This took one of your imports\.$/,
   );
   assert.equal(await usesLeft(ada), 4);
   assert.equal(rowsOf(server, 'ai_uses')[0]?.input_tokens, 1200);
@@ -310,7 +310,10 @@ test('when the first question was not sent, no use is taken', async (t) => {
   server.recipe_ai.identify = async () => {
     throw new Error('the AI is away');
   };
-  await refusalOf(askForDish(ada, 'Omelette'), 503);
+  assert.equal(
+    await refusalOf(askForDish(ada, 'Omelette'), 503),
+    'The AI could not write a recipe for that dish just now. Try again later, or type the recipe in.',
+  );
   assert.equal(await usesLeft(ada), 5);
 });
 
