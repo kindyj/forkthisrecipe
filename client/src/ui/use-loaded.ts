@@ -41,6 +41,15 @@ export function useLoaded<Loaded>(load: () => Promise<Loaded>) {
     }));
   }, [load]);
 
+  /** Shows what a change answered with. A read begun before it is not shown over it. */
+  const show = useCallback(
+    (answered: Loaded) => {
+      reads_started.current += 1;
+      setLoading({ load, loaded: answered });
+    },
+    [load],
+  );
+
   // Not `useFocusEffect`, which does not run for a screen that a guard has just brought back.
   const is_focused = useIsFocused();
   useEffect(() => {
@@ -59,5 +68,5 @@ export function useLoaded<Loaded>(load: () => Promise<Loaded>) {
 
   const { loaded, problem } =
     loading.load === load ? loading : { loaded: undefined, problem: undefined };
-  return { loaded, problem, reload };
+  return { loaded, problem, reload, show };
 }

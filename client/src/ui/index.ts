@@ -1,6 +1,7 @@
 export { Button, LinkButton, OutsideLinkButton } from './button';
 export { Card, LinkCard } from './card';
 export { ChoiceRow } from './choice-row';
+export { ConfirmedAction } from './confirmed-action';
 export { readDay, showDay, showTime, writeDay } from './days';
 export type { Field } from './fields';
 export { Form } from './form';

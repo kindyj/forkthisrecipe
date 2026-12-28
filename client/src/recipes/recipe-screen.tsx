@@ -1,6 +1,5 @@
 import type { Recipe } from '@forkthisrecipe/shared';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
 
 import { NextTimeNotes } from '@/cookings';
 import { KrogerButton } from '@/kroger';
@@ -10,8 +9,7 @@ import { useServices } from '@/services';
 import { ShareButton, SourceCredit } from '@/sources';
 import {
   Beside,
-  Button,
-  Form,
+  ConfirmedAction,
   Heading,
   LinkButton,
   LoadingPage,
@@ -24,6 +22,9 @@ import {
 import { CheckSection } from '@/versions';
 
 const WAY_BACK = { href: '/', label: 'Recipe box' } as const;
+
+const REMOVAL_WARNING =
+  'Every version and cooking of this recipe is deleted, for everybody in your household. This cannot be undone.';
 
 /** What the household cooks from now, below what it wanted to try next. */
 export function RecipeScreen() {
@@ -111,26 +112,17 @@ const newestNumber = ({ versions, current_version }: Recipe) =>
 function RemoveRecipe({ recipe_id }: { recipe_id: string }) {
   const { api } = useServices();
   const router = useRouter();
-  const [is_asking, setIsAsking] = useState(false);
 
-  if (!is_asking) {
-    return <Button label="Remove from our box" tone="plain" onPress={() => setIsAsking(true)} />;
-  }
   return (
-    <>
-      <Paragraph>
-        Every version and cooking of this recipe is deleted, for everybody in your household. This
-        cannot be undone.
-      </Paragraph>
-      <Form
-        submit_label="Remove it for good"
-        tone="danger"
-        onSubmit={async () => {
-          await api.removeRecipe(recipe_id);
-          router.dismissTo('/');
-        }}
-      />
-      <Button label="Keep it" tone="plain" onPress={() => setIsAsking(false)} />
-    </>
+    <ConfirmedAction
+      ask_label="Remove from our box"
+      warning={REMOVAL_WARNING}
+      confirm_label="Remove it for good"
+      keep_label="Keep it"
+      onConfirm={async () => {
+        await api.removeRecipe(recipe_id);
+        router.dismissTo('/');
+      }}
+    />
   );
 }

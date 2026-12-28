@@ -1,4 +1,5 @@
 export { consoleCallsDuring } from './console-calls';
+export { holdAnswers } from './held-answers';
 export { memoryStorage } from './memory-storage';
 export { DESKTOP_WIDTH, openScreen, PHONE_WIDTH } from './open-screen';
 export { keychain_stub } from './secure-store';
