@@ -2,7 +2,6 @@ import type { RecipeSummary } from '@forkthisrecipe/shared';
 import { useCallback } from 'react';
 
 import { VERDICT_WORDS } from '@/cookings';
-import { KrogerOutcomeWords } from '@/kroger';
 import { useServices } from '@/services';
 import { useReturnToSource } from '@/sources';
 import {
@@ -39,7 +38,6 @@ export function RecipeBoxScreen() {
 
   return (
     <Page title="Recipe box" wide_width="full">
-      <KrogerOutcomeWords />
       {problem && <LoadProblem words={problem} onRetry={() => void reload()} />}
       {!recipes && !problem && <Paragraph>One moment…</Paragraph>}
       {recipes?.length === 0 && (

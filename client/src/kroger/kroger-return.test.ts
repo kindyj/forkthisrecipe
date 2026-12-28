@@ -5,9 +5,9 @@ import { test } from 'node:test';
 import { KROGER_RETURN_PATH, type KrogerTripEnd } from '@forkthisrecipe/shared';
 import { createElement } from 'react';
 
-import { RecipeBoxScreen, RecipeScreen } from '../recipes/index.ts';
 import {
   consoleCallsDuring,
+  handed_over,
   offline,
   openScreen,
   refusal,
@@ -18,9 +18,12 @@ import { KrogerReturnScreen } from './index.ts';
 
 const BROUGHT = { code: 'a-code+from/Kroger', state: 's'.repeat(43) };
 const NOTHING_ADDED = 'You are not signed in here, so nothing was added to your Kroger cart.';
-const EXPIRED = 'That link from Kroger has expired or was used already.';
-const NOBODYS_RECIPE = '00000000-0000-4000-8000-000000000009';
-const NOWHERE: KrogerTripEnd = { outcome: 'expired', items_count: null, recipe_id: null };
+const EXPIRED = 'That link from Kroger no longer works';
+const OVER = 'This trip to Kroger is over';
+const NOTHING = 'Nothing was added to your Kroger cart';
+const CART = 'https://www.kroger.com/cart';
+const CART_LINK = { label: 'Open my Kroger cart', href: CART };
+const RECIPE_BOX_LINK = { label: 'Recipe box', href: '/' };
 
 interface Return {
   query?: Record<string, string>;
@@ -61,22 +64,20 @@ async function comeBack({
   return { server, ...screen };
 }
 
-/** Opens a screen as the page above leaves it, after the trip ended like this. */
-const openAfter = (screen: typeof RecipeScreen, end: KrogerTripEnd, server = smallServer()) =>
-  openScreen(createElement(screen), {
-    ...{ token: 'token-1', server, browser: smallBrowser() },
-    ...(end.recipe_id !== null && { params: { recipe_id: end.recipe_id } }),
-    prepare: ({ kroger_trip_end }) => kroger_trip_end.keep(end),
-  });
+/** A server with a recipe, for which a trip ends like this. */
+function serverWhere(end: Partial<KrogerTripEnd>) {
+  const server = smallServer();
+  const { id: recipe_id } = server.box.seedRecipe();
+  const nothing_added = { outcome: 'declined', items_count: null, modality: null } as const;
+  server.box.kroger_end = { ...nothing_added, recipe_id, ...end };
+  return { server, recipe_link: { label: 'Back to the recipe', href: `/recipes/${recipe_id}` } };
+}
 
 for (const is_website of [true, false]) {
   const place = is_website ? 'website' : 'iPhone app';
-  test(`the ${place} finishes the trip as the member, once, and goes to the recipe`, async () => {
-    const server = smallServer();
-    const { id: recipe_id } = server.box.seedRecipe();
-    const end: KrogerTripEnd = { outcome: 'added', items_count: 2, recipe_id };
-    server.box.kroger_end = end;
-    const { requests, visited, services, passTime } = await comeBack({ server, is_website });
+  test(`the ${place} finishes the trip as the member, once, and stays to say so`, async () => {
+    const { server } = serverWhere({ outcome: 'added', items_count: 2 });
+    const { requests, visited, headings, passTime } = await comeBack({ server, is_website });
     await passTime(60_000);
     assert.deepEqual(requests, [
       {
@@ -86,8 +87,8 @@ for (const is_website of [true, false]) {
         body: BROUGHT,
       },
     ]);
-    assert.deepEqual(visited, [`replace /recipes/${recipe_id}`]);
-    assert.deepEqual(services.kroger_trip_end.take(), end);
+    assert.deepEqual(visited, []);
+    assert.deepEqual(headings(), ['2 items were added to your Kroger cart']);
   });
 }
 
@@ -100,10 +101,10 @@ test('sends what Kroger says instead of a code', async () => {
   );
 });
 
-test('a trip whose recipe is not known ends at the recipe box', async () => {
-  const { visited, services } = await comeBack();
-  assert.deepEqual(visited, ['replace /']);
-  assert.deepEqual(services.kroger_trip_end.take(), NOWHERE);
+test('a trip whose recipe is not known leads back to the recipe box', async () => {
+  const { server } = serverWhere({ outcome: 'added', items_count: 2, recipe_id: null });
+  const { links } = await comeBack({ server });
+  assert.deepEqual(links(), [CART_LINK, RECIPE_BOX_LINK]);
 });
 
 test('a visitor who is not signed in is told that nothing was added, and asked to sign in', async () => {
@@ -123,15 +124,24 @@ test('a member whose session has ended is told the same', async () => {
 });
 
 for (const [name, query] of [
-  ['nothing', {}],
   ['no state', { code: BROUGHT.code }],
   ['a made-up ending', { kroger_outcome: 'added', kroger_items: '12', outcome: 'added' }],
 ] as [string, Record<string, string>][]) {
   test(`the page opened with ${name} sends nothing and says no items were added`, async () => {
     const { text, links, requests, visited } = await comeBack({ query });
     assert.ok(text().includes(EXPIRED), text());
-    assert.deepEqual(links(), [{ label: 'Recipe box', href: '/' }]);
+    assert.deepEqual(links(), [CART_LINK, RECIPE_BOX_LINK]);
     assert.deepEqual([requests, visited], [[], []]);
+  });
+}
+
+for (const is_signed_in of [true, false]) {
+  const who = is_signed_in ? 'a member' : 'a visitor';
+  test(`the page opened again by ${who} sends nothing and does not say what was added`, async () => {
+    const { headings, links, requests } = await comeBack({ query: {}, is_signed_in });
+    assert.deepEqual(headings(), [OVER]);
+    assert.deepEqual(links(), [CART_LINK, RECIPE_BOX_LINK]);
+    assert.deepEqual(requests, []);
   });
 }
 
@@ -142,14 +152,14 @@ test('a refusal is shown in its own words, with nothing to press', async () => {
   const { text, hasButton, links, visited } = await comeBack({ server });
   assert.ok(text().includes(words));
   assert.ok(!hasButton('Try again'));
-  assert.deepEqual(links(), [{ label: 'Recipe box', href: '/' }]);
+  assert.deepEqual(links(), [RECIPE_BOX_LINK]);
   assert.deepEqual(visited, []);
 });
 
 test('without an answer the same trip can be sent again', async () => {
   const server = smallServer();
   server.failure = offline;
-  const { text, press, requests, visited } = await comeBack({ server });
+  const { text, headings, press, requests } = await comeBack({ server });
   assert.ok(text().includes('cannot be reached'));
   server.failure = undefined;
   await press('Try again');
@@ -157,86 +167,102 @@ test('without an answer the same trip can be sent again', async () => {
     requests.map(({ body }) => body),
     [BROUGHT, BROUGHT],
   );
-  assert.deepEqual(visited, ['replace /']);
+  assert.deepEqual(headings(), [EXPIRED]);
 });
 
-for (const [outcome, items_count, words] of [
-  ['added', 1, '1 item was added to your Kroger cart.'],
-  ['added', 12, '12 items were added to your Kroger cart.'],
-  ['declined', null, 'You did not agree at Kroger, so nothing was added to your cart.'],
-  ['sign_in_failed', null, 'Signing in at Kroger did not work, so nothing was added to your cart.'],
-  ['not_added', null, 'Kroger refused the items, so nothing was added to your cart.'],
-  ['expired', null, EXPIRED],
-  ['unsure', null, 'Kroger did not say whether it added the items.'],
-] as const) {
-  test(`the recipe says how a trip to Kroger ended: ${outcome} ${items_count ?? ''}`, async () => {
-    const server = smallServer();
-    const { id: recipe_id } = server.box.seedRecipe();
-    const end = { outcome, items_count, recipe_id };
-    const { text, passTime, services } = await openAfter(RecipeScreen, end, server);
+for (const [end, title, words, is_cart_offered] of [
+  [
+    { outcome: 'added', items_count: 1 },
+    '1 item was added to your Kroger cart',
+    'Check the store and the prices there',
+    true,
+  ],
+  [
+    { outcome: 'added', items_count: 8, modality: 'DELIVERY' },
+    '8 items were added to your Kroger cart for delivery',
+    'Check the store and the prices there',
+    true,
+  ],
+  [
+    { outcome: 'added', items_count: 1, modality: 'PICKUP' },
+    '1 item was added to your Kroger cart for pickup',
+    'Check the store and the prices there',
+    true,
+  ],
+  [{ outcome: 'declined' }, NOTHING, 'You did not agree at Kroger.', false],
+  [{ outcome: 'sign_in_failed' }, NOTHING, 'Signing in at Kroger did not work.', false],
+  [{ outcome: 'not_added' }, NOTHING, 'Kroger refused the items.', false],
+  [{ outcome: 'expired' }, EXPIRED, 'Look in your Kroger cart before you try again.', true],
+  [
+    { outcome: 'unsure' },
+    'Kroger did not say whether it added the items',
+    'Look in your Kroger cart before you try again.',
+    true,
+  ],
+] as [Partial<KrogerTripEnd>, string, string, boolean][]) {
+  test(`the page says how the trip ended: ${end.outcome}, ${title}`, async () => {
+    const { server, recipe_link } = serverWhere(end);
+    const { headings, liveWords, text, links } = await comeBack({ server });
+    assert.deepEqual(headings(), [title]);
+    assert.ok(liveWords().includes(title), 'a screen reader is told');
     assert.ok(text().includes(words), text());
-    await passTime(30_000);
-    assert.ok(text().includes(words));
-    // Said once: the next page to open has nothing to say.
-    assert.equal(services.kroger_trip_end.take(), undefined);
+    assert.deepEqual(links(), is_cart_offered ? [CART_LINK, recipe_link] : [recipe_link]);
   });
 }
 
-test('the place for the ending is on both pages before there is one', async () => {
-  const server = smallServer();
-  const { id: recipe_id } = server.box.seedRecipe();
-  for (const screen of [RecipeScreen, RecipeBoxScreen]) {
-    const { liveWords, services, setFocused } = await openScreen(createElement(screen), {
-      ...{ token: 'token-1', server, params: { recipe_id } },
-    });
-    const empty_count = liveWords().filter((words) => words === '').length;
-    assert.ok(empty_count > 0, screen.name);
-    await setFocused(false);
-    services.kroger_trip_end.keep(NOWHERE);
-    await setFocused(true);
-    assert.equal(liveWords().filter((words) => words === '').length, empty_count - 1);
-    assert.ok(liveWords().some((words) => words.includes(EXPIRED)));
-  }
+test('going back to the recipe leaves no page behind that says it', async () => {
+  const { attributesOf } = await comeBack({ server: serverWhere({}).server });
+  assert.equal(attributesOf('Back to the recipe').get('data-dismiss-to'), 'true');
 });
 
-test('the recipe box says how a trip ended whose recipe is gone', async () => {
-  const { text } = await openAfter(RecipeBoxScreen, {
-    ...{ outcome: 'added', items_count: 2, recipe_id: null },
-  });
-  assert.ok(text().includes('2 items were added to your Kroger cart.'));
-});
-
-test('a recipe that cannot be shown leaves the ending for the recipe box to say', async () => {
-  const end = { outcome: 'added', items_count: 2, recipe_id: NOBODYS_RECIPE } as const;
-  const { services } = await openAfter(RecipeScreen, end);
-  assert.deepEqual(services.kroger_trip_end.take(), end);
-});
-
-test('a page behind another leaves the ending to the one in front', async () => {
-  const { text, services, setFocused } = await openScreen(createElement(RecipeBoxScreen), {
-    ...{ token: 'token-1', server: smallServer() },
-  });
-  await setFocused(false);
-  services.kroger_trip_end.keep(NOWHERE);
-  assert.ok(!text().includes(EXPIRED));
-  await setFocused(true);
-  assert.ok(text().includes(EXPIRED));
+test('the ending is not said again to a member who comes back to the page', async () => {
+  const { server } = serverWhere({ outcome: 'added', items_count: 2 });
+  const { headings, requests, setFocused, session } = await comeBack({ server });
   await setFocused(false);
   await setFocused(true);
-  assert.ok(!text().includes(EXPIRED));
+  assert.deepEqual(headings(), [OVER]);
+  assert.equal(requests.length, 1);
+  await session.end();
+  await setFocused(true);
+  assert.deepEqual(headings(), [OVER]);
 });
 
-for (const screen of [RecipeScreen, RecipeBoxScreen]) {
-  test(`${screen.name} does not take an ending from its address`, async () => {
-    const server = smallServer();
-    const { id: recipe_id } = server.box.seedRecipe();
-    const { text } = await openScreen(createElement(screen), {
-      ...{ token: 'token-1', server },
-      params: { recipe_id, kroger_outcome: 'added', kroger_items: '2' },
-    });
-    assert.ok(!text().includes('Kroger cart.'), text());
-  });
-}
+test('an ending that comes while the member is on another page is said when they are back', async () => {
+  const { server } = serverWhere({ outcome: 'added', items_count: 2 });
+  const { send } = server;
+  let letGo = () => {};
+  const held = new Promise<void>((resolve) => (letGo = resolve));
+  server.send = async (...request) => {
+    const reply = await send(...request);
+    await held;
+    return reply;
+  };
+  const { headings, setFocused, catchUp } = await comeBack({ server });
+  assert.deepEqual(headings(), ['Adding to your Kroger cart']);
+  await setFocused(false);
+  letGo();
+  await catchUp();
+  await setFocused(true);
+  assert.deepEqual(headings(), ['2 items were added to your Kroger cart']);
+});
+
+test('the website opens the cart in a new tab, which is told nothing of this one', async () => {
+  const { server } = serverWhere({ outcome: 'added', items_count: 2 });
+  const { attributesOf } = await comeBack({ server });
+  const link = attributesOf('Open my Kroger cart');
+  assert.equal(link.get('target'), '_blank');
+  assert.equal(link.get('rel'), 'noopener noreferrer');
+  assert.equal(link.get('aria-label'), 'Open my Kroger cart on Kroger’s site, in a new tab');
+});
+
+test('the iPhone app opens the cart as the phone opens a link, and only when it is pressed', async () => {
+  handed_over.opened.length = 0;
+  const { server } = serverWhere({ outcome: 'added', items_count: 2 });
+  const { press } = await comeBack({ server, is_website: false });
+  assert.deepEqual(handed_over.opened, []);
+  await press('Open my Kroger cart on Kroger’s site');
+  assert.deepEqual(handed_over.opened, [CART]);
+});
 
 test('the address Kroger brings its answer to shows the page that finishes the trip', () => {
   const route_file = new URL(`../app${KROGER_RETURN_PATH}.tsx`, import.meta.url);

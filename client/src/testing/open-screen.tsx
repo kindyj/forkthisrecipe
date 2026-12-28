@@ -109,6 +109,19 @@ export async function openScreen(
     text: () => container.textContent,
     /** The links on the page now, and where they lead. */
     links: () => container.links,
+    /** What the link with these words was given, such as where it opens. */
+    attributesOf(label: string) {
+      const link = container.all.find(
+        ({ nodeName, textContent }) => nodeName === 'A' && textContent === label,
+      );
+      assert.ok(link, `a link labelled ${label}`);
+      return link.attributes;
+    },
+    /** The words of each heading on the page now. */
+    headings: () =>
+      container.all
+        .filter(({ nodeName }) => /^H[1-6]$/.test(nodeName))
+        .map(({ textContent }) => textContent),
     /** Whether things that start with these words stand beside each other, in this order. */
     hasRow: (...starts: string[]) => findRow(container, starts) !== undefined,
     /** The words of each thing in the row that `hasRow` finds. */

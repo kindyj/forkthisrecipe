@@ -12,7 +12,6 @@ import { createSignOuts, type SignOuts } from '@/auth/sign-outs';
 import { browserFor, type Browser } from '@/browser';
 import { systemDevice, type Device } from '@/device';
 import { newBuildFor, NO_NEW_BUILD, type NewBuild } from '@/install/new-build';
-import { createKrogerTripEndHolder, type KrogerTripEndHolder } from '@/kroger/trip-end';
 import { createKeptChoice, storageFor, type KeptChoice, type TextStorage } from '@/storage';
 import { readThemeName, type ThemeName } from '@/theme/palettes';
 
@@ -39,8 +38,6 @@ export interface Services {
    */
   kroger_store_id: KeptChoice<string>;
   kroger_modality: KeptChoice<KrogerModality>;
-  /** What the page that finishes a trip to Kroger leaves for the next page to say. */
-  kroger_trip_end: KrogerTripEndHolder;
 }
 
 // The website calls the origin it was loaded from. The iPhone app has no origin.
@@ -111,7 +108,6 @@ export function createServices({
     }),
     kroger_store_id,
     kroger_modality,
-    kroger_trip_end: createKrogerTripEndHolder(),
   };
 }
 

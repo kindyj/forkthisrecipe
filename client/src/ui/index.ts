@@ -1,4 +1,4 @@
-export { Button, LinkButton } from './button';
+export { Button, LinkButton, OutsideLinkButton } from './button';
 export { Card, LinkCard } from './card';
 export { ChoiceRow } from './choice-row';
 export { readDay, showDay, showTime, writeDay } from './days';

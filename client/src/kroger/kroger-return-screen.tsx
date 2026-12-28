@@ -1,11 +1,11 @@
-import type { FinishKrogerTripRequest } from '@forkthisrecipe/shared';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import type { FinishKrogerTripRequest, KrogerTripEnd } from '@forkthisrecipe/shared';
+import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { RefusedError } from '@/api';
 import { useServices, useSessionStatus } from '@/services';
 import { LoadProblem, Page, Paragraph, Problem, problemWords, TextLink } from '@/ui';
-import { EXPIRED_WORDS } from './kroger-outcome';
+import { KrogerOutcome } from './kroger-outcome';
 
 interface Failure {
   words: string;
@@ -13,10 +13,22 @@ interface Failure {
   onRetry?: () => void;
 }
 
-/** The page Kroger's answer is brought to. It finishes the trip at once, or says why it cannot. */
+/** What the server too answers for a trip it does not know. */
+const NOBODYS_TRIP: KrogerTripEnd = {
+  ...{ outcome: 'expired', items_count: null, modality: null, recipe_id: null },
+};
+
+/** What there is to say: how a trip ended, `over` once that has been said, or why it has not ended. */
+interface Ending {
+  end?: KrogerTripEnd | 'over';
+  failure?: Failure;
+}
+
+/** The page Kroger's answer is brought to. It finishes the trip at once, and says how it ended. */
 export function KrogerReturnScreen() {
-  const failure = useKrogerReturn();
+  const { end, failure } = useKrogerReturn();
   const is_signed_in = useSessionStatus() === 'signed_in';
+  if (end) return <KrogerOutcome end={end} />;
   if (!is_signed_in) {
     return (
       <Page title="Nothing was added">
@@ -44,39 +56,42 @@ export function KrogerReturnScreen() {
   );
 }
 
-function useKrogerReturn(): Failure | undefined {
-  const { api, browser, kroger_trip_end, session } = useServices();
+function useKrogerReturn(): Ending {
+  const { api, browser, session } = useServices();
   const router = useRouter();
-  const params = useLocalSearchParams();
-  const [failure, setFailure] = useState<Failure>();
+  // As a text, since the router makes a new object on every render: the same answer is sent once.
+  const held = JSON.stringify(useLocalSearchParams());
+  const is_focused = useIsFocused();
+  const [ending, setEnding] = useState<Ending>({});
   const has_begun = useRef(false);
 
   const finish = useCallback(
     async (brought: FinishKrogerTripRequest) => {
-      setFailure(undefined);
+      setEnding({});
       try {
-        const end = await api.finishKrogerTrip(brought);
-        kroger_trip_end.keep(end);
-        router.replace(end.recipe_id === null ? '/' : `/recipes/${end.recipe_id}`);
+        setEnding({ end: await api.finishKrogerTrip(brought) });
       } catch (error) {
         const is_refused = error instanceof RefusedError && error.status < 500;
-        setFailure({
-          words: problemWords(error),
-          ...(!is_refused && { onRetry: () => void finish(brought) }),
+        setEnding({
+          failure: {
+            words: problemWords(error),
+            ...(!is_refused && { onRetry: () => void finish(brought) }),
+          },
         });
       }
     },
-    [api, kroger_trip_end, router],
+    [api],
   );
 
   useEffect(() => {
-    const names = Object.keys(params).filter((name) => params[name] !== undefined);
+    const params: Record<string, unknown> = JSON.parse(held);
+    const names = Object.keys(params);
     // The iPhone app may bring a second answer to the page while it still shows the first.
     if (names.length === 0 && has_begun.current) return;
     has_begun.current = true;
     const read = (name: string) => {
-      const held = params[name];
-      return typeof held === 'string' ? held : undefined;
+      const value = params[name];
+      return typeof value === 'string' ? value : undefined;
     };
     const [state, code, error] = [read('state'), read('code'), read('error')];
     // Before anything else, so that neither the address nor the history keeps the code.
@@ -84,10 +99,18 @@ function useKrogerReturn(): Failure | undefined {
     if (names.length > 0) {
       router.setParams(Object.fromEntries(names.map((name) => [name, undefined])));
     }
+    // Opened again, as by a reload: what was said is not said twice.
+    if (names.length === 0) return setEnding({ end: 'over' });
     if (session.getStatus() !== 'signed_in') return;
-    if (!state) setFailure({ words: EXPIRED_WORDS });
+    if (!state) setEnding({ end: NOBODYS_TRIP });
     else void finish({ state, ...(code && { code }), ...(error && { error }) });
-  }, [browser, finish, params, router, session]);
+  }, [browser, finish, held, router, session]);
 
-  return failure;
+  // The page may stay open behind another. An ending that comes meanwhile is still to be said.
+  useEffect(() => {
+    if (!is_focused) return;
+    return () => setEnding((said) => (said.end ? { end: 'over' } : said));
+  }, [is_focused]);
+
+  return ending;
 }

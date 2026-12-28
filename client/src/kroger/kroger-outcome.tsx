@@ -1,46 +1,88 @@
 import type { KrogerTripEnd } from '@forkthisrecipe/shared';
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
 
-import { useServices } from '@/services';
-import { Status } from '@/ui';
+import { LinkButton, OutsideLinkButton, Page, Paragraph } from '@/ui';
+import { MODALITY_WORDS } from './at-store';
 
 const LOOK_FIRST = 'Look in your Kroger cart before you try again.';
-export const EXPIRED_WORDS = `That link from Kroger has expired or was used already. ${LOOK_FIRST}`;
+const NOTHING_ADDED = 'Nothing was added to your Kroger cart';
 
-/** Says how a trip to Kroger ended, on the page the member is brought to, until they leave it. */
-export function KrogerOutcomeWords() {
-  const { kroger_trip_end } = useServices();
-  const [words, setWords] = useState<string>();
-
-  // Only the page in front takes it: others stay open behind it in the iPhone app.
-  useFocusEffect(
-    useCallback(() => {
-      const end = kroger_trip_end.take();
-      if (!end) return;
-      setWords(outcomeWords(end));
-      return () => setWords(undefined);
-    }, [kroger_trip_end]),
-  );
-
-  return <Status words={words} />;
+interface Outcome {
+  title: string;
+  words: string;
+  /** Whether there may be something in the cart to look at. */
+  has_cart_link: boolean;
 }
 
-function outcomeWords({ outcome, items_count }: KrogerTripEnd): string {
+/** Says how a trip to Kroger ended as the whole of a page, or that it is over and was said before. */
+export function KrogerOutcome({ end }: { end: KrogerTripEnd | 'over' }) {
+  const { title, words, has_cart_link } = end === 'over' ? OVER : outcomeOf(end);
+  const recipe_id = end === 'over' ? null : end.recipe_id;
+  return (
+    <Page title={title} is_title_live>
+      <Paragraph>{words}</Paragraph>
+      {has_cart_link && (
+        <OutsideLinkButton
+          label="Open my Kroger cart"
+          address="https://www.kroger.com/cart"
+          site_name="Kroger"
+        />
+      )}
+      <LinkButton
+        href={recipe_id === null ? '/' : `/recipes/${recipe_id}`}
+        label={recipe_id === null ? 'Recipe box' : 'Back to the recipe'}
+        tone={has_cart_link ? 'plain' : 'lamp'}
+        is_way_back
+      />
+    </Page>
+  );
+}
+
+const OVER: Outcome = {
+  title: 'This trip to Kroger is over',
+  words: 'Opening this page again adds nothing. Look in your Kroger cart to see what is in it.',
+  has_cart_link: true,
+};
+
+function outcomeOf({ outcome, items_count, modality }: KrogerTripEnd): Outcome {
   switch (outcome) {
-    case 'added':
-      return items_count === 1
-        ? '1 item was added to your Kroger cart.'
-        : `${items_count ?? 'The'} items were added to your Kroger cart.`;
+    case 'added': {
+      const items = items_count === 1 ? '1 item was' : `${items_count ?? 'The'} items were`;
+      const purpose = modality === null ? '' : ` for ${MODALITY_WORDS[modality]}`;
+      return {
+        title: `${items} added to your Kroger cart${purpose}`,
+        words: 'Check the store and the prices there before you order.',
+        has_cart_link: true,
+      };
+    }
     case 'declined':
-      return 'You did not agree at Kroger, so nothing was added to your cart.';
+      return {
+        title: NOTHING_ADDED,
+        words: 'You did not agree at Kroger.',
+        has_cart_link: false,
+      };
     case 'sign_in_failed':
-      return 'Signing in at Kroger did not work, so nothing was added to your cart. Try again.';
+      return {
+        title: NOTHING_ADDED,
+        words: 'Signing in at Kroger did not work. Start again from the recipe.',
+        has_cart_link: false,
+      };
     case 'not_added':
-      return 'Kroger refused the items, so nothing was added to your cart. Try again later.';
+      return {
+        title: NOTHING_ADDED,
+        words: 'Kroger refused the items. Try again later.',
+        has_cart_link: false,
+      };
     case 'expired':
-      return EXPIRED_WORDS;
+      return {
+        title: 'That link from Kroger no longer works',
+        words: `It has expired or was used already. ${LOOK_FIRST}`,
+        has_cart_link: true,
+      };
     case 'unsure':
-      return `Kroger did not say whether it added the items. ${LOOK_FIRST}`;
+      return {
+        title: 'Kroger did not say whether it added the items',
+        words: LOOK_FIRST,
+        has_cart_link: true,
+      };
   }
 }

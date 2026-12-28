@@ -6,13 +6,14 @@ import { useEffect, useSyncExternalStore, type ReactNode } from 'react';
 
 interface LinkProps {
   href: string;
+  dismissTo?: boolean;
   children: ReactNode;
   'aria-current'?: 'page';
 }
 
-export function Link({ href, children, 'aria-current': current }: LinkProps) {
+export function Link({ href, dismissTo, children, 'aria-current': current }: LinkProps) {
   return (
-    <a href={href} aria-current={current}>
+    <a href={href} aria-current={current} data-dismiss-to={dismissTo}>
       {children}
     </a>
   );
@@ -46,9 +47,10 @@ function subscribe(listener: () => void) {
   };
 }
 
+/** A new object on every render, as the router's own (expo-router 58.1) is. */
 export function useLocalSearchParams() {
   const getParams = () => router_stub.params;
-  return useSyncExternalStore(subscribe, getParams, getParams);
+  return { ...useSyncExternalStore(subscribe, getParams, getParams) };
 }
 
 export function usePathname() {
@@ -74,8 +76,9 @@ export function useFocusEffect(effect: () => void | (() => void)) {
 }
 
 const router = {
+  /** The screen may be shown again before the router has changed them. */
   setParams: (params: Record<string, string | undefined>) =>
-    router_stub.setParams({ ...router_stub.params, ...params }),
+    queueMicrotask(() => router_stub.setParams({ ...router_stub.params, ...params })),
   push: (href: string) => router_stub.visited.push(`push ${href}`),
   dismissTo: (href: string) => router_stub.visited.push(`dismissTo ${href}`),
   replace: (href: string) => router_stub.visited.push(`replace ${href}`),

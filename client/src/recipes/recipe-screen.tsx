@@ -3,7 +3,7 @@ import { useRouter } from 'expo-router';
 import { useState } from 'react';
 
 import { NextTimeNotes } from '@/cookings';
-import { KrogerButton, KrogerOutcomeWords } from '@/kroger';
+import { KrogerButton } from '@/kroger';
 import { RecipeText, useRecipe } from '@/recipe-content';
 import { useServices } from '@/services';
 import { ShareButton, SourceCredit } from '@/sources';
@@ -35,7 +35,6 @@ export function RecipeScreen() {
   return (
     <Page title={recipe.title} way_back={WAY_BACK} wide_width="full">
       {problem && <LoadProblem words={problem} onRetry={() => void reload()} />}
-      <KrogerOutcomeWords />
       <Beside>
         <Part>
           <Quiet>{`Our version: version ${current_version.version_number}`}</Quiet>

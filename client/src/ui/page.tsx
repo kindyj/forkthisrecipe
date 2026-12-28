@@ -13,6 +13,8 @@ const MAX_WIDTHS = { strip: 440, form: 960, full: 1240 };
 
 interface PageProps {
   title: string;
+  /** Whether a screen reader says the title when it changes. */
+  is_title_live?: boolean;
   /** Puts the way home above the title. */
   has_home_link?: boolean;
   /** Puts the way back to a screen above the title. */
@@ -27,6 +29,7 @@ interface PageProps {
 /** A column below a title, which scrolls clear of the keyboard. */
 export function Page({
   title,
+  is_title_live = false,
   has_home_link = false,
   way_back,
   wide_width = 'strip',
@@ -48,6 +51,7 @@ export function Page({
       <Text
         accessibilityRole="header"
         aria-level={1}
+        accessibilityLiveRegion={is_title_live ? 'polite' : undefined}
         style={[
           styles.title,
           is_first_page && (is_wide ? styles.wideFirstTitle : styles.firstTitle),
