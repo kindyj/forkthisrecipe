@@ -31,6 +31,14 @@ test('a picture is Base64, also when it is as large as one may be', () => {
   }
 });
 
+test('a request says nothing of dishes unless it does', () => {
+  const said = (may_recreate_dish?: unknown) =>
+    parse({ pictures: ['AAAA'], ...(may_recreate_dish !== undefined && { may_recreate_dish }) });
+  assert.equal(said().data?.may_recreate_dish, false);
+  assert.equal(said(true).data?.may_recreate_dish, true);
+  assert.equal(said('true').success, false);
+});
+
 test('the size of a picture is known without decoding it', () => {
   for (const size_bytes of [1, 2, 3, 4, 100]) {
     assert.equal(base64ByteCount(randomBytes(size_bytes).toString('base64')), size_bytes);

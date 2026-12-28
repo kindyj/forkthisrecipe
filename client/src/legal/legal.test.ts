@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 
-import { CONTACT_EMAIL, EFFECTIVE_DATE } from './document.ts';
+import { CONTACT_EMAIL } from './document.ts';
 import { LegalLinks, PrivacyScreen, TermsScreen } from './index.ts';
 import { PRIVACY_POLICY } from './privacy-text.ts';
 import { TERMS_OF_USE } from './terms-text.ts';
@@ -86,7 +86,7 @@ for (const { route, screen, component, words, headings } of PAGES) {
     assert.ok(page.includes(words.title));
     assert.ok(page.includes('run by Joshua Kindy, an individual in Michigan'));
     assert.ok(page.includes('Accounts are for people aged 18 or over.'));
-    assert.ok(page.includes(`In effect from ${EFFECTIVE_DATE}`));
+    assert.ok(page.includes('In effect from December 28, 2026'));
     assert.deepEqual(
       words.sections.map(({ heading }) => heading),
       headings,

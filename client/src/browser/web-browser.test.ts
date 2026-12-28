@@ -86,3 +86,63 @@ test('copies a text to the clipboard, and fails where the browser has none', asy
   standIn(context, 'navigator', {});
   await assert.rejects(webBrowser.copyText('a text'));
 });
+
+/** As much of an element as is looked at, and whether it was taken out. */
+function smallElement(name: string, given: Record<string, string> = {}) {
+  const attributes = new Map(Object.entries(given));
+  return {
+    ...{ name, attributes, is_removed: false },
+    remove() {
+      this.is_removed = true;
+    },
+    getAttribute: (key: string) => attributes.get(key) ?? null,
+    setAttribute: (key: string, value: string) => void attributes.set(key, value),
+    removeAttribute: (key: string) => void attributes.delete(key),
+  };
+}
+
+test('every link in somebody else’s HTML is made to open a tab, and what loads by itself goes', (context) => {
+  const elements = [
+    ...['link', 'meta', 'base', 'template'].map((name) => smallElement(name)),
+    smallElement('a', {
+      ...{ href: 'HTTPS://www.google.com/search?q=1', target: '_self' },
+      ...{ rel: 'opener', ping: 'https://a.example' },
+    }),
+    smallElement('a', { href: 'javascript:alert(1)' }),
+    smallElement('area', { href: '/account' }),
+    smallElement('div', { class: 'chips' }),
+  ];
+  const page = {
+    querySelectorAll: (selector: string) =>
+      elements.filter(({ name }) => selector.split(', ').includes(name)),
+    head: { innerHTML: '<style></style>' },
+    body: { innerHTML: '<div></div>' },
+  };
+  const parsed: string[][] = [];
+  standIn(
+    context,
+    'DOMParser',
+    class {
+      parseFromString(...given: string[]) {
+        parsed.push(given);
+        return page;
+      }
+    },
+  );
+
+  assert.equal(webBrowser.withLinksApart('<p>'), '<style></style><div></div>');
+
+  assert.deepEqual(parsed, [['<p>', 'text/html']]);
+  assert.deepEqual(
+    elements.map(({ name, is_removed }) => [name, is_removed]),
+    [
+      ...['link', 'meta', 'base', 'template'].map((name) => [name, true]),
+      ...['a', 'a', 'area', 'div'].map((name) => [name, false]),
+    ],
+  );
+  const apart = { target: '_blank', rel: 'noopener noreferrer' };
+  assert.deepEqual(
+    elements.slice(4).map(({ attributes }) => Object.fromEntries(attributes)),
+    [{ href: 'HTTPS://www.google.com/search?q=1', ...apart }, apart, apart, { class: 'chips' }],
+  );
+});

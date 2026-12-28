@@ -120,7 +120,7 @@ test('pictures of food that cannot be told say to name the dish', async (t) => {
   const { server, ada } = await start(t);
   server.recipe_ai.look = async () => ({ kind: 'no_recipe', seen: 'food', spend: SPEND });
   assert.equal(
-    await refusalOf(send(ada), 422),
+    await refusalOf(send(ada, { may_recreate_dish: true }), 422),
     'Those pictures show food, but it could not be told which dish it is, so nothing was saved. Take one from closer, or name the dish instead.',
   );
 });

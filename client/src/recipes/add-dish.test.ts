@@ -6,15 +6,13 @@ import { createElement } from 'react';
 
 import {
   BIG_ONE,
-  handed_over,
   offline,
   openScreen,
   refusal,
-  smallBrowser,
   smallPictures,
   smallServer,
 } from '../testing/index.ts';
-import { AddRecipeScreen, RecipeScreen } from './index.ts';
+import { AddRecipeScreen } from './index.ts';
 
 const NAME = 'Big One from Example Burger';
 const WEB_SEARCH: WebSearch = {
@@ -38,7 +36,9 @@ test('a dish is sent by its name as one import, and its recipe opens', async () 
   for (const words of [
     ...['Having a recipe written uses one import.', '3 of 5 free imports left'],
     ...['Google’s Gemini AI reads what you submit here', 'may search the web'],
-    'It gets a public page here',
+    'It gets a public page here, and whoever asks for the same dish is given it too.',
+    'What you change stays in your household.',
+    'If you have the recipe, use “Paste text” instead.',
   ]) {
     assert.ok(text().includes(words), words);
   }
@@ -84,72 +84,73 @@ test('a dish that is not known is said as written, and the name stays, with its 
   assert.deepEqual(visited, []);
 });
 
-/** Adds a dish that was searched for, and shows its recipe with what this device then holds. */
-async function openSearched(web_search: WebSearch, is_website: boolean) {
+/** Has the AI wait with its answer until `finish` is called. */
+async function openWaiting() {
   const server = smallServer();
-  server.box.recreate = async () => ({ recreation: BIG_ONE, web_search });
-  const adding = await openNaming(server);
-  await adding.type('Dish', NAME);
-  await adding.press('Write a recipe');
-  const recipe_id = server.box.recipes[0]?.id ?? '';
-  const { web_searches } = adding.services;
-  const browser = smallBrowser();
-  const screen = await openScreen(createElement(RecipeScreen), {
-    ...{ token: 'token-1', server, params: { recipe_id } },
-    ...(is_website && { browser }),
-    prepare: (services) => {
-      const held = web_searches.find(recipe_id);
-      if (held) services.web_searches.remember(recipe_id, held);
-    },
-  });
-  return { recipe_id, browser, ...screen };
+  let finish = () => {};
+  server.box.recreate = () =>
+    new Promise((resolve) => {
+      finish = () => resolve({ recreation: BIG_ONE, web_search: WEB_SEARCH });
+    });
+  const screen = await openNaming(server);
+  await screen.type('Dish', NAME);
+  await screen.press('Write a recipe');
+  return { ...screen, server, finish: () => finish() };
 }
 
-test('the search provider’s own HTML is shown in a frame that can run nothing', async () => {
-  const { frameElements, text } = await openSearched(WEB_SEARCH, true);
-  const [frame, ...others] = frameElements();
-  assert.deepEqual(others, []);
-  const attribute = (name: string) =>
-    [...(frame?.attributes ?? [])].find(([key]) => key.toLowerCase() === name)?.[1] ?? '';
-  const allowed = attribute('sandbox').split(' ');
-  assert.deepEqual(allowed, ['allow-popups', 'allow-popups-to-escape-sandbox']);
-  const shown = attribute('srcdoc');
-  assert.ok(shown.endsWith(WEB_SEARCH.suggestions_html ?? 'none'));
-  const policy = shown.indexOf("default-src 'none'");
-  assert.ok(policy > 0 && policy < shown.indexOf('class="chips"'));
-  assert.ok(!text().includes('class="chips"'));
+test('while a recipe is written it says so, and the name stays as it is', async () => {
+  const { text, field, server, press, finish, catchUp, visited } = await openWaiting();
+  assert.ok(
+    text().includes(
+      'Finding out about the dish and writing a recipe. This can take two minutes. Keep this page open.',
+    ),
+  );
+  assert.equal(field('Dish').editable, false);
+  await press('Write a recipe');
+  assert.equal(server.writes().length, 1);
+  finish();
+  await catchUp();
+  assert.equal(visited.length, 1);
 });
 
-test('the iPhone app, and a search without such HTML, link to the searches themselves', async () => {
-  for (const [web_search, is_website] of [
-    [WEB_SEARCH, false],
-    [{ ...WEB_SEARCH, suggestions_html: null }, true],
-  ] as const) {
-    const { frameElements, text, press, browser } = await openSearched(web_search, is_website);
-    assert.deepEqual(frameElements(), []);
-    assert.ok(text().includes('big one #1 sauce'));
-    handed_over.opened.length = 0;
-    await press('big one #1 sauce');
-    const opened = is_website ? browser.left_for : handed_over.opened;
-    assert.deepEqual(opened, ['https://www.google.com/search?q=big%20one%20%231%20sauce']);
-  }
-});
-
-test('a search is held for this session only', async () => {
-  const { services, session, recipe_id } = await openSearched(WEB_SEARCH, true);
+test('a recipe that comes when the screen was left does not open, and its search is held', async () => {
+  const { server, services, finish } = await openWaiting();
+  const { visited, catchUp } = await openScreen(createElement('p'));
+  finish();
+  await catchUp();
+  assert.deepEqual(visited, []);
+  const recipe_id = server.box.recipes[0]?.id ?? '';
   assert.deepEqual(services.web_searches.find(recipe_id), WEB_SEARCH);
-  await session.end();
-  assert.equal(services.web_searches.find(recipe_id), undefined);
 });
 
-test('a recipe with no search shows none', async () => {
-  const server = smallServer();
-  const { id } = server.box.seedRecipe();
-  const params = { recipe_id: id };
-  const opening = { token: 'token-1', server, params, browser: smallBrowser() };
-  const { frameElements, text } = await openScreen(createElement(RecipeScreen), opening);
-  assert.deepEqual(frameElements(), []);
-  assert.ok(!text().includes('searched'));
+for (const signs_in_again of [false, true]) {
+  test(`a search that comes after the session ended is not held${signs_in_again ? ' for who signed in since' : ''}`, async () => {
+    const { server, services, session, finish, catchUp } = await openWaiting();
+    await session.end();
+    if (signs_in_again) await session.start('token-2');
+    finish();
+    await catchUp();
+    const recipe_id = server.box.recipes[0]?.id ?? '';
+    assert.ok(recipe_id);
+    assert.equal(services.web_searches.find(recipe_id), undefined);
+  });
+}
+
+test('what went wrong is no longer said once the name is changed', async () => {
+  const { text, type, press, server } = await openNaming();
+  server.box.recreate = async () => refusal(422, 'That does not name a dish.');
+  await type('Dish', NAME);
+  await press('Write a recipe');
+  assert.ok(text().includes('That does not name a dish.'));
+  await type('Dish', 'Another');
+  assert.ok(!text().includes('That does not name a dish.'));
+});
+
+test('the field keeps the lines of what is pasted, as a browser does only where it takes several', async () => {
+  const { field } = await openNaming();
+  assert.equal(field('Dish').multiline, true);
+  // Enter ends the typing, as in a field of one line.
+  assert.equal(field('Dish').blurOnSubmit, true);
 });
 
 test('a dish in pictures opens as a recreation, with its search', async () => {

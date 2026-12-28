@@ -40,7 +40,13 @@ test('pictures taken and chosen are shown, sent in order as one import, and the 
   assert.ok(
     text().includes('A written recipe is for your household only and gets no public page.'),
   );
-  assert.ok(text().includes('If they show a dish instead, the AI writes its own recipe'));
+  for (const words of [
+    'If they show a dish instead, the AI writes its own recipe for something like it, and that one gets a public page.',
+    'Or a dish you would like to make.',
+    'For a written recipe: a book or a person, for example.',
+  ]) {
+    assert.ok(text().includes(words), words);
+  }
   await press('Take a picture');
   await press('Choose pictures');
   assert.deepEqual(asked, ['camera', 3]);
@@ -58,7 +64,10 @@ test('pictures taken and chosen are shown, sent in order as one import, and the 
   assert.equal(new URL(server.writes()[0]?.url ?? '').pathname, '/api/recipes/from-pictures');
   const [recipe] = server.box.recipes;
   assert.deepEqual(sentBodies(server), [
-    { id: recipe?.id, pictures: ['AAAA', 'BBBB', 'CCCC'], where_from: 'My aunt’s book' },
+    {
+      ...{ id: recipe?.id, pictures: ['AAAA', 'BBBB', 'CCCC'], where_from: 'My aunt’s book' },
+      may_recreate_dish: true,
+    },
   ]);
   assert.deepEqual(visited, [`replace /recipes/${recipe?.id}`]);
 });

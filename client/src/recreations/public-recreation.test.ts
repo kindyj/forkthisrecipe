@@ -9,6 +9,7 @@ import {
   DESKTOP_WIDTH,
   memoryStorage,
   openScreen,
+  refusal,
   smallBrowser,
   smallServer,
 } from '../testing/index.ts';
@@ -39,7 +40,11 @@ test('anybody can read a recreation, marked as written by AI and modelled on the
     server.requests.map(({ token }) => token),
     [null],
   );
-  assert.ok(links().some(({ href }) => href === '/privacy'));
+  for (const href of ['/privacy', '/'])
+    assert.ok(
+      links().some((link) => link.href === href),
+      href,
+    );
   assert.ok(!hasButton('Remove this recipe from the site'));
 });
 
@@ -76,6 +81,35 @@ test('an admin can remove it, once they have said so twice', async () => {
     `/api/admin/recreations/${BIG_ONE.recreation_id}`,
   );
   assert.ok(text().includes('This recipe is removed now'));
+});
+
+test('a removal that fails says so, and the page stays', async () => {
+  const { press, server, text } = await openPublic({ token: 'token-1', tier: 'admin' });
+  await press('Remove this recipe from the site');
+  server.failure = () => refusal(500, 'Something went wrong on the server.');
+  await press('Remove it from the site');
+  assert.ok(text().includes('Something went wrong on the server.'));
+  assert.ok(text().includes(MARK) && !text().includes('This recipe is removed now'));
+});
+
+test('another recreation opened where one was removed is shown', async () => {
+  const { press, server, text, setParams } = await openPublic({ token: 'token-1', tier: 'admin' });
+  const recreation_id = 'cccccccc-0000-4000-8000-000000000002';
+  server.box.recreations.push({ ...BIG_ONE, recreation_id, dish_name: 'Omelette' });
+  await press('Remove this recipe from the site');
+  await press('Remove it from the site');
+  assert.ok(text().includes('This recipe is removed now'));
+  await setParams({ recreation_id });
+  assert.ok(text().includes('modelled on the Omelette by Example Burger'));
+});
+
+test('a page that could not be loaded is not said to be gone', async () => {
+  const server = smallServer();
+  server.failure = () => refusal(500, 'Something went wrong on the server.');
+  const params = { recreation_id: BIG_ONE.recreation_id };
+  const { text } = await openScreen(createElement(PublicRecreationScreen), { server, params });
+  assert.ok(text().includes('Something went wrong on the server.'));
+  assert.ok(!text().includes('not available'));
 });
 
 test('one that is removed or was never there is not available', async () => {
@@ -115,4 +149,24 @@ test('a dish that is nobody’s is named alone', async () => {
   const { text } = await openScreen(createElement(PublicRecreationScreen), { server, params });
   assert.ok(text().includes('Written by AI, modelled on this dish: Omelette.'));
   assert.ok(!text().includes('maker'));
+});
+
+test('a dish whose name begins with an article is not given two', async () => {
+  const server = smallServer();
+  server.box.recreations.push({ ...BIG_ONE, dish_name: 'The Big One' });
+  const params = { recreation_id: BIG_ONE.recreation_id };
+  const { text } = await openScreen(createElement(PublicRecreationScreen), { server, params });
+  assert.ok(text().includes(MARK));
+});
+
+test('only an id is taken for the recreation somebody wanted', async () => {
+  for (const [kept, wanted] of [
+    [BIG_ONE.recreation_id, BIG_ONE.recreation_id],
+    ['../settings', ''],
+    [`${BIG_ONE.recreation_id}/x`, ''],
+  ] as const) {
+    const storage = memoryStorage(new Map([['wanted_recreation_id', kept]]));
+    const { services } = await openScreen(createElement('p'), { storage });
+    assert.equal(services.wanted_recreation_id.get(), wanted);
+  }
 });

@@ -4,6 +4,7 @@ import { test, type TestContext } from 'node:test';
 
 import { aiAllowanceSchema, recreatedRecipeSchema } from '@forkthisrecipe/shared';
 
+import type { RecipeAi } from '../ports/index.ts';
 import { addMember, type TestMember } from '../testing/members.ts';
 import { jpeg } from '../testing/pictures.ts';
 import { PANCAKES, SPEND, WEB_SEARCH } from '../testing/recipe-ports.ts';
@@ -26,7 +27,7 @@ async function start(t: TestContext, { is_search_needed = false } = {}) {
 
 const send = (member: TestMember, fields: object = {}) =>
   member.api('POST', '/recipes/from-pictures', {
-    ...{ id: randomUUID(), pictures: [jpeg()] },
+    ...{ id: randomUUID(), pictures: [jpeg()], may_recreate_dish: true },
     ...fields,
   });
 
@@ -149,13 +150,76 @@ test('a dish in pictures that the household has costs no use', async (t) => {
   );
 });
 
-test('pictures that were refused cost one use, however often they are sent', async (t) => {
+test('pictures sent again after they were refused are a use again', async (t) => {
   const { server, ada } = await start(t);
   server.recipe_ai.look = async () => ({ kind: 'no_recipe', seen: 'food', spend: SPEND });
   const id = randomUUID();
   await refusalOf(send(ada, { id }), 422);
   await refusalOf(send(ada, { id }), 422);
-  assert.equal(await usesLeft(ada), 4);
-  await refusalOf(send(ada), 422);
   assert.equal(await usesLeft(ada), 3);
+});
+
+test('a dish in pictures becomes a recipe only when the request says so', async (t) => {
+  const { server, ada } = await start(t);
+  const eve = addMember(server, 'eve@example.test');
+  const words =
+    'Those pictures show food, but no written recipe. You can paste the recipe as text or type it in instead.';
+  const kept = () =>
+    ['recipes', 'recreations', 'recreation_writings'].map(
+      (table) => server.database.all(`SELECT id FROM ${table}`).length,
+    );
+  const without = [{ may_recreate_dish: undefined }, { may_recreate_dish: false }];
+  for (const fields of without) assert.equal(await refusalOf(send(ada, fields), 422), words);
+  assert.deepEqual(
+    server.recipe_ai.asked.map(({ kind }) => kind),
+    ['pictures', 'pictures'],
+  );
+  const { look } = server.recipe_ai;
+  server.recipe_ai.look = async () => ({ kind: 'no_recipe', seen: 'food', spend: SPEND });
+  for (const fields of without) assert.equal(await refusalOf(send(eve, fields), 422), words);
+  assert.deepEqual(kept(), [0, 0, 0]);
+
+  // Not even one that the site has already.
+  server.recipe_ai.look = look;
+  assert.equal((await send(eve)).status, 201);
+  assert.equal(await refusalOf(send(ada, { may_recreate_dish: undefined }), 422), words);
+  assert.deepEqual(kept(), [1, 1, 1]);
+  assert.equal((await send(ada)).status, 201);
+});
+
+test('a written recipe is read whether or not the request says anything of dishes', async (t) => {
+  const { server, ada } = await start(t);
+  server.recipe_ai.look = async () => ({ kind: 'recipe', content: PANCAKES, spend: SPEND });
+  assert.equal((await send(ada, { may_recreate_dish: undefined })).status, 201);
+});
+
+test('the fullest request there can be is taken', async (t) => {
+  const { ada } = await start(t);
+  const fields = { pictures: Array(4).fill(jpeg()), where_from: ','.repeat(200) };
+  assert.equal((await send(ada, fields)).status, 201);
+});
+
+test('a dish in pictures has what is left of the 115 seconds that the pictures began', async (t) => {
+  const { server, ada } = await start(t);
+  const { timeout } = AbortSignal;
+  const started: { ms: number; signal: AbortSignal }[] = [];
+  t.mock.method(AbortSignal, 'timeout', (ms: number) => {
+    const signal = timeout.call(AbortSignal, ms);
+    started.push({ ms, signal });
+    return signal;
+  });
+  const { recreate } = server.recipe_ai;
+  const given: AbortSignal[] = [];
+  Object.assign(server.recipe_ai, {
+    recreate: (...[dish, asked]: Parameters<RecipeAi['recreate']>) => {
+      given.push(asked.signal);
+      return recreate(dish, asked);
+    },
+  });
+  assert.equal((await send(ada)).status, 201);
+  const [route, ...others] = started.filter(({ ms }) => ms === 115_000);
+  assert.ok(route);
+  assert.deepEqual(others, []);
+  assert.equal(given.length, 1);
+  assert.equal(given[0], route.signal);
 });

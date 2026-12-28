@@ -184,6 +184,9 @@ export async function openScreen(
     catchUp: () => settle(() => {}),
     /** The parameters the router holds now, and would write into the address. */
     params: () => Object.entries(router_stub.params).filter(([, held]) => held !== undefined),
+    /** Has the router show the same screen for another address. */
+    setParams: (new_params: Record<string, string>) =>
+      settle(() => router_stub.setParams(new_params)),
     /** What follows the `#` in the address now. */
     fragment: () => router_stub.params['#'],
     openFragment: (new_fragment: string) =>
