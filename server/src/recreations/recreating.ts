@@ -61,13 +61,13 @@ export async function recreateFromText(
     async (): Promise<RecreatingOutcome> => {
       const named = await recipe_ai.nameDish(dish_text, signal);
       if (named.kind === 'no_dish') {
-        return { refusal: new ReplyError(422, NO_DISH_WORDS[named.why]), spend: named.spend };
+        const refusal = new ReplyError(422, NO_DISH_WORDS[named.why]);
+        return { refusal: afterUse(options, member, refusal), spend: named.spend };
       }
       return recreateDish(options, { ...named, member, signal });
     },
   );
-  // No refusal can come before the question which dish is meant, since one that the site has is given.
-  if ('refusal' in outcome) throw afterUse(options, member, outcome.refusal);
+  if ('refusal' in outcome) throw outcome.refusal;
   return outcome;
 }
 
@@ -80,8 +80,21 @@ interface RecreatingRequest {
   signal: AbortSignal;
 }
 
-/** Call it inside `useAi`: from here on the use counts, whatever comes of it. */
+/**
+ * Call it inside `useAi`: from here on the use counts, whatever comes of it, and a refusal says so. It
+ * cannot come before the question which dish is meant, since one that the site has is given.
+ */
 async function recreateDish(
+  options: RecreationOptions,
+  request: RecreatingRequest,
+): Promise<RecreatingOutcome> {
+  const outcome = await giveOrWrite(options, request);
+  if (!('refusal' in outcome)) return outcome;
+  return { ...outcome, refusal: afterUse(options, request.member, outcome.refusal) };
+}
+
+/** Gives the recreation that the site has of a dish, or a new one if there is a place to write it. */
+async function giveOrWrite(
   options: RecreationOptions,
   { member, dish, is_search_needed, spend, signal }: RecreatingRequest,
 ): Promise<RecreatingOutcome> {

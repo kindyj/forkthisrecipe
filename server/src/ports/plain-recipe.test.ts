@@ -46,6 +46,9 @@ for (const [written, plain] of [
   ['Stir <b <i class="x">well', 'Stir <b well'],
   ['Stir <script <i class="x">well', 'Stir script well'],
   ['Use [this pan](#pan) for it', 'Use this pan for it'],
+  ['Call [them](tel:123) or [see](data:x)', 'Call them or see'],
+  ['Stir <B>well</B>', 'Stir well'],
+  ['می\u200c خواهم', 'می خواهم'],
   ['Click java\u200dscript:alert(1) here', 'Click here'],
   ['Click java\ufe0fscript:alert(1) here', 'Click here'],
   ['Write to ada@example.ایر‌ان for more', 'Write to for more'],
@@ -150,15 +153,23 @@ const LONGEST = Object.entries(UNFINISHED).map(
   ([name, part]) => [name, `x${part.repeat(2000)}`.slice(0, 1998) + 'x'] as const,
 );
 
+function fastestOf(tries: number, step: () => void): number {
+  const durations_ms = Array.from({ length: tries }, () => {
+    const started_at_ms = systemClock.now().getTime();
+    step();
+    return systemClock.now().getTime() - started_at_ms;
+  });
+  return Math.min(...durations_ms);
+}
+
 for (const [name, step] of [['nested tags', NESTED], ...LONGEST] as const) {
   test(`the longest recipe takes little time to be made plain: ${name}`, () => {
     for (const steps_count of [1, 8, 32]) {
       const steps = ['Heat.', ...Array.from({ length: steps_count }, () => step)];
       const content = recipe({ steps });
-      const started_at_ms = systemClock.now().getTime();
-      assert.ok(plainRecipe(content));
-      const duration_ms = systemClock.now().getTime() - started_at_ms;
-      assert.ok(duration_ms < 500, `${steps_count} steps took ${duration_ms} ms`);
+      // It takes some 10 ms. The fastest of five is not that of a machine that was busy.
+      const duration_ms = fastestOf(5, () => assert.ok(plainRecipe(content)));
+      assert.ok(duration_ms < 80, `${steps_count} steps took ${duration_ms} ms`);
     }
   });
 }

@@ -156,7 +156,10 @@ test('a use that was sent may have been paid for, so it is counted', async (t) =
   server.recipe_ai.read = async () => {
     throw new AiSentError('its answer could not be read', SPEND);
   };
-  assert.match(await refusalOf(paste(ada), 503), /could not read that just now/);
+  assert.match(
+    await refusalOf(paste(ada), 503),
+    /could not read that just now.*type the recipe in\.$/,
+  );
 
   server.recipe_ai.read = async () => ({ kind: 'not_a_recipe', spend: SPEND });
   assert.match(await refusalOf(paste(ada), 422), /No recipe was found there/);
