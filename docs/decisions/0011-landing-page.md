@@ -2,12 +2,15 @@
 
 Decided by the owner on issue #28: "Decision (Josh, 2026-12-25): build the page as proposed in this issue, and the pictures are the real screens filled with made-up recipes. No real household's or creator's recipe appears on it."
 
+On issue #89 the owner decided on 2026-12-28 to keep the simple layout and update the content only, adding what is new, such as importing from reels and adding ingredients to a Kroger cart.
+
 The rest of this file says how it was built.
 
 ## What is at `/`
 
 - **A visitor sees the landing page, and a member their recipe box.** `HomeScreen` in `client/src/landing/` chooses by the session, so `/` is outside both guards in `client/src/app/_layout.tsx`. A screen that needs a member still sends a visitor to sign in, and so does signing out. A test lists every screen that opens without signing in.
-- **The page has, from top to bottom,** the pitch, three steps with a picture each, what it costs, "Sign up" and "Sign in", and the links to the privacy policy and the terms. From 900 pixels the steps stand beside each other.
+- **The page has, from top to bottom,** the pitch, three steps with a picture each, adding ingredients to a Kroger cart, what it costs, "Sign up" and "Sign in", and the links to the privacy policy and the terms. From 900 pixels the steps stand beside each other.
+- **Kroger is described in words only, with no picture, and the page says that the site is not part of Kroger.** Kroger's rules on its logos and product data are in `0010-kroger-cart.md`. The page asks the server nothing, so it names Kroger also while the Kroger settings are not set: take the section out if they are taken away for good.
 - **It asks the server for nothing.**
 - **The iPhone app shows the same page** to somebody who has not signed in, because it is the same screen. It has not been tried on a phone.
 

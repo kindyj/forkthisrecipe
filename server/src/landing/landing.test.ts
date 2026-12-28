@@ -40,7 +40,8 @@ test('the page sent for / says what the site is, before any script runs', async 
   assert.equal(response.status, 200);
   assert.match(response.headers.get('content-type') ?? '', /^text\/html/);
   const page = await response.text();
-  const { title, description, pitch, steps, cost_heading, cost } = LANDING_WORDS;
+  const { title, description, pitch, steps, ...sections } = LANDING_WORDS;
+  const { kroger_heading, kroger, cost_heading, cost } = sections;
 
   assert.deepEqual(page.match(/<title>.*?<\/title>/g), [`<title>${title}</title>`]);
   assert.deepEqual(readTags(page), {
@@ -56,9 +57,16 @@ test('the page sent for / says what the site is, before any script runs', async 
     'og:image:alt': 'Fork This Recipe',
     'twitter:card': 'summary',
   });
-  for (const words of [pitch, ...steps.map((step) => step.words), cost_heading, cost]) {
-    assert.ok(readBody(page).includes(words), words);
-  }
+  const in_order = [
+    ...[pitch, ...steps.map((step) => step.words)],
+    ...[kroger_heading, kroger, cost_heading, cost],
+  ];
+  const places = in_order.map((words) => readBody(page).indexOf(words));
+  assert.ok(!places.includes(-1), readBody(page));
+  assert.deepEqual(
+    places,
+    places.toSorted((one, other) => one - other),
+  );
   const links = [...page.matchAll(/<a href="([^"]*)">([^<]*)<\/a>/g)];
   assert.deepEqual(
     links.map(([, path, words]) => [path, words]),
