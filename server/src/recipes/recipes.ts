@@ -43,14 +43,15 @@ function toSummary(columns: z.infer<typeof summaryColumnsSchema>): RecipeSummary
 
 const recipeRowSchema = summaryColumnsSchema.extend({
   source_id: z.string().nullable(),
-  where_from: z.string().nullable(),
+  where_from: wholeTextSchema.nullable(),
   recreation_id: z.string().nullable(),
   current_version_id: z.string(),
   added_by_member_id: z.string().nullable(),
 });
 
 const SELECT_RECIPES = `
-  SELECT recipes.id, recipes.created_at_ms, recipes.source_id, recipes.where_from,
+  SELECT recipes.id, recipes.created_at_ms, recipes.source_id,
+    CAST(recipes.where_from AS BLOB) AS where_from,
     recipes.recreation_id, recipes.current_version_id, recipes.added_by_member_id,
     versions.version_number AS current_version_number,
     CAST(json_extract(versions.content, '$.title') AS BLOB) AS title,
