@@ -29,7 +29,7 @@ export function EditCooking({ cooking, onSaved, onCancel }: EditCookingProps) {
       <Problem words={problem} />
       <Actions>
         <Button label="Save" is_disabled={is_sending} onPress={() => void send(save)} />
-        <Button label="Cancel" tone="plain" onPress={onCancel} />
+        <Button label="Cancel" tone="plain" is_disabled={is_sending} onPress={onCancel} />
       </Actions>
     </>
   );
