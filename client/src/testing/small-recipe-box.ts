@@ -276,8 +276,8 @@ export function smallRecipeBox() {
     }
     if (way === 'from-dish' || way === 'from-recreation') return addRecreation(way, body);
     if (way === 'from-pictures') {
-      const { id, where_from } = readPicturesRequestSchema.parse(body);
-      if (box.is_dish_in_pictures) return addRecreation(way, { id });
+      const { id, where_from, may_recreate_dish } = readPicturesRequestSchema.parse(body);
+      if (box.is_dish_in_pictures && may_recreate_dish) return addRecreation(way, { id });
       const content = await box.read();
       if (content instanceof Response) return content;
       const recipe = Object.assign(add(id, content, null), { where_from });

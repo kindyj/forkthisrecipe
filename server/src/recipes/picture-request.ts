@@ -23,11 +23,11 @@ export const MAX_CHUNKS = 32_000;
 
 /**
  * How many of the marks `[`, `{`, `,` and `:` a request has at most. Outside its texts: the object
- * and the list, a colon for each of three fields, and the commas between fields and between pictures.
+ * and the list, a colon for each of four fields, and the commas between fields and between pictures.
  * Inside them only the note can have any, one for each character: an id and Base64 have none, and
  * neither has an escape such as `\u005b`, nor any byte of a character beyond ASCII.
  */
-const MAX_MARKS = 2 + 3 + 2 + (MAX_PICTURES - 1) + MAX_WHERE_FROM_LENGTH;
+const MAX_MARKS = 2 + 4 + 3 + (MAX_PICTURES - 1) + MAX_WHERE_FROM_LENGTH;
 
 /** The rest of the request is not read, so the connection cannot be used for another. */
 export class UnfinishedRequestError extends ReplyError {}

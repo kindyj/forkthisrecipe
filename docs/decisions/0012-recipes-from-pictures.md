@@ -24,7 +24,7 @@ The AI says which of four things it sees: a written recipe, food without one, pl
 
 ## The request
 
-`POST /api/recipes/from-pictures` takes `readPicturesRequestSchema`: the recipe's `id`, one to four `pictures` as JPEG in Base64, in order, and `where_from` or nothing. It answers with `recreatedRecipeSchema`, whose `web_search` is null for a written recipe. JSON needs no package to parse, and the iPhone's picker gives Base64 anyway. The price is a third more to send.
+`POST /api/recipes/from-pictures` takes `readPicturesRequestSchema`: the recipe's `id`, one to four `pictures` as JPEG in Base64, in order, `where_from` or nothing, and `may_recreate_dish`, which is false unless it is sent. It answers with `recreatedRecipeSchema`, whose `web_search` is null for a written recipe. JSON needs no package to parse, and the iPhone's picker gives Base64 anyway. The price is a third more to send.
 
 | Status | Message                                                                                        | When                                                                                       |
 | ------ | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
@@ -36,6 +36,7 @@ The AI says which of four things it sees: a written recipe, food without one, pl
 | 413    | `One of those pictures is too large. Each can have 5 MB.`                                      |                                                                                            |
 | 413    | `Those pictures are too large together. Send fewer, or smaller ones.`                          | Over 12 MB                                                                                 |
 | 415    | `One of those is not a JPEG picture, so it cannot be read.`                                    | By its first bytes, not by a name                                                          |
+| 422    | `Those pictures show food, but no written recipe. …`                                           | Without `may_recreate_dish`. A use                                                         |
 | 422    | `Those pictures show food, but it could not be told which dish it is, so nothing was saved. …` | A use                                                                                      |
 | 422    | `No recipe was found in those pictures. …`                                                     | Plainly not food. A use                                                                    |
 | 422    | `Those pictures could not be read. Take them again from closer or in better light. …`          | A use                                                                                      |

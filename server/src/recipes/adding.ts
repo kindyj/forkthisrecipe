@@ -99,21 +99,26 @@ export function recipePaster(options: SourceReaderOptions): AddRead<PasteRecipeR
 export type SentPictures = z.output<typeof readPicturesRequestSchema>;
 
 /**
- * Adds the recipe the AI finds written in pictures, or the recreation of the dish they show, all of
- * them for one use. Where a recreation is from is known, so what the member said of it is left out.
+ * Adds the recipe the AI finds written in pictures, or the recreation of the dish they show if the
+ * request says that it may, all of them for one use. Where a recreation is from is known, so what the member said of it is left out.
  * Of the pictures nothing is kept: they are in memory until the answer is here, and nowhere else.
  */
 export function pictureReader(
   options: RecreationOptions,
 ): AddRead<SentPictures & { /** Ends a recreation that takes too long. */ signal: AbortSignal }> {
-  return readOnceAndAdd(options, async (member, { id, pictures, where_from, signal }) => {
-    const use = { member, kind: 'pictures' as const, request_id: id };
+  return readOnceAndAdd(options, async (member, sent) => {
+    const { pictures, where_from, may_recreate_dish, signal } = sent;
+    const use = { member, kind: 'pictures' as const };
     const outcome = await useAi(options, use, async () => {
       const seen = await options.recipe_ai.readPictures(pictures);
-      if (seen.kind === 'no_recipe') {
-        return { refusal: new ReplyError(422, NO_RECIPE_WORDS[seen.seen]), spend: seen.spend };
+      if (seen.kind === 'recipe') return seen;
+      if (seen.kind === 'dish' && may_recreate_dish) {
+        return recreateDish(options, { ...seen, member, signal });
       }
-      return seen.kind === 'dish' ? recreateDish(options, { ...seen, member, signal }) : seen;
+      const shown = seen.kind === 'dish' ? 'food' : seen.seen;
+      const words =
+        shown === 'food' && !may_recreate_dish ? ONLY_FOOD_WORDS : NO_RECIPE_WORDS[shown];
+      return { refusal: new ReplyError(422, words), spend: seen.spend };
     });
     if ('refusal' in outcome) throw outcome.refusal;
     if ('recreation' in outcome) return fromRecreation(outcome);
@@ -134,6 +139,8 @@ function fromRecreation({ recreation, web_search }: GivenRecreation): Read {
 }
 
 const OTHER_WAYS = 'You can paste the recipe as text or type it in instead.';
+/** For who did not ask to have a dish recreated. */
+const ONLY_FOOD_WORDS = `Those pictures show food, but no written recipe. ${OTHER_WAYS}`;
 const NO_RECIPE_WORDS: Record<SeenInstead, string> = {
   food: 'Those pictures show food, but it could not be told which dish it is, so nothing was saved. Take one from closer, or name the dish instead.',
   not_food: `No recipe was found in those pictures. ${OTHER_WAYS}`,

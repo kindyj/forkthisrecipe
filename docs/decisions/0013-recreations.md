@@ -14,9 +14,9 @@ The owner decided on issue #91 what this is to be: a member names a dish, such a
 
 ## From a picture
 
-- **`POST /api/recipes/from-pictures` recreates the dish** when the pictures show food and no written recipe. The question about the pictures also asks for the dish's name and its maker's, in place of step 2 below, so a dish in a picture is one use and no question more.
+- **`POST /api/recipes/from-pictures` recreates the dish** when the pictures show food and no written recipe, and the request says that it may (`may_recreate_dish`). Without that, food with no written recipe is refused and nothing is saved. The question about the pictures also asks for the dish's name and its maker's, in place of step 2 below, so a dish in a picture is one use and no question more.
 - **The recipe is written from the two names,** so nothing else of the picture reaches it. What the member wrote about where it is from is for written recipes only and is left out.
-- What it costs a member is the same as for a name: nothing for a dish the household has, and nothing for a request that is sent again. The second goes for pictures of a written recipe too.
+- What it costs a member is the same as for a name: nothing for a dish the household has, and nothing for a request that is sent again after its recipe was added.
 - Such a recipe is a recreation and not a recipe from pictures: `is_from_pictures` is 0.
 - It has until 115 seconds after the request began, its arrival included.
 
@@ -103,11 +103,11 @@ Those that are a use end with `This took one of your imports.`, except to an adm
 
 ## The screens
 
-- **"Name a dish" is a way of its own** on `/add-recipe`, beside "Paste text", so that a name is not taken for a recipe or a recipe for a name. The field takes one line of up to 120 characters. More than that is not sent, and the member is told to use "Paste text".
+- **"Name a dish" is a way of its own** on `/add-recipe`, beside "Paste text", so that a name is not taken for a recipe or a recipe for a name. The name is one line of up to 120 characters. More than that is not sent, and the member is told to use "Paste text". The field itself keeps line breaks, because a browser joins the lines of what is pasted into a field of one line, and a short recipe would then look like a name.
 - **The mark stands under the title,** on the household's recipe and on the public page: "Written by AI, modelled on the … by …. It is not the maker's own recipe."
 - **The public page is `/recreations/<recreation_id>`.** A visitor who wants to save it is brought back after signing up. An admin sees a button there that removes it.
 - **What Google sends to show with a search** is held in the memory of the device that asked, until the session ends or the app is closed, and shown on the recipe.
-  - The website puts it in an `iframe` with `sandbox` and a content policy that allow styles and links, and no script, form or request. It never becomes part of the page.
+  - The website puts it in an `iframe` with `sandbox` and a content policy that allow styles and links, and no script, form or request. Before that the browser's own parser takes out what would connect to another server by itself, such as `<link rel="preconnect">`, and has every link open a tab of its own (`withLinksApart`). It never becomes part of the page.
   - The iPhone app has nothing that shows HTML, since that needs another package. It shows the searches as links to Google.
 
 ## Limits and cost

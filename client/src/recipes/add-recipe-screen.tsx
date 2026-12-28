@@ -28,7 +28,7 @@ type Way = (typeof WAYS)[number]['value'];
 
 /** Five ways in. What was typed for one is still there after looking at another. */
 export function AddRecipeScreen() {
-  const { api, web_searches } = useServices();
+  const { api, session, web_searches } = useServices();
   const router = useRouter();
   const makeId = useMadeId();
   const isOpen = useIsOpen();
@@ -54,9 +54,11 @@ export function AddRecipeScreen() {
   const openRecipe = ({ id }: Recipe) => {
     if (isOpen()) router.replace(`/recipes/${id}`);
   };
-  /** What was searched for is shown with the recipe, to this member and only now. */
-  const openRecreated = ({ web_search, ...recipe }: RecreatedRecipe) => {
-    if (web_search) web_searches.remember(recipe.id, web_search);
+  /** What was searched for is shown with the recipe, in the session that asked and only now. */
+  const openRecreated = async (send: () => Promise<RecreatedRecipe>) => {
+    const token = session.getToken();
+    const { web_search, ...recipe } = await send();
+    if (web_search && session.getToken() === token) web_searches.remember(recipe.id, web_search);
     openRecipe(recipe);
   };
   const choice = (
@@ -139,7 +141,8 @@ export function AddRecipeScreen() {
             if (pictures.length === 0) throw new ShownError('Take or choose a picture first.');
             const id = makeId({ picture_ids: pictures.map((picture) => picture.id), where_from });
             const jpegs = pictures.map(({ jpeg_base64 }) => jpeg_base64);
-            openRecreated(await api.readPictures({ id, pictures: jpegs, where_from }));
+            const sent = { id, pictures: jpegs, where_from, may_recreate_dish: true };
+            await openRecreated(() => api.readPictures(sent));
           }}
         />
       ) : way === 'dish' ? (
@@ -151,7 +154,12 @@ export function AddRecipeScreen() {
             <TextField
               label="Dish"
               hint="Its name, and who makes it if it is from a restaurant or a brand. If you have the recipe, use “Paste text” instead."
+              // A field of one line would join the lines of a recipe pasted here, and hide that it is one.
+              multiline
+              is_short
+              blurOnSubmit
               value={dish_text}
+              editable={!is_sending}
               onChangeText={change(setDishText)}
             />
           }
@@ -161,7 +169,8 @@ export function AddRecipeScreen() {
           waiting_words="Finding out about the dish and writing a recipe. This can take two minutes. Keep this page open."
           onSubmit={async () => {
             const named = readDish(dish_text);
-            openRecreated(await api.recreateDish({ id: makeId({ named }), dish_text: named }));
+            const sent = { id: makeId({ named }), dish_text: named };
+            await openRecreated(() => api.recreateDish(sent));
           }}
         />
       ) : (

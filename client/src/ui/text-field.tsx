@@ -12,6 +12,8 @@ interface TextFieldProps extends TextInputProps {
   spoken_label?: string;
   /** For a `multiline` field that takes many lines. It is taller where the window has room. */
   is_long?: boolean;
+  /** For a `multiline` field whose text is short. It is little taller than one of a single line. */
+  is_short?: boolean;
 }
 
 /** A field below its label, which is also its name to a screen reader. */
@@ -20,6 +22,7 @@ export function TextField({
   hint,
   spoken_label = label,
   is_long = false,
+  is_short = false,
   ...input
 }: TextFieldProps) {
   const is_wide = useIsWide();
@@ -37,9 +40,11 @@ export function TextField({
         accessibilityHint={hint}
         keyboardAppearance={theme_name}
         placeholderTextColor={theme.quiet}
+        {...(is_short && { rows: 2 })}
         style={[
           styles.input,
-          input.multiline && styles.tall,
+          input.multiline && styles.many_lines,
+          input.multiline && !is_short && styles.tall,
           is_long && is_wide && styles.taller,
           { color: theme.text, backgroundColor: theme.raised, borderColor: theme.line },
         ]}
@@ -52,7 +57,8 @@ const styles = StyleSheet.create({
   field: { gap: 6 },
   label: { fontSize: 17 },
   hint: { fontSize: 16, lineHeight: 23 },
-  tall: { minHeight: 132, paddingVertical: 12, lineHeight: 28, textAlignVertical: 'top' },
+  many_lines: { paddingVertical: 12, lineHeight: 28, textAlignVertical: 'top' },
+  tall: { minHeight: 132 },
   taller: { minHeight: 320 },
   input: { minHeight: 52, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, fontSize: 20 },
 });

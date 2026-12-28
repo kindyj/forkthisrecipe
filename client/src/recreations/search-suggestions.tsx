@@ -28,7 +28,7 @@ export function SearchSuggestions({ recipe_id }: { recipe_id: string }) {
             title="Google Search suggestions"
             sandbox="allow-popups allow-popups-to-escape-sandbox"
             referrerPolicy="no-referrer"
-            srcDoc={framedPage(suggestions_html, color_scheme)}
+            srcDoc={framedPage(browser.withLinksApart(suggestions_html), color_scheme)}
             style={{ width: '100%', height: '100%', border: 0, colorScheme: color_scheme }}
           />
         </View>
@@ -59,6 +59,7 @@ function framedPage(html: string, color_scheme: string): string {
     '<!DOCTYPE html><meta charset="utf-8">',
     `<meta http-equiv="Content-Security-Policy" content="${policy}">`,
     '<meta name="referrer" content="no-referrer">',
+    '<meta http-equiv="x-dns-prefetch-control" content="off">',
     `<meta name="color-scheme" content="${color_scheme}">`,
     '<base target="_blank"><style>body { margin: 0 }</style>',
     html,

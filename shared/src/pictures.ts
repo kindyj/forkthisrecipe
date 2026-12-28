@@ -35,6 +35,8 @@ export const readPicturesRequestSchema = z.object({
   pictures: z.array(base64Schema).min(1).max(MAX_PICTURES),
   /** What the member says of where the recipe is from, such as a book or a person. */
   where_from: optionalText(MAX_WHERE_FROM_LENGTH),
+  /** Whether a dish that they show, with no recipe written, is to be recreated for everybody. */
+  may_recreate_dish: z.boolean().default(false),
 });
 
 export type ReadPicturesRequest = z.input<typeof readPicturesRequestSchema>;
