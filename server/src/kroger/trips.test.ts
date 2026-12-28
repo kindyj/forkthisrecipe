@@ -14,7 +14,7 @@ import {
 } from '../testing/kroger-trips.ts';
 import { addMember, type TestMember } from '../testing/members.ts';
 import { refusalOf } from '../testing/recipes.ts';
-import { clearExpiredTrips, snapshotsWithoutExpiredTrips } from './expired-trips.ts';
+import { clearExpiredRows, snapshotsWithoutExpiredRows } from './expired-rows.ts';
 import { startTrip } from './trips.ts';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -202,10 +202,10 @@ test('clearing deletes the expired trips only', async (t) => {
   clock.advance(TEN_MINUTES_MS - 2000);
   const bob = addMember(server, 'bob@example.test', ada.household_id);
   await leaveForKroger(bob, recipe_id);
-  clearExpiredTrips({ database, clock, log_error: () => assert.fail() });
+  clearExpiredRows({ database, clock, log_error: () => assert.fail() });
   assert.equal(tripsIn(server).length, 2);
   clock.advance(1000);
-  clearExpiredTrips({ database, clock, log_error: () => assert.fail() });
+  clearExpiredRows({ database, clock, log_error: () => assert.fail() });
   assert.deepEqual(
     tripsIn(server).map(({ member_id }) => member_id),
     [bob.id],
@@ -217,7 +217,7 @@ test('a snapshot is taken after the expired trips are deleted', async (t) => {
   await leaveForKroger(ada, recipe_id);
   server.clock.advance(TEN_MINUTES_MS);
   let trips_when_taken: unknown;
-  const snapshots = snapshotsWithoutExpiredTrips(
+  const snapshots = snapshotsWithoutExpiredRows(
     {
       async take() {
         trips_when_taken = tripsIn(server);
@@ -239,7 +239,7 @@ test('a snapshot is taken also when the expired trips cannot be deleted', async 
   });
   const errors: unknown[] = [];
   const snapshot = { size_bytes: 7, read: () => new ReadableStream() };
-  const snapshots = snapshotsWithoutExpiredTrips(
+  const snapshots = snapshotsWithoutExpiredRows(
     { take: async () => snapshot, remove: async () => {} },
     { ...server, log_error: (error) => errors.push(error) },
   );

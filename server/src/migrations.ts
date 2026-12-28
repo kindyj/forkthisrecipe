@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { checkReferences } from './check-references.ts';
+import { KROGER_SAVED_TERMS } from './kroger/saved-terms-migration.ts';
 import { MISTAKE_REPORTS } from './mistake-reports/migration.ts';
 import type { Database } from './ports/index.ts';
 
@@ -366,6 +367,7 @@ export const MIGRATIONS = [
   `ALTER TABLE ai_uses ADD COLUMN is_given_back INTEGER NOT NULL DEFAULT 0
     CHECK (is_given_back IN (0, 1))`,
   MISTAKE_REPORTS,
+  KROGER_SAVED_TERMS,
 ];
 
 const versionRowSchema = z.object({ user_version: z.int() });
