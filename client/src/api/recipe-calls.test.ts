@@ -22,13 +22,15 @@ test('an id from an address and a cursor cannot change which route is asked', as
 });
 
 test('a public recipe and a removal request go without the token', async () => {
-  const { api, requests } = apiAnswering(refusal(404, 'No.'), noContent());
+  const { api, requests } = apiAnswering(refusal(404, 'No.'), refusal(404, 'No.'), noContent());
   await assert.rejects(api.getSource('source-1'));
+  await assert.rejects(api.getRecreation('../account'));
   await api.requestRemoval({ address: 'https://example.test/r/1', reason: 'Mine.' });
   assert.deepEqual(
     requests.map(({ token }) => token),
-    [null, null],
+    [null, null, null],
   );
+  assert.equal(requests[1]?.url, '/api/recreations/..%2Faccount');
 });
 
 test('a reply of another shape is an error, not a recipe', async () => {

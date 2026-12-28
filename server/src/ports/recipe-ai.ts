@@ -33,15 +33,25 @@ export type ReadOutcome =
 
 /** What pictures show when no written recipe can be read in them. */
 export type SeenInstead =
-  /** A dish, a menu or a packaged food. */
+  /** Food of some kind, but it cannot be told which dish. */
   | 'food'
   /** Plainly no food and no recipe. */
   | 'not_food'
   /** Blurred, dark or cut off, or it cannot be told what they show. */
   | 'unreadable';
 
+/** `is_search_needed` is whether the AI would have to look up what is in the dish. */
+interface DishFound {
+  kind: 'dish';
+  dish: NamedDish;
+  is_search_needed: boolean;
+  spend: AiSpend;
+}
+
 export type PicturesOutcome =
   | { kind: 'recipe'; content: RecipeContent; spend: AiSpend }
+  /** They show a dish, and no recipe is written in them. */
+  | DishFound
   | { kind: 'no_recipe'; seen: SeenInstead; spend: AiSpend };
 
 export type RewriteOutcome =
@@ -55,8 +65,7 @@ export interface CheckOutcome {
 }
 
 export type DishOutcome =
-  /** `is_search_needed` is whether the AI would have to look up what is in it. */
-  | { kind: 'dish'; dish: NamedDish; is_search_needed: boolean; spend: AiSpend }
+  | DishFound
   /** Plainly nothing to eat or drink, or it cannot be told what is meant. */
   | { kind: 'no_dish'; why: 'no_food' | 'unclear'; spend: AiSpend };
 
@@ -88,7 +97,10 @@ export interface RecipeAi {
   readVideoFile(video: VideoFile, signal: AbortSignal): Promise<ReadOutcome>;
   /** Reads a web page's text or what a member pasted. */
   readText(text: string): Promise<ReadOutcome>;
-  /** Reads the recipe written in pictures, each a JPEG as Base64. They are the pages of one recipe. */
+  /**
+   * Reads the recipe written in pictures, each a JPEG as Base64, or says which dish they show. They
+   * are the pages of one recipe, or show one dish.
+   */
   readPictures(pictures: string[]): Promise<PicturesOutcome>;
   rewrite(content: RecipeContent, change_note: string): Promise<RewriteOutcome>;
   /** Looks for problems in a recipe. `earlier` is what it said before it was changed, if known. */

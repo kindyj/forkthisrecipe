@@ -26,7 +26,7 @@ test('a signed-out visitor has home, and is sent to sign in from a screen that n
   const { text } = await openScreen(layout, { is_app_start: true });
   assert.equal(
     text(),
-    'index blocked, go to  sign-in sign-in sign-up forgot-password check-your-email r/[source_id]',
+    'index blocked, go to  sign-in sign-in sign-up forgot-password check-your-email r/[source_id] recreations/[recreation_id]',
   );
 });
 
@@ -54,6 +54,7 @@ test('only these screens open without signing in', async () => {
     'kroger-return',
     'privacy',
     'r/[source_id]',
+    'recreations/[recreation_id]',
     'reset-password',
     'sign-in',
     'sign-up',
@@ -73,7 +74,7 @@ test('a signed-in member opens the app at home, not at the screens for signing i
       ),
       'settings',
     ].join(' '),
-    'r/[source_id]',
+    'r/[source_id] recreations/[recreation_id]',
   ]);
 });
 

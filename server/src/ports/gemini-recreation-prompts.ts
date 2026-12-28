@@ -1,4 +1,5 @@
-const NAMES = `- "dish_name" is the name the dish itself goes by, spelled as its maker or most people spell it, without the maker's name, a size, a link, or words about who asks or why. It has at most 80 characters. Leave out a country or a year that only tells versions of the dish apart, as in "Big Mac (UK)" or "2024 Big Mac", and keep one that belongs to the name, as in "1955 Burger".
+/** How the AI is to give a dish's two names, wherever it is asked for them. */
+export const NAME_RULES = `- "dish_name" is the name the dish itself goes by, spelled as its maker or most people spell it, without the maker's name, a size, a link, or words about who asks or why. It has at most 80 characters. Leave out a country or a year that only tells versions of the dish apart, as in "Big Mac (UK)" or "2024 Big Mac", and keep one that belongs to the name, as in "1955 Burger".
 - "maker_name" is the restaurant, chain or brand the dish belongs to, spelled as it spells itself, in at most 60 characters. It is null for a dish that is nobody's own. Never give the name of a private person, such as a relative or a friend.`;
 
 export const DISH_PROMPT = `Somebody wants a recipe for making something like a dish. The text that follows this message is what they typed to name it. Say which dish it names.
@@ -11,7 +12,7 @@ Say in "names" what it is:
 - "unclear": it cannot be told what is meant.
 
 If it is "dish":
-${NAMES}
+${NAME_RULES}
 - "is_search_needed" is true unless you are sure what is in the dish and how it is put together. For an everyday dish it is false.
 Otherwise set "dish_name" to "", "maker_name" to null and "is_search_needed" to false.`;
 
@@ -22,7 +23,7 @@ const SEARCHING = `If you are not sure what the dish is or what is in it, search
 const RECIPE_RULES = `If you do not know the dish, or it is not something people can safely eat or drink, set "is_known" to false, the names and the title to "", and the lists to empty ones. Never make a dish up from its name.
 
 If you know it, set "is_known" to true and write a recipe of your own for making something like it in a home kitchen.
-${NAMES}
+${NAME_RULES}
 - The maker is settled: give "maker_name" as it was given to you, null included, and never write the recipe for another maker's dish.
 - The title names the dish and says that this is a homemade one, such as "Homemade club sandwich". Never say or suggest that the recipe is the maker's own or comes from them.
 - Give every ingredient an amount in "quantity_text", and give "servings_text", "prep_mins" and "cook_mins". They are your own estimates.

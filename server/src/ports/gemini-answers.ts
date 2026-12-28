@@ -78,13 +78,15 @@ export const readAnswerSchema = z.union([
   z.object({ is_recipe: z.literal(false) }),
   recipeContentSchema.extend({ is_recipe: z.literal(true) }),
 ]);
-/** `seen` says which of four things the pictures show. */
+/** As the AI gave them. `readNamedDish` says whether they can be names. */
+const namedDishAnswer = { dish_name: z.string().nullable(), maker_name: z.string().nullable() };
+
+/** `seen` says which of four things the pictures show. Food without a name is a dish nobody can recreate. */
 export const picturesAnswerSchema = z.union([
+  z.object({ seen: z.literal('food'), ...namedDishAnswer, is_search_needed: z.boolean() }),
   z.object({ seen: z.enum(['food', 'not_food', 'unreadable']) }),
   recipeContentSchema.extend({ seen: z.literal('written_recipe') }),
 ]);
-/** As the AI gave them. `readNamedDish` says whether they can be names. */
-const namedDishAnswer = { dish_name: z.string().nullable(), maker_name: z.string().nullable() };
 
 export const dishAnswerSchema = z.union([
   z.object({ names: z.enum(['no_food', 'unclear']) }),

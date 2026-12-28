@@ -22,6 +22,8 @@ export function smallBrowser(path = '/', kept = new Map<string, string>()) {
       return searchParams;
     },
     leaveFor: (address: string) => void browser.left_for.push(address),
+    // There is no parser here. What the browser's own makes of it is seen in a browser.
+    withLinksApart: (html: string) => `<!-- links apart -->${html}`,
     copyText: async (text: string) => void browser.copied.push(text),
   };
   return browser satisfies Browser;

@@ -10,6 +10,8 @@ import {
   krogerTripSchema,
   logCookingReplySchema,
   recipeListSchema,
+  recreatedRecipeSchema,
+  recreationSchema,
   recipeSchema,
   sourceSchema,
   versionListSchema,
@@ -37,6 +39,10 @@ import {
   type ReadPicturesRequest,
   type Recipe,
   type RecipeList,
+  type RecreateDishRequest,
+  type RecreatedRecipe,
+  type Recreation,
+  type SaveRecreationRequest,
   type RemovalRequest,
   type Source,
   type StartKrogerTripRequest,
@@ -53,7 +59,10 @@ export interface RecipeApi {
   importRecipe(importing: ImportRecipeRequest): Promise<Recipe>;
   pasteRecipe(pasting: PasteRecipeRequest): Promise<Recipe>;
   /** Sends the pictures themselves, which can take a while on a slow connection. */
-  readPictures(reading: ReadPicturesRequest): Promise<Recipe>;
+  readPictures(reading: ReadPicturesRequest): Promise<RecreatedRecipe>;
+  /** Takes up to two minutes when the AI has to look the dish up. */
+  recreateDish(naming: RecreateDishRequest): Promise<RecreatedRecipe>;
+  saveRecreation(saving: SaveRecreationRequest): Promise<Recipe>;
   removeRecipe(recipe_id: string): Promise<void>;
 
   listVersions(recipe_id: string, cursor?: string): Promise<VersionList>;
@@ -74,6 +83,11 @@ export interface RecipeApi {
   getSource(source_id: string): Promise<Source>;
   /** Open to everybody. */
   requestRemoval(asking: RemovalRequest): Promise<void>;
+
+  /** Open to everybody. */
+  getRecreation(recreation_id: string): Promise<Recreation>;
+  /** For an admin. */
+  removeRecreation(recreation_id: string): Promise<void>;
 
   /** Whether the server can add to a Kroger cart. */
   getKrogerSetup(): Promise<KrogerSetup>;
@@ -121,7 +135,11 @@ export function recipeCalls({ call, callSignedIn }: Callers): RecipeApi {
     pasteRecipe: (pasting) =>
       read(recipeSchema, callSignedIn('POST', '/recipes/from-text', pasting)),
     readPictures: (reading) =>
-      read(recipeSchema, callSignedIn('POST', '/recipes/from-pictures', reading)),
+      read(recreatedRecipeSchema, callSignedIn('POST', '/recipes/from-pictures', reading)),
+    recreateDish: (naming) =>
+      read(recreatedRecipeSchema, callSignedIn('POST', '/recipes/from-dish', naming)),
+    saveRecreation: (saving) =>
+      read(recipeSchema, callSignedIn('POST', '/recipes/from-recreation', saving)),
     async removeRecipe(recipe_id) {
       await callSignedIn('DELETE', recipePath(recipe_id));
     },
@@ -170,6 +188,12 @@ export function recipeCalls({ call, callSignedIn }: Callers): RecipeApi {
       await call('POST', '/removal-requests', asking);
     },
 
+    getRecreation: (recreation_id) =>
+      read(recreationSchema, call('GET', recreationPath(recreation_id))),
+    async removeRecreation(recreation_id) {
+      await callSignedIn('DELETE', `/admin${recreationPath(recreation_id)}`);
+    },
+
     getKrogerSetup: () => read(krogerSetupSchema, callSignedIn('GET', '/kroger/setup')),
     findKrogerStores: (near) =>
       read(krogerStoresSchema, callSignedIn('POST', '/kroger/stores', near)),
@@ -200,5 +224,7 @@ const recipePath = (recipe_id: string) => `/recipes/${encodeURIComponent(recipe_
 const versionPath = (recipe_id: string, version_id: string) =>
   `${recipePath(recipe_id)}/versions/${encodeURIComponent(version_id)}`;
 const cookingPath = (cooking_id: string) => `/cookings/${encodeURIComponent(cooking_id)}`;
+const recreationPath = (recreation_id: string) =>
+  `/recreations/${encodeURIComponent(recreation_id)}`;
 const pageQuery = (cursor?: string) =>
   cursor === undefined ? '' : `?cursor=${encodeURIComponent(cursor)}`;

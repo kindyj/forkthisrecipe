@@ -1,3 +1,5 @@
+import { NAME_RULES } from './gemini-recreation-prompts.ts';
+
 const CONTENT_RULES = `Rules for the recipe:
 - Write every ingredient, step, description and note in plain words of your own. Never quote or closely follow the wording of the original.
 - Keep every quantity and unit exactly as given, in "quantity_text". Never convert, round or guess one. If no amount was given, leave "quantity_text" empty.
@@ -35,6 +37,12 @@ Say in "seen" what the pictures show:
 
 If it is "written_recipe", fill in the recipe. If several are written there, take the main one. Never make up what cannot be read: leave an amount empty, and say in "notes" which part could not be read.
 Otherwise set the title to "" and the ingredients and steps to empty lists. Never write a recipe for a dish that is only shown.
+
+If it is "food", say which dish it is, so that somebody else can write a recipe for something like it. If they show several, take the main one.
+${NAME_RULES}
+- "is_search_needed" is true unless you are sure what is in the dish and how it is put together. For an everyday dish it is false.
+If it cannot be told which dish it is, or it is not "food", set "dish_name" and "maker_name" to null and "is_search_needed" to false.
+
 ${CONTENT_RULES}`;
 
 export const REWRITE_PROMPT = `A household cooked a recipe and changed something. Two texts follow this message: the recipe as JSON, then the household's note on what they changed. Rewrite the recipe so that it says to cook it the way they did.

@@ -2,6 +2,7 @@ import type { RecipeSummary } from '@forkthisrecipe/shared';
 import { useCallback } from 'react';
 
 import { VERDICT_WORDS } from '@/cookings';
+import { useReturnToRecreation } from '@/recreations';
 import { useServices } from '@/services';
 import { useReturnToSource } from '@/sources';
 import {
@@ -27,6 +28,7 @@ export function RecipeBoxScreen() {
   const { api } = useServices();
   const is_wide = useIsWide();
   useReturnToSource();
+  useReturnToRecreation();
   const readPage = useCallback(
     async (cursor?: string) => {
       const { recipes, next_cursor } = await api.listRecipes(cursor);

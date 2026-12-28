@@ -34,7 +34,7 @@ export interface GivenRecreation {
 }
 
 /** What one use led to, with what all its questions cost. A refusal in it is counted as a use. */
-type RecreatingOutcome = { spend: AiSpend } & (GivenRecreation | { refusal: ReplyError });
+export type RecreatingOutcome = { spend: AiSpend } & (GivenRecreation | { refusal: ReplyError });
 
 const NOT_IDENTIFIED = `That dish could not be identified, so nothing was saved. Add more detail, such as who makes it.`;
 const NO_DISH_WORDS = {
@@ -71,7 +71,7 @@ export async function recreateFromText(
   return outcome;
 }
 
-interface RecreatingRequest {
+export interface RecreatingRequest {
   member: SignedInMember;
   dish: NamedDish;
   is_search_needed: boolean;
@@ -81,10 +81,11 @@ interface RecreatingRequest {
 }
 
 /**
- * Call it inside `useAi`: from here on the use counts, whatever comes of it, and a refusal says so. It
- * cannot come before the question which dish is meant, since one that the site has is given.
+ * Gives the recreation of a dish the AI has named: the one the site has, or a new one. Call it inside
+ * `useAi`: from here on the use counts, whatever comes of it, and a refusal says so. It cannot come
+ * before the question which dish is meant, since one that the site has is given.
  */
-async function recreateDish(
+export async function recreateDish(
   options: RecreationOptions,
   request: RecreatingRequest,
 ): Promise<RecreatingOutcome> {

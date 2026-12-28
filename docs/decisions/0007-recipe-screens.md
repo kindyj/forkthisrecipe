@@ -2,19 +2,20 @@
 
 How the client shows the recipe box, as built on 2026-12-24. The routes they call are in `0006-recipe-box.md`, and how every screen looks and saves is in `0003-client-screens.md`, and how they are arranged on a wide window in `0009-desktop-layout.md`.
 
-| Address                                             | Screen                                                                                                     | Folder                 |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ---------------------- |
-| `/`                                                 | The recipe box for a member. A visitor sees the landing page (`0011-landing-page.md`)                      | `landing/`, `recipes/` |
-| `/add-recipe`                                       | Paste a link, paste text, use pictures (`0012-recipes-from-pictures.md`), or type it in                    | `recipes/`             |
-| `/recipes/<recipe_id>`                              | The recipe: open notes for next time, then our version and its check                                       | `recipes/`             |
-| `/recipes/<recipe_id>/cook`                         | "I cooked this", and what came of it                                                                       | `cookings/`            |
-| `/recipes/<recipe_id>/cookings`                     | The recipe's cookings, to read, edit and delete                                                            | `cookings/`            |
-| `/recipes/<recipe_id>/edit`                         | "Fork it": a version by hand                                                                               | `versions/`            |
-| `/recipes/<recipe_id>/versions`                     | The line of versions                                                                                       | `versions/`            |
-| `/recipes/<recipe_id>/versions/<version_id>`        | One version in full, its check, and "Make this our version"                                                | `versions/`            |
-| `/recipes/<recipe_id>/versions/<version_id>/kroger` | Choosing products, a store, and pickup or delivery for a Kroger cart. See `0010-kroger-cart.md`            | `kroger/`              |
-| `/kroger-return`                                    | Where Kroger's answer is brought to. It finishes the trip, says how it ended, and leads back to the recipe | `kroger/`              |
-| `/r/<source_id>`                                    | A source's public page, open to everybody                                                                  | `sources/`             |
+| Address                                             | Screen                                                                                                                       | Folder                 |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
+| `/`                                                 | The recipe box for a member. A visitor sees the landing page (`0011-landing-page.md`)                                        | `landing/`, `recipes/` |
+| `/add-recipe`                                       | Paste a link, paste text, use pictures (`0012-recipes-from-pictures.md`), name a dish (`0013-recreations.md`), or type it in | `recipes/`             |
+| `/recipes/<recipe_id>`                              | The recipe: open notes for next time, then our version and its check                                                         | `recipes/`             |
+| `/recipes/<recipe_id>/cook`                         | "I cooked this", and what came of it                                                                                         | `cookings/`            |
+| `/recipes/<recipe_id>/cookings`                     | The recipe's cookings, to read, edit and delete                                                                              | `cookings/`            |
+| `/recipes/<recipe_id>/edit`                         | "Fork it": a version by hand                                                                                                 | `versions/`            |
+| `/recipes/<recipe_id>/versions`                     | The line of versions                                                                                                         | `versions/`            |
+| `/recipes/<recipe_id>/versions/<version_id>`        | One version in full, its check, and "Make this our version"                                                                  | `versions/`            |
+| `/recipes/<recipe_id>/versions/<version_id>/kroger` | Choosing products, a store, and pickup or delivery for a Kroger cart. See `0010-kroger-cart.md`                              | `kroger/`              |
+| `/kroger-return`                                    | Where Kroger's answer is brought to. It finishes the trip, says how it ended, and leads back to the recipe                   | `kroger/`              |
+| `/recreations/<recreation_id>`                      | A recreation's public page, open to everybody. An admin can remove it there                                                  | `recreations/`         |
+| `/r/<source_id>`                                    | A source's public page, open to everybody                                                                                    | `sources/`             |
 
 Settings has the allowance and, for an admin, the beta testers (`allowance/`). What a recipe says is drawn and typed in one place, `recipe-content/`, for all of these.
 
@@ -31,5 +32,5 @@ Settings has the allowance and, for an admin, the beta testers (`allowance/`). W
 - **What a source or a recipe says is shown only as text.** The two addresses of a credit are links only when they are plain `https:` ones.
 - **Sharing copies the public page's address on the website, and opens the share sheet on the iPhone.** That page shows the original recipe and not the household's version, and the button says so.
 - **A visitor who presses "Save to my recipe box" is sent to sign up.** The device keeps which source it was, because the mailed link opens another tab. The recipe box takes them back to the page once they have signed in.
-- **The screens call a use an "import".** One is spent by reading a link the site did not have, by pasted text, by the pictures of one recipe, by a change note, and by checking a version.
+- **The screens call a use an "import".** One is spent by reading a link the site did not have, by pasted text, by the pictures of one recipe, by naming a dish, by a change note, and by checking a version.
 - **"Check this version" is below what a version says,** on its own screen and on the recipe's, by the same `CheckSection` in `versions/`. The last check stays on the screen while a new one is made, and if that fails.
