@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { setImmediate } from 'node:timers/promises';
 
 import { act, type ReactElement, type ReactNode } from 'react';
-import type { AppStateStatus, TextInputKeyPressEvent } from 'react-native';
+import type { AppStateStatus, PressableProps, TextInputKeyPressEvent } from 'react-native';
 import { createRoot } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 
@@ -215,6 +215,17 @@ export async function openScreen(
       const event = { nativeEvent, preventDefault: () => void (is_kept = true) };
       const { onKeyPress } = findField(label);
       await settle(() => onKeyPress?.(event as TextInputKeyPressEvent));
+      return is_kept;
+    },
+    /** Presses a key on a focused button, and says whether the screen kept it from the browser. */
+    async pressKeyOnButton(label: string, nativeEvent: Partial<KeyboardEvent> & { key: string }) {
+      let is_kept = false;
+      const event = { nativeEvent, preventDefault: () => void (is_kept = true) };
+      const button = findButton(label);
+      assert.ok(button, `a button labelled ${label}`);
+      await settle(() =>
+        button.onKeyDown?.(event as Parameters<NonNullable<PressableProps['onKeyDown']>>[0]),
+      );
       return is_kept;
     },
     /** The return key of an iPhone's keyboard, in a field that sends with it. */
