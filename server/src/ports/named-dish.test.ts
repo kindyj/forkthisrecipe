@@ -43,6 +43,20 @@ for (const [what, name] of [
   });
 }
 
+test('a dish has up to 80 characters and 12 words, and a maker up to 60 and 8', () => {
+  const words = (count: number) => Array(count).fill('one').join(' ');
+  assert.ok(read('a'.repeat(80), 'a'.repeat(60)));
+  assert.ok(read(words(12), words(8)));
+  for (const [dish_name, maker_name] of [
+    ['a'.repeat(81), null],
+    [words(13), null],
+    ['Big One', 'a'.repeat(61)],
+    ['Big One', words(9)],
+  ] as const) {
+    assert.equal(read(dish_name, maker_name), undefined);
+  }
+});
+
 test('no name at all is no dish', () => {
   assert.equal(read(null), undefined);
 });

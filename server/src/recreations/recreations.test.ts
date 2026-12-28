@@ -209,14 +209,6 @@ test('only the names of the dish and its maker go on to the question for the rec
   assert.ok(!everything.includes('Zed') && !everything.includes('zed raves'));
 });
 
-test('a household that asks for a dish it has gets the recipe it has', async (t) => {
-  const { ada } = await start(t);
-  const first = await recreatedRecipe(ada, 'Omelette');
-  const again = await askForDish(ada, 'omelette');
-  assert.equal(again.status, 200);
-  assert.equal(recipeSchema.parse(await again.json()).id, first.id);
-});
-
 test('a copy is a recipe like any other: cooked, rewritten and forked, and the kept one stays', async (t) => {
   const { server, ada } = await start(t);
   const recipe = await recreatedRecipe(ada, 'Omelette');

@@ -33,7 +33,10 @@ test('making room for recreations keeps every recipe and use, and their rules', 
 
   migrate(database, MIGRATIONS.slice(0, MIGRATIONS_BEFORE_RECREATIONS + 1));
 
-  assert.deepEqual(rows('ai_uses'), uses);
+  assert.deepEqual(
+    rows('ai_uses'),
+    uses.map((use) => ({ ...use, is_free: 0, request_id: null })),
+  );
   assert.equal(indexes_before.length, 2);
   assert.deepEqual(indexes(), indexes_before);
   assert.deepEqual(
@@ -74,4 +77,25 @@ test('a recreation has its recipe until it is removed, and none from then on', (
   assert.throws(() => database.run('UPDATE recreations SET is_removed = 1'), /CHECK/);
   assert.throws(() => database.run('UPDATE recreations SET content = NULL'), /CHECK/);
   database.run('UPDATE recreations SET is_removed = 1, content = NULL');
+});
+
+test('a household has one recipe from a recreation', () => {
+  const database = databaseInUse();
+  migrate(database);
+  database.exec("INSERT INTO recreations VALUES ('n', NULL, 'Soup', '{}', 0, 1)");
+  database.run('UPDATE recipes SET is_from_pictures = 0, where_from = NULL');
+  database.run("UPDATE recipes SET recreation_id = 'n' WHERE id = 'q'");
+  assert.throws(
+    () => database.run("UPDATE recipes SET recreation_id = 'n' WHERE id = 'r'"),
+    /UNIQUE/,
+  );
+});
+
+test('the dishes of a day are found by their time', () => {
+  const database = databaseInUse();
+  migrate(database);
+  const plan = database.all(
+    'EXPLAIN QUERY PLAN SELECT id FROM recreation_writings WHERE asked_at_ms >= 1 AND asked_at_ms < 2',
+  );
+  assert.match(JSON.stringify(plan), /recreation_writings_by_time/);
 });

@@ -32,6 +32,41 @@ test('dishes that only resemble each other are different', () => {
   assert.equal(new Set(different).size, different.length);
 });
 
+test('signs and dots that tell two dishes apart are kept, however they are written', () => {
+  for (const [one, other] of [
+    ['No. 1.5 Roll', 'No. 15 Roll'],
+    ['No. 1.5 Roll', 'No. 1 5 Roll'],
+    ['Burger+', 'Burger'],
+    ['100% Burger', '100 Burger'],
+  ] as const) {
+    assert.notEqual(key(null, one), key(null, other), one);
+  }
+  assert.equal(key(null, 'Burger+'), key(null, 'burger plus'));
+  assert.equal(key(null, 'No. 1.5 Roll'), key(null, 'no 1.5 roll'));
+});
+
+test('a country or year that is put after a dish in brackets makes no other dish', () => {
+  for (const name of [
+    'Big One (UK)',
+    'Big One (2024)',
+    'Big One (U.S. version)',
+    'big one (Canada)',
+  ]) {
+    assert.equal(key(null, name), key(null, 'Big One'), name);
+  }
+  // Part of a name, or a word that can mean something else.
+  for (const name of [
+    '1955 Big One',
+    'Big One 1955',
+    'Big One (Turkey)',
+    'Big One (GF)',
+    'UK Big One',
+  ]) {
+    assert.notEqual(key(null, name), key(null, 'Big One'), name);
+  }
+  assert.equal(key(null, '(UK)'), '|uk');
+});
+
 test('a name in another script keeps its letters and their marks', () => {
   assert.notEqual(key(null, 'かき'), key(null, 'かぎ'));
   assert.equal(key(null, '麻婆豆腐'), '|麻婆豆腐');
