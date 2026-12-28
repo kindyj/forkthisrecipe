@@ -7,6 +7,8 @@ export { smallBrowser } from './small-browser';
 export { handed_over } from './react-native';
 export { MEMBER_ID, offline, smallServer } from './small-server';
 export { KROGER_PAGE, PANCAKES, VIDEO } from './small-recipe-box';
+export { smallPictures } from './small-pictures';
+export { image_picker_stub } from './image-picker';
 export { pageTitle, themeColor } from './small-document';
 export { OPENED_AT_MS } from './still-device';
 export { noContent, recordedServer, refusal } from './recorded-server';

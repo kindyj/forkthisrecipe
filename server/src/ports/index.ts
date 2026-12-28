@@ -7,7 +7,14 @@ import type { Kroger } from './kroger.ts';
 import type { LastBackup } from './last-backup.ts';
 import type { Mail } from './mail.ts';
 import type { Page, PageReader, PageVideo } from './page-reader.ts';
-import type { AiSpend, CheckOutcome, ReadOutcome, RecipeAi } from './recipe-ai.ts';
+import type {
+  AiSpend,
+  CheckOutcome,
+  PicturesOutcome,
+  ReadOutcome,
+  RecipeAi,
+  SeenInstead,
+} from './recipe-ai.ts';
 import type { Snapshot, Snapshots } from './snapshots.ts';
 import type { VideoFacts, VideoFactsReader } from './video-facts.ts';
 import type { VideoFile, VideoFiles } from './video-files.ts';
@@ -49,9 +56,11 @@ export type {
   Page,
   PageReader,
   PageVideo,
+  PicturesOutcome,
   ReadOutcome,
   RecipeAi,
   Row,
+  SeenInstead,
   Snapshot,
   Snapshots,
   VideoFacts,

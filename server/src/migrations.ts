@@ -261,6 +261,36 @@ const KROGER_TRIP_MODALITY = `
   ALTER TABLE kroger_trips ADD COLUMN modality TEXT CHECK (modality IN ('PICKUP', 'DELIVERY'));
 `;
 
+/**
+ * A recipe read from pictures never has a source, and so no public page: the rule is on the column.
+ * `where_from` is what a member said of where such a recipe is from. `ai_uses` is made again, as it
+ * was but for one more kind, because the rule on a column cannot be changed in place.
+ */
+const RECIPES_FROM_PICTURES = `
+  ALTER TABLE recipes ADD COLUMN is_from_pictures INTEGER NOT NULL DEFAULT 0
+    CHECK (is_from_pictures = 0 OR (is_from_pictures = 1 AND source_id IS NULL));
+  ALTER TABLE recipes ADD COLUMN where_from TEXT
+    CHECK (where_from IS NULL OR is_from_pictures = 1);
+
+  CREATE TABLE new_ai_uses (
+    id TEXT PRIMARY KEY,
+    member_id TEXT REFERENCES members (id) ON DELETE SET NULL,
+    tier TEXT NOT NULL CHECK (tier IN ('admin', 'beta', 'free')),
+    kind TEXT NOT NULL CHECK (kind IN ('link', 'text', 'pictures', 'cooking', 'check')),
+    used_at_ms INTEGER NOT NULL,
+    model_id TEXT,
+    input_tokens INTEGER,
+    output_tokens INTEGER
+  ) STRICT;
+  INSERT INTO new_ai_uses
+    SELECT id, member_id, tier, kind, used_at_ms, model_id, input_tokens, output_tokens
+    FROM ai_uses;
+  DROP TABLE ai_uses;
+  ALTER TABLE new_ai_uses RENAME TO ai_uses;
+  CREATE INDEX ai_uses_by_member ON ai_uses (member_id, used_at_ms);
+  CREATE INDEX ai_uses_by_time ON ai_uses (used_at_ms);
+`;
+
 /** Add to the end. A migration that has reached the live site is never edited or moved. */
 export const MIGRATIONS = [
   ACCOUNTS_AND_HOUSEHOLDS,
@@ -270,6 +300,7 @@ export const MIGRATIONS = [
   VERSIONS_MADE_FROM,
   KROGER_TRIPS,
   KROGER_TRIP_MODALITY,
+  RECIPES_FROM_PICTURES,
 ];
 
 const versionRowSchema = z.object({ user_version: z.int() });

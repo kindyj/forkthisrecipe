@@ -51,6 +51,16 @@ test('a typed recipe shows all it says, and has nothing to credit or share', asy
   );
 });
 
+test('a recipe from pictures shows what was said of where it is from, as text, and no share', async () => {
+  const server = smallServer();
+  const { id } = server.box.seedRecipe();
+  Object.assign(server.box.recipes[0] ?? {}, { where_from: 'https://example.com/book' });
+  const { text, links, hasButton } = await openRecipe(server, id);
+  assert.ok(text().includes('Where it is from https://example.com/book'));
+  assert.ok(!links().some(({ href }) => href?.includes('example.com')));
+  assert.ok(!hasButton('Share') && !hasButton('https://example.com/book'));
+});
+
 test('an imported recipe credits its creator, and leads to them and to the original', async () => {
   const server = smallServer();
   const { id } = server.box.seedRecipe(undefined, VIDEO);

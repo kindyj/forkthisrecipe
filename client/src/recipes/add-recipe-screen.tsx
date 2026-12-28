@@ -19,6 +19,7 @@ import {
   useMadeId,
   useSend,
 } from '@/ui';
+import { PicturesField, type ChosenPicture } from './pictures-field';
 
 const TITLE = 'Add a recipe';
 const WAY_BACK = { href: '/', label: 'Recipe box' } as const;
@@ -26,11 +27,12 @@ const WAY_BACK = { href: '/', label: 'Recipe box' } as const;
 const WAYS = [
   { value: 'link', label: 'Paste a link' },
   { value: 'text', label: 'Paste text' },
+  { value: 'pictures', label: 'Use pictures' },
   { value: 'typed', label: 'Type it in' },
 ] as const;
 type Way = (typeof WAYS)[number]['value'];
 
-/** Three ways in. What was typed for one is still there after looking at another. */
+/** Four ways in. What was typed for one is still there after looking at another. */
 export function AddRecipeScreen() {
   const { api } = useServices();
   const router = useRouter();
@@ -39,6 +41,8 @@ export function AddRecipeScreen() {
   const [way, setWay] = useState<Way>('link');
   const [link, setLink] = useState('');
   const [text, setText] = useState('');
+  const [pictures, setPictures] = useState<ChosenPicture[]>([]);
+  const [where_from, setWhereFrom] = useState('');
   const [draft, setDraft] = useState(EMPTY_DRAFT);
 
   /** The form is replaced, so that going back from the recipe leads to the box. */
@@ -93,6 +97,31 @@ export function AddRecipeScreen() {
             openRecipe(await api.importRecipe({ id: makeId({ url }), url }));
           }}
         />
+      ) : way === 'pictures' ? (
+        <ImportForm
+          key="pictures"
+          choice={choice}
+          field={
+            <>
+              <PicturesField pictures={pictures} onChange={setPictures} />
+              <TextField
+                label="Where it is from (optional)"
+                hint="A book or a person, for example. It is shown with the recipe."
+                maxLength={200}
+                value={where_from}
+                onChangeText={setWhereFrom}
+              />
+            </>
+          }
+          about="The pictures are used to read the recipe and are not kept here. The recipe is for your household only and gets no public page."
+          waiting_words="Sending the pictures and reading the recipe. This can take two minutes. Keep this page open."
+          onSubmit={async () => {
+            if (pictures.length === 0) throw new ShownError('Take or choose a picture first.');
+            const id = makeId({ picture_ids: pictures.map((picture) => picture.id), where_from });
+            const jpegs = pictures.map(({ jpeg_base64 }) => jpeg_base64);
+            openRecipe(await api.readPictures({ id, pictures: jpegs, where_from }));
+          }}
+        />
       ) : (
         <ImportForm
           key="text"
@@ -126,7 +155,7 @@ interface ImportFormProps {
   onSubmit: () => Promise<void>;
 }
 
-/** One of the two ways that have the recipe read, which counts as an import. */
+/** One of the ways that have the recipe read, which counts as an import. */
 function ImportForm({ choice, field, about, waiting_words, onSubmit }: ImportFormProps) {
   const { allowance, reload } = useAllowance();
   const { is_sending, problem, send } = useSend();

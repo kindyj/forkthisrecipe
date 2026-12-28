@@ -105,6 +105,14 @@ export {
   type StartKrogerTripRequest,
 } from './kroger.ts';
 export {
+  base64ByteCount,
+  MAX_PICTURE_BYTES,
+  MAX_PICTURES,
+  MAX_PICTURES_BYTES,
+  readPicturesRequestSchema,
+  type ReadPicturesRequest,
+} from './pictures.ts';
+export {
   cursorSchema,
   ingredientSchema,
   pageRequestSchema,

@@ -23,6 +23,7 @@ export function chooseRecipeAi({ gemini_api_key, gemini_model, sendRequest }: Re
         readVideo: refuse,
         readVideoFile: refuse,
         readText: refuse,
+        readPictures: refuse,
         rewrite: refuse,
         check: refuse,
       },

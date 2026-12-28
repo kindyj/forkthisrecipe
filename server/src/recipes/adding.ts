@@ -3,12 +3,15 @@ import type {
   PasteRecipeRequest,
   Recipe,
   RecipeContent,
+  readPicturesRequestSchema,
 } from '@forkthisrecipe/shared';
+import type { z } from 'zod';
 
 import { useAi } from '../allowance/index.ts';
 import type { SignedInMember } from '../auth/index.ts';
 import { checkStillInHousehold } from '../households/index.ts';
-import type { Database } from '../ports/index.ts';
+import type { Database, SeenInstead } from '../ports/index.ts';
+import { ReplyError } from '../reply-error.ts';
 import {
   HiddenSourceError,
   parseLink,
@@ -22,9 +25,10 @@ import {
   findRecipeFromSource,
   getRecipe,
   hasRecipe,
+  type Origin,
 } from './recipes.ts';
 
-interface Added {
+export interface Added {
   recipe: Recipe;
   is_new: boolean;
 }
@@ -50,8 +54,9 @@ export async function importRecipe(
     return { recipe: getOwnCopy(database, member, error), is_new: false };
   }
   const adding = { member, now_ms: clock.now().getTime() };
-  const { content } = source;
-  return addRecipe(database, adding, { id: sent.id, content, made_by: 'import', source });
+  const { content, source_id, url } = source;
+  const origin = { kind: 'source' as const, source_id, url };
+  return addRecipe(database, adding, { id: sent.id, content, made_by: 'import', origin });
 }
 
 /** The household's own recipe from a source that was refused as hidden, or else that refusal. */
@@ -69,32 +74,66 @@ function getOwnCopy(
   });
 }
 
-export type PasteRecipe = (member: SignedInMember, sent: PasteRecipeRequest) => Promise<Added>;
+/** Adds the recipe the AI finds in what a member sent, for one of their uses. */
+type AddRead<Sent> = (member: SignedInMember, sent: Sent) => Promise<Added>;
+
+/** Adds the recipe the AI finds in pasted text. */
+export function recipePaster(options: SourceReaderOptions): AddRead<PasteRecipeRequest> {
+  return readOnceAndAdd(options, async (member, { text }) => {
+    const use = { member, kind: 'text' as const };
+    const outcome = await useAi(options, use, () => options.recipe_ai.readText(text));
+    return { content: recipeOf(outcome), origin: null };
+  });
+}
+
+export type SentPictures = z.output<typeof readPicturesRequestSchema>;
 
 /**
- * Adds the recipe the AI finds in pasted text. Sent again it does not ask the AI again, even while
- * the first request is still waiting for the answer.
+ * Adds the recipe the AI finds written in pictures, all of them for one use. Of the pictures nothing
+ * is kept: they are in memory until the answer is here, and nowhere else.
  */
-export function recipePaster(options: SourceReaderOptions): PasteRecipe {
-  const { database, clock, recipe_ai } = options;
-  const readings = new Map<string, Promise<RecipeContent>>();
+export function pictureReader(options: SourceReaderOptions): AddRead<SentPictures> {
+  return readOnceAndAdd(options, async (member, { pictures, where_from }) => {
+    const use = { member, kind: 'pictures' as const };
+    const outcome = await useAi(options, use, () => options.recipe_ai.readPictures(pictures));
+    if (outcome.kind === 'no_recipe') throw new ReplyError(422, NO_RECIPE_WORDS[outcome.seen]);
+    return { content: outcome.content, origin: { kind: 'pictures', where_from } };
+  });
+}
 
-  async function read(member: SignedInMember, text: string): Promise<RecipeContent> {
-    return recipeOf(await useAi(options, { member, kind: 'text' }, () => recipe_ai.readText(text)));
-  }
+const OTHER_WAYS = 'You can paste the recipe as text or type it in instead.';
+const NO_RECIPE_WORDS: Record<SeenInstead, string> = {
+  food: `Those pictures show food, but no written recipe. ${OTHER_WAYS}`,
+  not_food: `No recipe was found in those pictures. ${OTHER_WAYS}`,
+  unreadable: `Those pictures could not be read. Take them again from closer or in better light. ${OTHER_WAYS}`,
+};
 
-  return async (member, { id, text }) => {
+/**
+ * Has something read and adds its recipe. Sent again it is not read again, even while the first
+ * request is still waiting for the answer.
+ */
+function readOnceAndAdd<Sent extends { id: string }>(
+  { database, clock }: SourceReaderOptions,
+  read: (
+    member: SignedInMember,
+    sent: Sent,
+  ) => Promise<{ content: RecipeContent; origin: Origin | null }>,
+): AddRead<Sent> {
+  const readings = new Map<string, ReturnType<typeof read>>();
+
+  return async (member, sent) => {
+    const { id } = sent;
     const key = { household_id: member.household_id, recipe_id: id };
     if (hasRecipe(database, key)) return { recipe: getRecipe(database, key), is_new: false };
 
     const reading_key = `${key.household_id} ${id}`;
     let reading = readings.get(reading_key);
     if (!reading) {
-      reading = read(member, text).finally(() => readings.delete(reading_key));
+      reading = read(member, sent).finally(() => readings.delete(reading_key));
       readings.set(reading_key, reading);
     }
-    const content = await reading;
+    const { content, origin } = await reading;
     const adding = { member, now_ms: clock.now().getTime() };
-    return addRecipe(database, adding, { id, content, made_by: 'import', source: null });
+    return addRecipe(database, adding, { id, content, made_by: 'import', origin });
   };
 }

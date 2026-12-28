@@ -8,6 +8,7 @@ import {
   logCookingRequestSchema,
   nextTimeStateRequestSchema,
   pasteRecipeRequestSchema,
+  readPicturesRequestSchema,
   recipeContentSchema,
   removalRequestSchema,
   findKrogerProductsRequestSchema,
@@ -62,6 +63,7 @@ interface KeptRecipe {
   id: string;
   created_at_ms: number;
   source: Source | null;
+  where_from: string | null;
   versions: Omit<Version, 'is_current'>[];
   current_version_id: string;
 }
@@ -156,7 +158,7 @@ export function smallRecipeBox() {
 
   function add(id: string, content: RecipeContent, source: Source | null) {
     const recipe: KeptRecipe = {
-      ...{ id, source, versions: [], current_version_id: '' },
+      ...{ id, source, where_from: null, versions: [], current_version_id: '' },
       created_at_ms: OPENED_AT_MS,
     };
     const made_by = source ? 'import' : 'member';
@@ -194,6 +196,7 @@ export function smallRecipeBox() {
       created_at_ms: recipe.created_at_ms,
       added_by_member_id: null,
       source: recipe.source,
+      where_from: recipe.where_from,
       current_version,
       versions,
       versions_next_cursor: null,
@@ -233,7 +236,8 @@ export function smallRecipeBox() {
       const { items, next_cursor } = page(box.recipes.map(showRecipe));
       return Response.json({ recipes: items, next_cursor });
     }
-    if (method === 'POST' && ['', 'import', 'from-text'].includes(id)) return addSent(id, body);
+    if (method === 'POST' && ['', 'import', 'from-text', 'from-pictures'].includes(id))
+      return addSent(id, body);
 
     const recipe = box.recipes.find((kept) => kept.id === id);
     if (!recipe) return refusal(404, 'That recipe is not in your recipe box.');
@@ -274,6 +278,14 @@ export function smallRecipeBox() {
     if (way === '') {
       const { id, content } = addRecipeRequestSchema.parse(body);
       return Response.json(showRecipe(add(id, content, null)), { status: 201 });
+    }
+    if (way === 'from-pictures') {
+      const { id, where_from } = readPicturesRequestSchema.parse(body);
+      const content = await box.read();
+      if (content instanceof Response) return content;
+      return Response.json(showRecipe(Object.assign(add(id, content, null), { where_from })), {
+        status: 201,
+      });
     }
     const { id, url } =
       way === 'import'

@@ -48,6 +48,14 @@ test('the app is com.forkthisrecipe.app and declares no non-exempt encryption', 
   assert.equal(app_config.ios.config.usesNonExemptEncryption, false);
 });
 
+test('the app says why it asks for the camera and pictures, and asks for no microphone', () => {
+  const [, options] = app_config.plugins.find(([name]) => name === 'expo-image-picker');
+
+  assert.match(options.cameraPermission, /written recipe/);
+  assert.match(options.photosPermission, /written recipe/);
+  assert.equal(options.microphonePermission, false);
+});
+
 test('the icon is a 1024 pixel square PNG', () => {
   const png = readFileSync(join(client_root, app_config.icon));
 

@@ -41,13 +41,15 @@ function toSummary(columns: z.infer<typeof summaryColumnsSchema>): RecipeSummary
 
 const recipeRowSchema = summaryColumnsSchema.extend({
   source_id: z.string().nullable(),
+  where_from: z.string().nullable(),
   current_version_id: z.string(),
   added_by_member_id: z.string().nullable(),
 });
 
 const SELECT_RECIPES = `
-  SELECT recipes.id, recipes.created_at_ms, recipes.source_id, recipes.current_version_id,
-    recipes.added_by_member_id, versions.version_number AS current_version_number,
+  SELECT recipes.id, recipes.created_at_ms, recipes.source_id, recipes.where_from,
+    recipes.current_version_id, recipes.added_by_member_id,
+    versions.version_number AS current_version_number,
     json_extract(versions.content, '$.title') AS title,
     (SELECT count(*) FROM cookings
      WHERE cookings.household_id = recipes.household_id AND cookings.recipe_id = recipes.id
@@ -99,13 +101,14 @@ export function getRecipe(database: Database, key: RecipeKey): Recipe {
   const { household_id, recipe_id } = key;
   const row = database.get(`${SELECT_RECIPES} AND recipes.id = ?`, household_id, recipe_id);
   if (!row) throw recipeNotFound();
-  const { source_id, current_version_id, added_by_member_id, ...columns } =
+  const { source_id, where_from, current_version_id, added_by_member_id, ...columns } =
     recipeRowSchema.parse(row);
   const { versions, next_cursor } = listVersions(database, key);
   return {
     ...toSummary(columns),
     added_by_member_id,
     source: (source_id !== null && findCredit(database, source_id)) || null,
+    where_from,
     current_version: getVersion(database, key, current_version_id),
     versions,
     versions_next_cursor: next_cursor,
@@ -174,11 +177,17 @@ export function findRecipeFromHidden(
   return copies.find((copy) => isQueryWithinOther(copy.canonical_url, canonical_url))?.id;
 }
 
+/** One or the other, never both: what is read from pictures has no source and so no public page. */
+export type Origin =
+  | { kind: 'source'; source_id: string; url: string }
+  | { kind: 'pictures'; where_from: string | null };
+
 interface NewRecipe {
   id: string;
   content: RecipeContent;
   made_by: MadeBy;
-  source: { source_id: string; url: string } | null;
+  /** Null for what a member typed or pasted. */
+  origin: Origin | null;
 }
 
 /**
@@ -188,9 +197,11 @@ interface NewRecipe {
 export function addRecipe(
   database: Database,
   { member, now_ms }: { member: SignedInMember; now_ms: number },
-  { id, content, made_by, source }: NewRecipe,
+  { id, content, made_by, origin }: NewRecipe,
 ): { recipe: Recipe; is_new: boolean } {
   const { household_id } = member;
+  const source = origin?.kind === 'source' ? origin : null;
+  const pictures = origin?.kind === 'pictures' ? origin : null;
   return database.transaction(() => {
     checkStillInHousehold(database, member);
     const kept_id = source && findRecipeFromSource(database, household_id, source.url);
@@ -200,9 +211,11 @@ export function addRecipe(
     const version_id = randomUUID();
     database.run(
       `INSERT INTO recipes
-         (household_id, id, source_id, current_version_id, created_at_ms, added_by_member_id)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+         (household_id, id, source_id, current_version_id, created_at_ms, added_by_member_id,
+          is_from_pictures, where_from)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       ...[household_id, id, source?.source_id ?? null, version_id, now_ms, member.id],
+      ...[pictures ? 1 : 0, pictures?.where_from ?? null],
     );
     insertVersion(database, key, {
       id: version_id,

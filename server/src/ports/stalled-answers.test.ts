@@ -16,6 +16,7 @@ const resolveHost = async () => ['1.1.1.1'];
 
 for (const [name, ask, status, outcome] of [
   ['the AI about a text', (send) => gemini(send).readText('Hi'), 200, /\(TimeoutError\)/],
+  ['the AI about pictures', (send) => gemini(send).readPictures(['/9j/']), 200, /\(TimeoutError\)/],
   ['the AI about a text', (send) => gemini(send).readText('Hi'), 500, /answered 500/],
   ['the AI about a video', (send) => gemini(send).readVideo('https://youtu.be/a'), 200, /Timeout/],
   [

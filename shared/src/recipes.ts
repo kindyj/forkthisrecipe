@@ -5,7 +5,7 @@ import { creditSchema } from './sources.ts';
 import { cookedSchema, openNextTimeNoteSchema } from './cookings.ts';
 import { cursorSchema, recipeContentSchema } from './recipe-content.ts';
 
-/** `import`: read from a link or pasted text. `member`: written by hand. `ai`: rewritten after a cooking. */
+/** `import`: read from a link, pasted text or pictures. `member`: written by hand. `ai`: rewritten after a cooking. */
 export const madeBySchema = z.enum(['import', 'member', 'ai']);
 
 const changeSummarySchema = z.string().trim().min(1).max(300);
@@ -61,8 +61,10 @@ export const recipeListSchema = z.object({
 /** What `GET /api/recipes/:recipe_id` answers, and every route that adds or changes a recipe. */
 export const recipeSchema = recipeSummarySchema.extend({
   added_by_member_id: z.uuid().nullable(),
-  /** Null for a recipe that was typed or pasted. */
+  /** Null for a recipe that was typed, pasted or read from pictures. */
   source: creditSchema.nullable(),
+  /** What the member said of where a recipe read from pictures is from. It is text, never a link. */
+  where_from: z.string().nullable(),
   current_version: versionSchema,
   /** The newest page of versions, and where the next page starts. */
   versions: z.array(versionSummarySchema),

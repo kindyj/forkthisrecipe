@@ -35,6 +35,11 @@ export const readAnswerSchema = z.union([
   z.object({ is_recipe: z.literal(false) }),
   recipeContentSchema.extend({ is_recipe: z.literal(true) }),
 ]);
+/** `seen` says which of four things the pictures show. */
+export const picturesAnswerSchema = z.union([
+  z.object({ seen: z.enum(['food', 'not_food', 'unreadable']) }),
+  recipeContentSchema.extend({ seen: z.literal('written_recipe') }),
+]);
 export const rewriteAnswerSchema = z.union([
   z.object({ is_changed: z.literal(false) }),
   recipeContentSchema.extend({

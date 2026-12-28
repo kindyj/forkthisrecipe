@@ -12,6 +12,7 @@ import { createSignOuts, type SignOuts } from '@/auth/sign-outs';
 import { browserFor, type Browser } from '@/browser';
 import { systemDevice, type Device } from '@/device';
 import { newBuildFor, NO_NEW_BUILD, type NewBuild } from '@/install/new-build';
+import { picturesFor, type Pictures } from '@/pictures';
 import { createKeptChoice, storageFor, type KeptChoice, type TextStorage } from '@/storage';
 import { readThemeName, type ThemeName } from '@/theme/palettes';
 
@@ -20,6 +21,7 @@ export interface Services {
   session: Session;
   sign_outs: SignOuts;
   device: Device;
+  pictures: Pictures;
   new_build: NewBuild;
   /** The browser the website runs in. The iPhone app has none. */
   browser: Browser | undefined;
@@ -47,6 +49,7 @@ interface ServicesOptions {
   base_url: string;
   storage: TextStorage;
   device: Device;
+  pictures: Pictures;
   new_build?: NewBuild;
   browser?: Browser | undefined;
   send?: typeof fetch;
@@ -55,6 +58,7 @@ interface ServicesOptions {
 export function createServices({
   storage,
   device,
+  pictures,
   new_build = NO_NEW_BUILD,
   browser,
   ...options
@@ -88,6 +92,7 @@ export function createServices({
     session,
     sign_outs,
     device,
+    pictures,
     new_build,
     browser,
     // Asked for on each use: the browser's globals are not there while the site is being built.
@@ -127,6 +132,7 @@ export const ServicesContext = createContext(
     base_url: process.env.EXPO_PUBLIC_API_URL ?? default_base_url,
     storage: storageFor(Platform.OS),
     device: systemDevice,
+    pictures: picturesFor(Platform.OS),
     new_build: newBuildFor(Platform.OS),
     browser: browserFor(Platform.OS),
   }),

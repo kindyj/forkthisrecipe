@@ -1,8 +1,10 @@
 // Express ships no types. This declares the part of it the server uses.
 declare module 'express' {
   import type { Server } from 'node:http';
+  import type { Readable } from 'node:stream';
 
-  export interface Request {
+  /** The body as it comes, for a route before the reader of JSON. */
+  export interface Request extends Readable {
     readonly path: string;
     /** The parsed JSON, or undefined when the request carried none. */
     readonly body: unknown;

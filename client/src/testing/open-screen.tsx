@@ -10,6 +10,7 @@ import { createSession } from '@/auth';
 import { createServices, loadKept, ServicesContext, type Services } from '@/services';
 import type { Browser } from '@/browser';
 import type { NewBuild } from '@/install';
+import type { Pictures } from '@/pictures';
 import type { TextStorage } from '@/storage';
 import { findRow, isKeptInViewStyled, isStyled, keptInView, measuredAreas } from './arrangement';
 import { memoryStorage } from './memory-storage';
@@ -18,6 +19,7 @@ import { recordedServer } from './recorded-server';
 import { stillDevice } from './still-device';
 import { router_stub } from './screen-stubs';
 import { smallContainer } from './small-document';
+import { smallPictures } from './small-pictures';
 
 interface Opening {
   /** What follows the `#` in the address. */
@@ -36,6 +38,8 @@ interface Opening {
   server?: Pick<ReturnType<typeof recordedServer>, 'requests' | 'send'>;
   storage?: TextStorage;
   new_build?: NewBuild;
+  /** The device's camera and pictures. Without them it has none. */
+  pictures?: Pictures;
   /** Does what a screen before this one did. */
   prepare?: (services: Services) => void;
   /** The browser tab, whose address gives the screen its parameters. Without one it is the iPhone app. */
@@ -65,6 +69,7 @@ export async function openScreen(
     server = recordedServer(...replies),
     storage = memoryStorage(),
     new_build,
+    pictures = smallPictures(),
     prepare = () => {},
     browser,
     is_app_start = false,
@@ -81,6 +86,7 @@ export async function openScreen(
     base_url: 'https://example.test',
     storage,
     device,
+    pictures,
     browser,
     send,
     ...(new_build && { new_build }),

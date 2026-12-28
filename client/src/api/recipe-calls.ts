@@ -34,6 +34,7 @@ import {
   type LogCookingRequest,
   type NextTimeStateRequest,
   type PasteRecipeRequest,
+  type ReadPicturesRequest,
   type Recipe,
   type RecipeList,
   type RemovalRequest,
@@ -51,6 +52,8 @@ export interface RecipeApi {
   /** Takes over a minute when the AI has to watch a video. */
   importRecipe(importing: ImportRecipeRequest): Promise<Recipe>;
   pasteRecipe(pasting: PasteRecipeRequest): Promise<Recipe>;
+  /** Sends the pictures themselves, which can take a while on a slow connection. */
+  readPictures(reading: ReadPicturesRequest): Promise<Recipe>;
   removeRecipe(recipe_id: string): Promise<void>;
 
   listVersions(recipe_id: string, cursor?: string): Promise<VersionList>;
@@ -117,6 +120,8 @@ export function recipeCalls({ call, callSignedIn }: Callers): RecipeApi {
       read(recipeSchema, callSignedIn('POST', '/recipes/import', importing)),
     pasteRecipe: (pasting) =>
       read(recipeSchema, callSignedIn('POST', '/recipes/from-text', pasting)),
+    readPictures: (reading) =>
+      read(recipeSchema, callSignedIn('POST', '/recipes/from-pictures', reading)),
     async removeRecipe(recipe_id) {
       await callSignedIn('DELETE', recipePath(recipe_id));
     },
