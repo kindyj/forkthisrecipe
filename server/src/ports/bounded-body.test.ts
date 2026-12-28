@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import { getEventListeners } from 'node:events';
 import { test, type TestContext } from 'node:test';
-import { setTimeout as wait } from 'node:timers/promises';
+import { setImmediate as nextTurn, setTimeout as wait } from 'node:timers/promises';
 
 import { MAX_CHUNKS, readBoundedBody } from './bounded-body.ts';
 
@@ -94,6 +95,26 @@ test('a longer body is cut at the limit, and the rest is let go of', async () =>
   });
 });
 
+test('a body one byte over the limit is reported as cut', async () => {
+  const body = bodyOf(MAX_BYTES + 1);
+  const { response } = answerInPieces(inPackets(body));
+  const { bytes, is_cut } = await readBoundedBody(response, MAX_BYTES, soon());
+  assert.equal(is_cut, true);
+  assert.ok(body.subarray(0, MAX_BYTES).equals(bytes));
+});
+
+test('the largest body is read whole in lines of 33 bytes', async () => {
+  const LINE_BYTES = 33;
+  const body = bodyOf(MAX_BYTES);
+  const { response } = answerInPieces((index) => {
+    const line = body.subarray(index * LINE_BYTES, (index + 1) * LINE_BYTES);
+    return line.length > 0 ? line : undefined;
+  });
+  const { bytes, is_cut } = await readBoundedBody(response, MAX_BYTES, soon());
+  assert.equal(is_cut, false);
+  assert.ok(body.equals(bytes));
+});
+
 test('a body in as many pieces as are read is read whole', async () => {
   const { response } = answerInPieces((index) =>
     index < MAX_CHUNKS ? Uint8Array.of(index % 251) : undefined,
@@ -124,4 +145,21 @@ test('a piece is copied as it comes, so its sender may use the same memory again
   const { bytes } = await readBoundedBody(response, MAX_BYTES, soon());
   const expected = Array.from({ length: 100 }, (_, index) => Buffer.alloc(PACKET_BYTES, index));
   assert.ok(Buffer.concat(expected).equals(bytes));
+});
+
+test('the signal is no longer listened to once the body is read', async () => {
+  const { signal } = new AbortController();
+  await readBoundedBody(new Response('Hi'), 10, signal);
+  assert.deepEqual(getEventListeners(signal, 'abort'), []);
+});
+
+test('a cut body is given without waiting for the rest to be let go of', async () => {
+  const body = new ReadableStream<Uint8Array>({
+    start: (controller) => controller.enqueue(Uint8Array.of(1, 2, 3)),
+    // It never ends.
+    cancel: () => new Promise<void>(() => {}),
+  });
+  const reading = readBoundedBody(new Response(body), 2, soon());
+  const first = await Promise.race([reading, nextTurn('still waiting')]);
+  assert.deepEqual(first, { bytes: Buffer.of(1, 2), is_cut: true });
 });
