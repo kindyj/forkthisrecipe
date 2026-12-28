@@ -58,8 +58,8 @@ const LINKS = [
 
 /**
  * A recipe that an AI wrote for everybody, without the links and the markup in its texts, for which a
- * recipe has no use. Undefined when no title, ingredient or step is left, or
- * when it is longer than a recipe is.
+ * recipe has no use. Undefined when no title, ingredient or step is left,
+ * or when it is longer than a recipe is.
  */
 export function plainRecipe(content: RecipeContent): RecipeContent | undefined {
   if (!recipeContentSchema.safeParse(content).success) return undefined;
@@ -89,21 +89,17 @@ function plainText(text: string): string {
   let plain = seen;
   for (let round = 0; round < MAX_ROUNDS; round += 1) {
     const before = plain;
-    plain = takeOut(before);
+    plain = plain.replace(MARKDOWN_LINK, '$1');
+    plain = plain.replace(COMMENT, '');
+    plain = plain.replace(ANGLED, (angled, name: string, rest: string) =>
+      isTag(name, rest) ? '' : angled,
+    );
+    for (const pattern of [TAG_START, ...LINKS]) plain = plain.replace(pattern, '');
     if (plain !== before) continue;
     // The dot after a link is not a step.
     return plain === seen || /[\p{L}\p{N}]/u.test(plain) ? plain.trim() : '';
   }
   return '';
-}
-
-function takeOut(text: string): string {
-  const unmarked = text
-    .replace(MARKDOWN_LINK, '$1')
-    .replace(COMMENT, '')
-    .replace(ANGLED, (angled, name: string, rest: string) => (isTag(name, rest) ? '' : angled))
-    .replace(TAG_START, '');
-  return LINKS.reduce((left, link) => left.replace(link, ''), unmarked);
 }
 
 /** A name that HTML has, alone, or an attribute with a value. "<cup>" and "<a pinch, or >" are none. */
