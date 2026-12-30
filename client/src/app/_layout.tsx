@@ -6,7 +6,7 @@ import { AppState } from 'react-native';
 
 import { NewBuildNotice } from '@/install';
 import { namePage } from '@/landing';
-import { TopBar } from '@/navigation';
+import { signInPlace, TopBar } from '@/navigation';
 import { loadKept, useChoice, useServices, useSessionStatus } from '@/services';
 import { paintPageBackground, useTheme } from '@/theme';
 
@@ -44,10 +44,10 @@ export default function RootLayout() {
   // The router paints its own background behind the screens, pale unless told otherwise.
   const router_theme = theme_name === 'dark' ? DarkTheme : DefaultTheme;
 
-  // A screen outside both guards is open to everybody: home, which to a visitor is the landing page,
-  // or signing in on the iPhone,
-  // the public page of a source or a recreation, and those not named here, such as a mailed link's, those Google and
-  // Kroger send the browser back to or the privacy policy.
+  // A screen outside both guards is open to everybody: home, which to a visitor is the landing page
+  // or, on the iPhone, signing in; the public page of a source or a recreation; and those not named
+  // here, such as a mailed link's, those Google and Kroger send the browser back to or the privacy
+  // policy.
   return (
     <ThemeProvider
       value={{ ...router_theme, colors: { ...router_theme.colors, background: theme.ground } }}
@@ -59,7 +59,7 @@ export default function RootLayout() {
         screenOptions={{ headerShown: false, contentStyle: { backgroundColor: theme.ground } }}
       >
         <Stack.Screen name="index" options={{ title: 'Fork This Recipe' }} />
-        <Stack.Protected guard={is_signed_in} redirectTo="sign-in">
+        <Stack.Protected guard={is_signed_in} redirectTo={signInPlace(services.browser).screen}>
           <Stack.Screen name="add-recipe" options={{ title: 'Add a recipe' }} />
           <Stack.Screen name="recipes/[recipe_id]/index" options={{ title: 'Recipe' }} />
           <Stack.Screen name="recipes/[recipe_id]/cook" options={{ title: 'I cooked this' }} />

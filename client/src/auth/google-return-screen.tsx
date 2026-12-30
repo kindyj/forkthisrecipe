@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 
 import { RefusedError } from '@/api';
+import { SignInLink } from '@/navigation';
 import { useServices, useSessionStatus } from '@/services';
 import { Page, Paragraph, problemWords, TextLink } from '@/ui';
 import { finishTrip, RETURN_NOT_VALID, TRIP_NOT_FINISHED } from './google-trip';
@@ -38,9 +39,9 @@ export function GoogleReturnScreen() {
 function WaysToSignIn({ needs_password }: Pick<Failure, 'needs_password'>) {
   return (
     <>
-      <TextLink href="/sign-in">
+      <SignInLink>
         {needs_password ? 'Sign in with your password' : 'Back to signing in'}
-      </TextLink>
+      </SignInLink>
       {needs_password && <TextLink href="/forgot-password">Forgot your password?</TextLink>}
     </>
   );
