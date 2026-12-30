@@ -3,7 +3,11 @@ import { z } from 'zod';
 
 import type { Database, Ports } from '../ports/index.ts';
 import { ReplyError } from '../reply-error.ts';
-import { createToken, hashToken } from './tokens.ts';
+import { createToken, DAY_SECS, hashToken } from './tokens.ts';
+
+const DAY_MS = DAY_SECS * 1000;
+/** A session unused for this long has ended. `expires_at_ms` ends it 180 days after it began. */
+const UNUSED_LIMIT_MS = 30 * DAY_MS;
 
 /** The member a request is from, as the database has them at this moment. */
 export interface SignedInMember {
@@ -17,16 +21,22 @@ const memberRowSchema = z.object({
   household_id: z.string(),
   email: z.string(),
 });
+const lastUsedSchema = z.object({ last_used_at_ms: z.int().nullable() });
 
+/** Starts a session, and removes every one that has ended, whoever's it was. */
 export function startSession(
   database: Database,
   { member_id, now_ms }: { member_id: string; now_ms: number },
 ) {
   const { token, token_hash, expires_at_ms } = createToken('session', now_ms);
-  database.run('DELETE FROM sessions WHERE expires_at_ms <= ?', now_ms);
   database.run(
-    'INSERT INTO sessions (token_hash, member_id, expires_at_ms) VALUES (?, ?, ?)',
-    ...[token_hash, member_id, expires_at_ms],
+    'DELETE FROM sessions WHERE expires_at_ms <= ? OR last_used_at_ms <= ?',
+    ...[now_ms, now_ms - UNUSED_LIMIT_MS],
+  );
+  database.run(
+    `INSERT INTO sessions (token_hash, member_id, expires_at_ms, last_used_at_ms)
+     VALUES (?, ?, ?, ?)`,
+    ...[token_hash, member_id, expires_at_ms, now_ms],
   );
   return { token, expires_at_ms };
 }
@@ -51,6 +61,22 @@ export function endSession(database: Database, request: Request): void {
 }
 
 /**
+ * Records that a session is in use, a day or more after the last use on record. An earlier use
+ * changes nothing, and neither does one that comes after the session has ended.
+ */
+export function recordUse(
+  database: Database,
+  { token_hash, now_ms }: { token_hash: string; now_ms: number },
+): void {
+  database.run(
+    `UPDATE sessions SET last_used_at_ms = ?
+     WHERE token_hash = ? AND (last_used_at_ms IS NULL
+       OR (last_used_at_ms <= ? AND last_used_at_ms > ?))`,
+    ...[now_ms, token_hash, now_ms - DAY_MS, now_ms - UNUSED_LIMIT_MS],
+  );
+}
+
+/**
  * Wraps a route that needs a member, and answers 401 without one. The member is read as the
  * handler starts: one that waits for something must check the household again when it writes.
  */
@@ -60,15 +86,22 @@ export function signedIn(
 ): RequestHandler {
   return (request, response) => {
     const token_hash = bearerTokenHash(request);
+    const now_ms = clock.now().getTime();
     const row =
       token_hash &&
       database.get(
-        `SELECT members.id, members.household_id, members.email
+        `SELECT members.id, members.household_id, members.email, sessions.last_used_at_ms
          FROM sessions JOIN members ON members.id = sessions.member_id
-         WHERE sessions.token_hash = ? AND sessions.expires_at_ms > ?`,
-        ...[token_hash, clock.now().getTime()],
+         WHERE sessions.token_hash = ? AND sessions.expires_at_ms > ?
+           AND (sessions.last_used_at_ms IS NULL OR sessions.last_used_at_ms > ?)`,
+        ...[token_hash, now_ms, now_ms - UNUSED_LIMIT_MS],
       );
     if (!row) throw new ReplyError(401, 'Sign in to continue.');
+    const { last_used_at_ms } = lastUsedSchema.parse(row);
+    // Asked here too, so that most requests do not wait for the database's write lock.
+    if (last_used_at_ms === null || last_used_at_ms <= now_ms - DAY_MS) {
+      recordUse(database, { token_hash, now_ms });
+    }
     return handler(memberRowSchema.parse(row), request, response);
   };
 }

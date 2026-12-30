@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 
 const HOUR_SECS = 60 * 60;
-const DAY_SECS = 24 * HOUR_SECS;
+export const DAY_SECS = 24 * HOUR_SECS;
 
 export const TOKEN_LIFETIMES_SECS = {
   sign_up: DAY_SECS,

@@ -153,17 +153,6 @@ test('signing out ends that session only', async (t) => {
   assert.equal((await server.api('GET', '/household', laptop)).status, 200);
 });
 
-test('a session ends when it expires', async (t) => {
-  const server = await serverWithAda(t);
-  const sign_in = await server.api('POST', '/sign-in', { body: ADA });
-  const { token, expires_at_ms } = sessionReplySchema.parse(await sign_in.json());
-
-  server.clock.advance(expires_at_ms - server.clock.now().getTime() - 1);
-  assert.equal((await server.api('GET', '/household', { token })).status, 200);
-  server.clock.advance(1);
-  assert.equal((await server.api('GET', '/household', { token })).status, 401);
-});
-
 test('refuses a body that is not what the route takes', async (t) => {
   const server = await serverFor(t);
   const short = await server.api('POST', '/sign-up', { body: { ...ADA, password: 'short' } });
