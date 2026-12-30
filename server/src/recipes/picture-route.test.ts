@@ -210,9 +210,11 @@ test('the largest request is read when it arrives a kilobyte at a time', async (
   assert.equal(server.recipe_ai.asked[0]?.about, pictures.join(' '));
 });
 
+// Each piece takes a turn of the event loop, and on a busy machine those are slow. Without the limit
+// on pieces nothing ends the connection, and the test fails when its time is up.
 test(
   'a request is read up to a number of pieces, and the connection ends there',
-  limit,
+  { timeout: 60_000 },
   async (t) => {
     const { server, ada } = await start(t);
     const path = '/api/recipes/from-pictures';

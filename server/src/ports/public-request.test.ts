@@ -175,25 +175,36 @@ for (const [encoding, compress] of Object.entries(ENCODINGS)) {
   });
 }
 
-test('a page in too many pieces cannot be read, and its connection is ended', async (t) => {
-  let closed: Promise<void> | undefined;
-  const { port } = await startServer(t, (_request, answer) => {
-    closed = new Promise((resolve) => answer.once('close', resolve));
-    answer.writeHead(200, { 'content-type': 'text/plain' });
-    // Never ended here, so only the reader can end it.
-    writeUntilClosed(answer, 'a');
-  });
-  const send = publicRequest(async () => [], plain);
-  const reader = httpsPageReader({
-    resolveHost: async () => ['1.1.1.1'],
-    sendRequest: (_url, init) => send(`http://127.0.0.1:${port}/`, init),
-  });
-  await assert.rejects(
-    reader.readPage('https://blog.example.com/'),
-    new PageError('it could not be reached (TooManyChunksError)'),
-  );
-  await closed;
-});
+/**
+ * The pieces are sent one in each turn of the event loop, which on a busy machine takes longer than
+ * the reader waits for a page. So this reader waits longer than the test may take: only the limit on
+ * pieces can end the read and its connection in time, and without it the test fails.
+ */
+const piece_limits = { test: { timeout: 120_000 }, reader: { timeout_ms: 600_000 } };
+test(
+  'a page in too many pieces cannot be read, and its connection is ended',
+  piece_limits.test,
+  async (t) => {
+    let closed: Promise<void> | undefined;
+    const { port } = await startServer(t, (_request, answer) => {
+      closed = new Promise((resolve) => answer.once('close', resolve));
+      answer.writeHead(200, { 'content-type': 'text/plain' });
+      // Never ended here, so only the reader can end it.
+      writeUntilClosed(answer, 'a');
+    });
+    const send = publicRequest(async () => [], plain);
+    const reader = httpsPageReader({
+      ...piece_limits.reader,
+      resolveHost: async () => ['1.1.1.1'],
+      sendRequest: (_url, init) => send(`http://127.0.0.1:${port}/`, init),
+    });
+    await assert.rejects(
+      reader.readPage('https://blog.example.com/'),
+      new PageError('it could not be reached (TooManyChunksError)'),
+    );
+    await closed;
+  },
+);
 
 for (const [name, answer] of Object.entries<RequestListener>({
   'is in another encoding': (_request, answer) =>
