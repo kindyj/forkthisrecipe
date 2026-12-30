@@ -5,10 +5,11 @@ import { householdSchema, sessionReplySchema } from '@forkthisrecipe/shared';
 
 import { mailedToken } from '../testing/members.ts';
 import { GOOGLE_SIGN_IN, standInGoogle } from '../testing/google.ts';
-import { startTestServer, TEST_PUBLIC_URL } from '../testing/test-server.ts';
+import { startTestServer, TEST_PUBLIC_URL, type TestServer } from '../testing/test-server.ts';
 import { ATTEMPT_LIMITS } from './attempts.ts';
 import { TOKEN_LIFETIMES_SECS } from './tokens.ts';
 
+const DAY_MS = 24 * 60 * 60 * 1000;
 const ADA = { email: 'ada@example.test', password: 'ada-password-1' };
 
 async function serverFor(t: TestContext) {
@@ -151,6 +152,35 @@ test('signing out ends that session only', async (t) => {
 
   assert.equal((await server.api('GET', '/household', phone)).status, 401);
   assert.equal((await server.api('GET', '/household', laptop)).status, 200);
+});
+
+const signInAsAda = async (server: TestServer) =>
+  sessionReplySchema.parse(await (await server.api('POST', '/sign-in', { body: ADA })).json());
+
+test('a session in use ends when the answer to signing in said it would', async (t) => {
+  const server = await serverWithAda(t);
+  const { token, expires_at_ms } = await signInAsAda(server);
+  const use = async () => (await server.api('GET', '/household', { token })).status;
+  const leftMs = () => expires_at_ms - server.clock.now().getTime();
+
+  while (leftMs() > 29 * DAY_MS) {
+    server.clock.advance(29 * DAY_MS);
+    assert.equal(await use(), 200);
+  }
+
+  server.clock.advance(leftMs() - 1);
+  assert.equal(await use(), 200);
+  server.clock.advance(1);
+  assert.equal(await use(), 401);
+});
+
+test('a session started with a password and left unused for 30 days has ended', async (t) => {
+  const server = await serverWithAda(t);
+  const session = await signInAsAda(server);
+
+  server.clock.advance(30 * DAY_MS);
+
+  assert.equal((await server.api('GET', '/household', session)).status, 401);
 });
 
 test('refuses a body that is not what the route takes', async (t) => {

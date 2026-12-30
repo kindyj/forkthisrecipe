@@ -19,4 +19,4 @@ Its source is NIST SP 800-63B-4, session management: https://pages.nist.gov/800-
 - **`sessions.last_used_at_ms` is the last use on record.** The session ends 30 days after it. A use is recorded only when the one on record is a day old or more, so a session can end up to a day before it has been unused for 30 days, and never later.
 - **A session that has ended is answered as an unknown token is:** 401, in the same words.
 - **The row of a session that has ended is removed when anybody next signs in.**
-- **A session from before this was kept has no last use on record,** because its row does not say when it was used. It keeps its 180-day limit, and its first use from then on starts its 30 days.
+- **A session from before this was kept has no last use on record.** Until its first recorded use, its 30 days count from when it began, which is its 180-day limit less 180 days.

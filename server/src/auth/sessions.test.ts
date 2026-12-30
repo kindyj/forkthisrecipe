@@ -25,7 +25,7 @@ async function start(t: TestContext) {
 function sessionOn(server: TestServer, token: string) {
   const started_at_ms = server.clock.now().getTime();
   const passTo = (day: number) =>
-    server.clock.advance(started_at_ms + day * DAY_MS - server.clock.now().getTime());
+    server.clock.advance(started_at_ms + Math.round(day * DAY_MS) - server.clock.now().getTime());
   return {
     started_at_ms,
     passTo,
@@ -185,52 +185,66 @@ test('the next sign-in, by anybody, removes the sessions that have ended and no 
 
 const MIGRATIONS_BEFORE_LAST_USED = 12;
 
-/** A server on a database that held these sessions, by token, before their last use was kept. */
-async function startWithEarlierSessions(t: TestContext, expires_on_days: Record<string, number>) {
+/**
+ * A server on a database that held a session before its last use was kept, begun that long ago, and
+ * what the row and a use of it are then.
+ */
+async function startWithEarlierSession(t: TestContext, age_ms: number) {
   const database = openSqliteDatabase(':memory:');
   migrate(database, MIGRATIONS.slice(0, MIGRATIONS_BEFORE_LAST_USED));
   database.exec(`
     INSERT INTO households VALUES ('h', 1);
     INSERT INTO members VALUES ('c', 'h', 'ada@example.test', 'hash', 1);`);
-  for (const [token, day] of Object.entries(expires_on_days)) {
-    const expires_at_ms = NOW_MS + day * DAY_MS;
-    database.run("INSERT INTO sessions VALUES (?, 'c', ?)", hashToken(token), expires_at_ms);
-  }
-  const rows = () => database.all('SELECT * FROM sessions').map((row) => ({ ...row }));
-  const before = rows();
+  const token_hash = hashToken('earlier');
+  const row = { token_hash, member_id: 'c', expires_at_ms: NOW_MS - age_ms + 180 * DAY_MS };
+  database.run("INSERT INTO sessions VALUES (?, 'c', ?)", token_hash, row.expires_at_ms);
   migrate(database);
   const server = await startTestServer({ database });
   t.after(async () => {
     await server.stop();
     database.close();
   });
-  return { server, database, before, rows };
+  const stored = () => {
+    const found = database.get('SELECT * FROM sessions WHERE token_hash = ?', token_hash);
+    return found && { ...found };
+  };
+  return { ...sessionOn(server, 'earlier'), database, token_hash, row, stored };
 }
 
 test('a session from before last use was kept has its row as it was, and goes with its member', async (t) => {
-  const { database, before, rows } = await startWithEarlierSessions(t, { old: 140, ended: -1 });
+  const { database, row, stored } = await startWithEarlierSession(t, 20 * DAY_MS);
 
-  assert.equal(before.length, 2);
-  assert.deepEqual(
-    rows(),
-    before.map((row) => ({ ...row, last_used_at_ms: null })),
-  );
-  startSession(database, { member_id: 'c', now_ms: NOW_MS });
-  assert.ok(rows().some(({ token_hash }) => token_hash === hashToken('old')));
-  assert.ok(!rows().some(({ token_hash }) => token_hash === hashToken('ended')));
+  assert.deepEqual(stored(), { ...row, last_used_at_ms: null });
   database.run('DELETE FROM members');
-  assert.deepEqual(rows(), []);
+  assert.equal(stored(), undefined);
 });
 
-test('a session from before last use was kept still works, and its next use starts its 30 days', async (t) => {
-  const { server } = await startWithEarlierSessions(t, { old: 140, later: 140, ended: 0 });
-  const [old, later, ended] = ['old', 'later', 'ended'].map((token) => sessionOn(server, token));
+test('an earlier session begun under 30 days ago still works, and its first use is recorded', async (t) => {
+  const { useOnDay, stored } = await startWithEarlierSession(t, 30 * DAY_MS - 1);
 
-  assert.equal(await ended?.useOnDay(0), 401);
-  assert.equal(await old?.useOnDay(0), 200);
-  assert.equal(await old?.useOnDay(29), 200);
-  assert.equal(await old?.useOnDay(60), 401);
-  assert.equal(await later?.useOnDay(100), 200);
-  assert.equal(await later?.useOnDay(120), 200);
-  assert.equal(await later?.useOnDay(140), 401);
+  assert.equal(await useOnDay(0), 200);
+  assert.equal(stored()?.last_used_at_ms, NOW_MS);
+  assert.equal(await useOnDay(29), 200);
+  assert.equal(await useOnDay(59), 401);
+});
+
+test('an earlier session unused for 30 days after it began has ended, and stays so', async (t) => {
+  const { useOnDay, database, token_hash, row, stored } = await startWithEarlierSession(
+    t,
+    30 * DAY_MS,
+  );
+
+  assert.equal(await useOnDay(0), 401);
+  recordUse(database, { token_hash, now_ms: NOW_MS });
+  assert.deepEqual(stored(), { ...row, last_used_at_ms: null });
+  assert.equal(await useOnDay(0), 401);
+});
+
+test('an earlier session is removed at a sign-in once it has ended, and not before', async (t) => {
+  const { database, stored } = await startWithEarlierSession(t, 30 * DAY_MS - 1);
+
+  startSession(database, { member_id: 'c', now_ms: NOW_MS });
+  assert.equal(stored()?.last_used_at_ms, null);
+  startSession(database, { member_id: 'c', now_ms: NOW_MS + 1 });
+  assert.equal(stored(), undefined);
 });
