@@ -6,7 +6,7 @@
 
 ## The app and Cloudflare
 
-- Web app **`forkthisrecipe`** in resource group **`forkthisrecipe`** (Central US), Linux, Node 22. It runs on a plan shared with the owner's other apps, so it shares that plan's CPU and memory. HTTPS only, minimum TLS 1.2, HTTP/2, always on, FTPS disabled.
+- Web app **`forkthisrecipe`** in resource group **`forkthisrecipe`** (Central US), Linux. The code is built for Node 26, and the host runs Node 22 until the owner changes its runtime, so CI runs the checks on both. The app runs on a plan shared with the owner's other apps, so it shares that plan's CPU and memory. HTTPS only, minimum TLS 1.2, HTTP/2, always on, FTPS disabled.
 - **https://forkthisrecipe.com** reaches the app through Cloudflare's proxy. Visitors get Cloudflare's certificate.
 - **Session affinity is off.** The app runs as one copy, so no visitor needs routing to a particular one, and with it off Azure sets no routing cookie. Read 2026-12-25: `clientAffinityEnabled` is false and the home page answers with no `Set-Cookie`.
 

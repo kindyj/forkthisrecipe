@@ -216,7 +216,7 @@ test(
   async (t) => {
     const { server, ada } = await start(t);
     const path = '/api/recipes/from-pictures';
-    const answer = await server.postInBytes(path, ada.token, 3 * MAX_CHUNKS);
+    const answer = await server.postInBytes(path, ada.token);
     // The connection may end before the answer has arrived.
     if (answer) assert.match(answer, /^HTTP\/1\.1 400 [^]*Connection: close/);
     assert.equal((await send(ada)).status, 201);

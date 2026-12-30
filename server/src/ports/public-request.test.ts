@@ -4,7 +4,8 @@ import type { AddressInfo } from 'node:net';
 import { test, type TestContext } from 'node:test';
 import { brotliCompressSync, deflateSync, gzipSync } from 'node:zlib';
 
-import { MAX_CHUNKS, readBoundedBody } from './bounded-body.ts';
+import { writeUntilClosed } from '../testing/separate-pieces.ts';
+import { readBoundedBody } from './bounded-body.ts';
 import { httpsPageReader } from './https-page-reader.ts';
 import { httpsVideoFiles } from './https-video-files.ts';
 import { PageError } from './page-reader.ts';
@@ -180,7 +181,7 @@ test('a page in too many pieces cannot be read, and its connection is ended', as
     closed = new Promise((resolve) => answer.once('close', resolve));
     answer.writeHead(200, { 'content-type': 'text/plain' });
     // Never ended here, so only the reader can end it.
-    for (let sent = 0; sent < 2 * MAX_CHUNKS; sent += 1) answer.write('a');
+    writeUntilClosed(answer, 'a');
   });
   const send = publicRequest(async () => [], plain);
   const reader = httpsPageReader({
