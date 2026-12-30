@@ -1,7 +1,8 @@
 import { useState } from 'react';
 
+import { SignInLink } from '@/navigation';
 import { useServices } from '@/services';
-import { Form, Page, Paragraph, TextLink } from '@/ui';
+import { Form, Page, Paragraph } from '@/ui';
 import { MailedLink } from './mailed-link';
 import { signOut } from './sign-out';
 
@@ -17,7 +18,7 @@ function ResetPassword({ link_token }: { link_token: string }) {
     return (
       <Page title="Your password is changed">
         <Paragraph>You are signed out on every device. Sign in with the new password.</Paragraph>
-        <TextLink href="/sign-in">Sign in</TextLink>
+        <SignInLink>Sign in</SignInLink>
       </Page>
     );
   }

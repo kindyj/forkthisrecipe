@@ -17,17 +17,24 @@ import {
   openScreen,
   pageTitle,
   router_background,
+  smallBrowser,
   themeColor,
 } from './testing/index.ts';
 
 const layout = createElement(RootLayout);
 
 test('a signed-out visitor has home, and is sent to sign in from a screen that needs a member', async () => {
-  const { text } = await openScreen(layout, { is_app_start: true });
+  const { text } = await openScreen(layout, { browser: smallBrowser(), is_app_start: true });
   assert.equal(
     text(),
     'index blocked, go to  sign-in sign-in sign-up forgot-password check-your-email r/[source_id] recreations/[recreation_id]',
   );
+});
+
+// Home is signing in there, so a second screen for it would lie on top of the first.
+test('on the iPhone, a signed-out visitor is sent home from a screen that needs a member', async () => {
+  const { text } = await openScreen(layout, { is_app_start: true });
+  assert.ok(text().startsWith('index blocked, go to  index sign-in '), text());
 });
 
 test('only these screens open without signing in', async () => {

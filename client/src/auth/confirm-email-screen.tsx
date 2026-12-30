@@ -1,7 +1,8 @@
 import { useState } from 'react';
 
+import { SignInLink } from '@/navigation';
 import { useServices } from '@/services';
-import { Form, Page, Paragraph, TextLink } from '@/ui';
+import { Form, Page, Paragraph } from '@/ui';
 import { MailedLink } from './mailed-link';
 
 export function ConfirmEmailScreen() {
@@ -17,7 +18,7 @@ function ConfirmEmail({ link_token }: { link_token: string }) {
     return (
       <Page title="Your address is confirmed">
         <Paragraph>Your account is ready.</Paragraph>
-        <TextLink href="/sign-in">Sign in</TextLink>
+        <SignInLink>Sign in</SignInLink>
       </Page>
     );
   }
