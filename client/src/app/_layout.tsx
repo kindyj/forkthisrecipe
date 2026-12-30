@@ -44,7 +44,8 @@ export default function RootLayout() {
   // The router paints its own background behind the screens, pale unless told otherwise.
   const router_theme = theme_name === 'dark' ? DarkTheme : DefaultTheme;
 
-  // A screen outside both guards is open to everybody: home, which is the landing page to a visitor,
+  // A screen outside both guards is open to everybody: home, which to a visitor is the landing page,
+  // or signing in on the iPhone,
   // the public page of a source or a recreation, and those not named here, such as a mailed link's, those Google and
   // Kroger send the browser back to or the privacy policy.
   return (
