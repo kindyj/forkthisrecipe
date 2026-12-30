@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { SESSION_LAST_USED } from './auth/sessions-migration.ts';
 import { checkReferences } from './check-references.ts';
 import { KROGER_SAVED_TERMS } from './kroger/saved-terms-migration.ts';
 import { MISTAKE_REPORTS } from './mistake-reports/migration.ts';
@@ -368,6 +369,7 @@ export const MIGRATIONS = [
     CHECK (is_given_back IN (0, 1))`,
   MISTAKE_REPORTS,
   KROGER_SAVED_TERMS,
+  SESSION_LAST_USED,
 ];
 
 const versionRowSchema = z.object({ user_version: z.int() });
