@@ -16,8 +16,9 @@
   "scripts": {
     "prepare": "node tooling/install-hooks.js",
     "test": "node --test \"tooling/*.test.js\" && npm test --workspaces",
+    "test:race": "npm run test:race --workspace server",
     "typecheck": "npm run typecheck --workspaces",
-    "lint": "eslint --max-warnings 0 . && prettier --check . && depcruise client server shared",
+    "lint": "node tooling/check-standard.js && eslint --max-warnings 0 . && prettier --check . && depcruise client server shared",
     "format": "prettier --write .",
     "build:web": "npm run build:web --workspace client",
     "start": "tsx --env-file-if-exists=.env server/src/index.ts"

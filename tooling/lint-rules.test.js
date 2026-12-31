@@ -46,6 +46,9 @@ const FORBIDDEN = [
   ["export { connect } from 'node:tls';", IMPORT],
   ["export { createSocket } from 'node:dgram';", IMPORT],
   ["export { request } from 'undici';", IMPORT],
+  ["export { Pool } from 'pg';", IMPORT],
+  ["export { default } from 'pg/lib/client.js';", IMPORT],
+  ["export const pg = import('pg');", SYNTAX],
   ["export const http = import('node:http');", SYNTAX],
 
   ['export const now = Date.now();', PROPERTY],
@@ -125,6 +128,8 @@ const NETWORK_CODE = [
   "export const reply = globalThis.fetch('/');",
   "export { fetch } from 'expo/fetch';",
   "export const http = import('node:http');",
+  "export { Pool } from 'pg';",
+  "export const pg = import('pg');",
 ];
 const CLOCK_CODE = [
   'export const now = Date.now();',
@@ -156,6 +161,12 @@ const ALLOWED_CODE = [
   ['server/src/ports/google-http.ts', NETWORK_CODE],
   ['server/src/ports/azure-backup-store.ts', NETWORK_CODE],
   ['server/src/ports/managed-identity.ts', NETWORK_CODE],
+  ['server/src/ports/postgres/column-types.ts', NETWORK_CODE],
+  ['server/src/ports/postgres/migrate.ts', NETWORK_CODE],
+  ['server/src/ports/postgres/postgres-database.ts', NETWORK_CODE],
+  ['server/src/ports/postgres/sign-in.ts', NETWORK_CODE],
+  ['server/src/testing/postgres-stub.ts', NETWORK_CODE],
+  ['server/src/testing/test-database.ts', NETWORK_CODE],
   // Neighbours of those files, which are let off nothing.
   ['client/src/device/device.ts', []],
   ['client/src/pictures/web-pictures.ts', []],
@@ -167,6 +178,8 @@ const ALLOWED_CODE = [
   ['server/src/ports/google.ts', []],
   ['server/src/auth/google-sign-in.ts', []],
   ['server/src/ports/backup-store.ts', []],
+  ['server/src/ports/postgres/database.ts', []],
+  ['server/src/ports/postgres/start-database.ts', []],
   ['server/src/backups/daily-backup.ts', []],
 ];
 

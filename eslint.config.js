@@ -21,6 +21,8 @@ const NETWORK = {
     'undici',
     ...bothSpellings('http', 'https', 'http2', 'net', 'tls', 'dgram'),
   ],
+  // The driver of PostgreSQL, by its name and by every path in it.
+  module_patterns: ['^pg(?![-\\w])'],
 };
 /** A package that also sends and fetches files, by its name and by every path in it. */
 const PHONE_FILES = {
@@ -160,6 +162,10 @@ export default defineConfig(
       'server/src/ports/google-http.ts',
       'server/src/ports/kroger-http.ts',
       'server/src/ports/managed-identity.ts',
+      'server/src/ports/postgres/column-types.ts',
+      'server/src/ports/postgres/migrate.ts',
+      'server/src/ports/postgres/postgres-database.ts',
+      'server/src/ports/postgres/sign-in.ts',
       // It asks node:net only what an address means.
       'server/src/ports/public-address.ts',
       'server/src/ports/public-request.ts',
@@ -167,6 +173,9 @@ export default defineConfig(
       'server/src/ports/backup-upload.test.ts',
       'server/src/ports/public-request.test.ts',
       'server/src/testing/stalling-server.ts',
+      // The stand-in for a PostgreSQL server, and the client of a real one.
+      'server/src/testing/postgres-stub.ts',
+      'server/src/testing/test-database.ts',
       'server/src/ports/resend-mail.ts',
       'server/src/ports/youtube-video-facts.ts',
     ],
