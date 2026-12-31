@@ -4,7 +4,7 @@ The base of this repository, accounts and households included, was carried over 
 
 ## Shape
 
-- One npm workspace repo, TypeScript strict everywhere: `client/` (Expo, Expo Router; its web export is the website), `server/` (Node 22, Express and built-in SQLite), `shared/` (zod schemas and types both sides import).
+- One npm workspace repo, TypeScript strict everywhere: `client/` (Expo, Expo Router; its web export is the website), `server/` (Node 26, Express and built-in SQLite), `shared/` (zod schemas and types both sides import).
 - The server serves the API and the web export from one web app.
 - Feature folders on both sides: `households/` and `auth/` so far. Each owns its routes, queries, tests and screens.
 - All I/O behind interfaces: database, clock, mail, Google, and the client's one `api` module. Business logic never touches them directly.
