@@ -40,6 +40,8 @@ az rest --method patch --output none \
 
 Configuration lives in the app's settings on Azure, not in the repository. `server/src/settings.ts` defines what the server reads; a setting it does not read yet does no harm.
 
+**The owner sets a new or changed setting on the host before the code that needs it merges.** A merge is deployed unattended, and the daily manager agent never changes a setting.
+
 `scripts/deploy.sh` refuses to run while one of these is wrong:
 
 | Setting                          | Value                          | Why                                                                                                                                 |
@@ -131,24 +133,40 @@ Azure sets `PORT` itself, and `IDENTITY_ENDPOINT` and `IDENTITY_HEADER` because 
 
 ### Unattended deploys
 
-The daily manager agent may deploy `main` with nobody asked: once in a day's run, as the last act of the run, whenever a merge is waiting, whether or not that run merged anything, including a merge an earlier run left, and only when none of the conditions below leaves the build for the owner. Everything else on this page still applies to it.
+The daily manager agent deploys `main` with nobody asked: once in a day's run, as the last act of the run, when a merge is waiting and every condition below is met. It does not matter who merged it, or whether that run or an earlier one did. Everything else on this page still applies to it, the script's own refusals included.
 
-**What it compares.** It reads the live commit from `<meta name="build">` on https://forkthisrecipe.com (the 40 characters before the first `-`), fetches `origin/main`, and looks at every commit in `git log <live>..origin/main` and every path in `git diff --no-renames --name-only <live> origin/main`, whoever merged them. What is live is read from the deployed commit and its ancestry, never from timestamps.
+**No changed file and no kind of change makes a build wait for the owner** ([`0016-no-hold-list.md`](decisions/0016-no-hold-list.md)). When the conditions are met, the deploy sends all of `main`.
 
-**It leaves the build for the owner when any of these is true, or when it cannot tell:**
+**This section is read at the commit that is live,** with `git show <live>:docs/hosting.md`, its commands included, so that a change still waiting cannot alter the rules that judge it.
 
-- The live commit cannot be read, or is not an ancestor of `origin/main`.
-- The `ci` run for the exact commit at the tip of `origin/main` has not completed successfully.
-- A deploy hold stands. The agent writes the hold, with the commit and the time, in its own notes before it starts the script, and removes it only after the script and every check below have succeeded, or as "How it deploys" allows. A hold found at the start of a run or a relaunch means the last deploy failed or was cut short. Only the owner lifts it, by removing it himself or by telling an agent to in a conversation; nothing written on GitHub lifts it.
-- A commit in the range came from a pull request opened by an account other than the owner's.
-- The range holds a change that needs the owner's hand. Apart from the database condition after it, nothing else is held by its path:
-  - Code that needs a setting, or a value of one, that the host does not have. `SETTINGS DIFFERS` or `ENVIRONMENT DIFFERS` below is such a change. The names cannot show every case, so when `server/src/settings.ts` or a file it imports has changed, the agent also reads that diff for a setting made required, a new rule tying two settings together, a narrower rule on what a setting accepts, and settings brought in from another file. A changed default is not held.
-  - The host's own configuration: a path under `azure/`.
-  - What is sent and how, and the check that judges it: `scripts/deploy*`, `server/tsconfig.build.json` and the two files it extends, `server/tsconfig.json` and `tsconfig.base.json`, and `.github/workflows/ci.yml`. `HELD PATHS` below names any that changed.
-  - This section, "Unattended deploys": `RULE DIFFERS` below.
-- The range changes a migration, wherever its file is, or how the database file is opened (`DATABASE DIFFERS` below), and the backup read below does not print `RECENT`.
-- Fewer than 25 minutes of its run are left.
-- The newest deployment in Azure's record is not complete with status 4.
+**The conditions.** Each is decided by its command. One that is not met, or that cannot be decided, means no deploy in this run: the agent's report names it, and the merge waits for a later run.
+
+- **The live commit is read from the site, never worked out from a time.** The command prints one line, and `<live>` is the 40 characters before the first `-` in its `content`:
+
+  ```sh
+  curl -s --compressed --max-time 20 https://forkthisrecipe.com/ | grep -oE '<meta name="build" content="[0-9a-f]{40}-[^"]*">'
+  ```
+
+- **The live commit is an ancestor of `origin/main`, and a merge is waiting.** The comparison below prints `COMPARED <live> <tip>`, and the two differ. `<tip>` is the commit at the tip of `origin/main`, the one the other conditions are checked for.
+- **CI passed on exactly that commit.** This prints `<tip> completed success`:
+
+  ```sh
+  gh run list --repo kindyj/forkthisrecipe --workflow ci.yml --branch main --event push --commit <tip> --limit 1 \
+    --json headSha,status,conclusion --jq '.[] | [.headSha, .status, .conclusion] | join(" ")'
+  ```
+
+- **A database change has a recent backup.** The comparison prints `DATABASE SAME`, or the backup read below prints `RECENT`.
+- **The newest deployment in Azure's record is complete and succeeded.** This prints `4` and `true`. While a failed deploy is open, `3` may stand in place of `4`, but never anything in place of `true`:
+
+  ```sh
+  az rest --url https://forkthisrecipe.scm.azurewebsites.net/api/deployments --resource https://management.azure.com/ \
+    --query "[0].[to_string(status), to_string(complete)]" --output tsv --only-show-errors
+  ```
+
+- **No failed deploy is open,** or this deploy is one of the two that "After a failed deploy" allows.
+- **At least 25 minutes of the agent's run are left.**
+
+The plan's memory is a condition too, and the script decides it: it refuses at the limit.
 
 **The comparison.** In Git Bash, in a checkout, after `git fetch origin`, with the live commit written out in the first line:
 
@@ -163,19 +181,9 @@ tip="$(git rev-parse --verify --quiet 'origin/main^{commit}')" || stop "origin/m
 git merge-base --is-ancestor "$live" "$tip" || stop "the live commit is not an ancestor of origin/main"
 changed="$(git diff --no-renames --name-only "$live" "$tip")" || stop "the changed paths cannot be read"
 
-# SAME needs two sides that are equal and not empty.
-compare() { if [[ -n "$2" && "$2" == "$3" ]]; then echo "$1 SAME"; else echo "$1 DIFFERS"; fi; }
-setting_names() { git show "$1:server/src/settings.ts" | grep -oE '^ +[A-Z][A-Z0-9_]*:' | tr -d ' ' | sort -u; }
-deploy_rule() { git show "$1:docs/hosting.md" | awk '/^##/ { on = /^### Unattended deploys$/ } on'; }
 migration_imports() { git show "$1:server/src/migrations.ts" | sed -nE "s#.*(from|import) '\./([^']+)'.*#server/src/\2#p"; }
 
 echo "COMPARED $live $tip"
-compare SETTINGS "$(setting_names "$live")" "$(setting_names "$tip")"
-compare ENVIRONMENT "$tip:server/src/index.ts" \
-  "$(git grep -lE 'process\.env|node:process' "$tip" -- server/src shared/src ':!*.test.ts')"
-compare RULE "$(deploy_rule "$live")" "$(deploy_rule "$tip")"
-held="$(grep -E '^"?(azure/|scripts/deploy|server/tsconfig(\.build)?\.json$|tsconfig\.base\.json$|\.github/workflows/ci\.yml$)' <<<"$changed")"
-echo "HELD PATHS ${held:-none}"
 before="$(migration_imports "$live")"
 after="$(migration_imports "$tip")"
 database_files="$(printf '%s\n' server/src/migrations.ts server/src/ports/sqlite-database.ts "$before" "$after" | sed '/^$/d')"
@@ -184,9 +192,7 @@ if [[ -n "$before" && -n "$after" && -z "$database" ]]; then echo "DATABASE SAME
 CHECK
 ```
 
-- **Only the exact words `SAME` and `HELD PATHS none` clear a line.** `NOT DECIDED`, an error or a missing line leaves the build for the owner.
-- `SETTINGS` compares the names in `server/src/settings.ts`. An added, renamed or removed name reads `DIFFERS`, and so does a file that was moved or deleted.
-- `ENVIRONMENT` is `SAME` while `server/src/index.ts` is the only file of the server that reads the environment, outside tests.
+- **Only the exact words `DATABASE SAME` say that the database did not change.** After `DATABASE DIFFERS`, the deploy needs the backup read. `NOT DECIDED`, an error or a missing line means no deploy.
 - `DATABASE` looks at `migrations.ts`, every file it imports and `sqlite-database.ts`. When a migration's own file imports another that changed, the agent counts that as a database change too.
 
 **The backup read, before a database change.** Backup names carry their UTC time, so the names alone answer this. It opens no backup and reads no setting:
@@ -204,11 +210,45 @@ else
 fi
 ```
 
-Anything but `RECENT`, an error included, leaves the database change for the owner. A time in the future is not recent. Two daily backups can be about 25 hours apart, since the server looks once an hour whether one is due, so 26 hours leaves room for that and no more.
+After anything but `RECENT`, an error included, the build waits for a later run, when there is a newer backup. A time in the future is not recent. Two daily backups can be about 25 hours apart, since the server looks once an hour whether one is due, so 26 hours leaves room for that and no more.
 
-**How it deploys.** `bash scripts/deploy.sh`, from a checkout at `origin/main`. The script prints a `Commit` line for what it fetched before it builds. The agent reads that line while the script runs; if it is missing or names another commit than the one compared, the agent stops the script. The agent removes the hold it wrote, and the build waits for the next run, only when all three are true: it stopped the script or the script ended with `REFUSED:`; it has confirmed that the script is no longer running; and the script's complete output has no `== Upload` line. After any other ending without success the hold stays and the agent pages the owner. When the refusal is that the direct address did not answer 403, it also pages the owner.
+**How it deploys.** `bash scripts/deploy.sh`, from a checkout at `origin/main`, with its whole output written to a file beside the agent's notes, which are kept outside this repository.
 
-**Afterwards** it checks that the home page shows the new build, `/api/health` answers `ok`, a signed-out request to `/api/ai-allowance` answers 401 and the direct address answers 403. If the script fails after the upload began, a check fails, or the result is not known, the hold stays: the agent pages the owner, does not retry and does not put an older build back.
+- Before the script starts, the agent writes `<tip>` and the time in its notes. Once the script and the checks afterwards have ended, it writes the result beside them.
+- The script prints a `Commit` line for what it fetched before it builds. The agent reads that line while the script runs. If it is missing or names another commit than `<tip>`, the agent stops the script before `== Upload`.
+- `== Upload`, on a line of its own, marks the start of the upload.
+
+**A refusal is not a failure.** When the script is confirmed to be no longer running and its output has no `== Upload` line, nothing was uploaded and the site is as it was. That holds however it ended: with `REFUSED:`, with `DEPLOY FAILED` in a check or the build, stopped by the agent, or cut short with the run. The build waits for the next run, and a cause in the code is fixed through a normal reviewed pull request. When the refusal is that the direct address did not answer 403, the agent also pages the owner.
+
+**Afterwards** the agent reads the live commit again, which must be `<tip>`, and checks that:
+
+- `curl -s --max-time 20 https://forkthisrecipe.com/api/health` prints JSON whose `status` is `ok`;
+- `curl -s -o /dev/null --max-time 20 -w '%{http_code}' https://forkthisrecipe.com/api/ai-allowance`, which is signed out, prints 401;
+- `curl -s -o /dev/null --max-time 20 -w '%{http_code}' https://forkthisrecipe.azurewebsites.net/` prints 403.
+
+**After a failed deploy.** A deploy has failed when its output has the `== Upload` line and the script then ended with any exit code but 0 or was cut off, or when a check afterwards gives a wrong answer or none. A note without a result is a failed deploy as well, unless it is a refusal as described above. The agent pages the owner, reads the deploy's output and Azure's log of the deployment, and finds the cause. The failed deploy is then open, and `<failed>` is the commit in its note. While it is open the agent deploys in two ways only, and every condition above applies to both:
+
+1. **One retry, when the host did not answer.** It is a second deploy in the same run, of the same commit: `<tip>` is still `<failed>`. The last line of the script's output must be exactly this:
+
+   ```text
+   DEPLOY FAILED: Azure did not report success within 600 seconds: https://forkthisrecipe.scm.azurewebsites.net/api/deployments
+   ```
+
+   The agent writes in its notes that the retry is used before it starts it. A retry that fails does not earn another.
+
+2. **The fix, in a later run.** The cause is fixed through a normal reviewed pull request. When that merges, the agent writes the merge in its notes as `<fix>`. Both of these must exit 0, and `<fix>` must not be `<failed>`:
+
+   ```sh
+   git merge-base --is-ancestor <failed> <fix>
+   git merge-base --is-ancestor <fix> <tip>
+   ```
+
+   If this deploy fails too, the agent pages the owner again, `<failed>` becomes its commit, the old `<fix>` is struck from the notes, and the next deploy needs a new one.
+
+- **A failed deploy is closed by a deploy that succeeds:** the script exits 0 and every check under "Afterwards" is right. It is also closed when a later run finds that the site runs it after all: `git merge-base --is-ancestor <failed> <live>` exits 0, Azure's record prints `4` and `true`, and the checks of `/api/health`, `/api/ai-allowance` and the direct address are right. Nothing else closes it, and nothing written on GitHub does.
+- **Notes that cannot be read decide nothing,** so there is no deploy in that run, and the agent pages the owner.
+- **While the site shows no build, the live commit cannot be read,** and so there is no deploy, of a fix either. The page to the owner says so.
+- **The agent never restarts the app, never rolls back and never changes a setting.** Rolling back includes putting an older build back and restoring a backup. When the cause lies in Azure, DNS or a setting, the page says what it found.
 
 ### Why the zip is already built
 
