@@ -6,7 +6,7 @@
   "description": "A recipe box for a household.",
   "license": "AGPL-3.0-only",
   "engines": {
-    "node": ">=22.13 <23"
+    "node": ">=22.13 <23 || >=26 <27"
   },
   "workspaces": [
     "client",

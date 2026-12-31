@@ -18,6 +18,7 @@ import {
   standInVideoFacts,
   standInVideoFiles,
 } from './recipe-ports.ts';
+import { writeUntilClosed } from './separate-pieces.ts';
 
 export const TEST_NOW = '2026-01-02T03:04:05.000Z';
 export const TEST_ADMIN_EMAIL = 'admin@example.test';
@@ -96,20 +97,20 @@ export async function startTestServer(
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       }),
     /**
-     * Posts a body in pieces of one byte, which `fetch` is far too slow for, and never ends it.
-     * Gives what was answered once the server has closed the connection.
+     * Posts a body in pieces of one byte, which `fetch` is far too slow for, for as long as the
+     * server reads it. Gives what was answered once the server has closed the connection.
      */
-    postInBytes: (path: string, token: string, size_bytes: number) =>
+    postInBytes: (path: string, token: string) =>
       new Promise<string>((resolve) => {
         let answer = '';
-        const socket = connect(port, '127.0.0.1');
+        const socket = connect({ port, host: '127.0.0.1', noDelay: true });
         socket.on('data', (part) => (answer += part.toString()));
         // The server may close it before all is sent.
         socket.on('error', () => {});
         socket.on('close', () => resolve(answer));
         const headers = ['Host: x', `Authorization: Bearer ${token}`, 'Transfer-Encoding: chunked'];
         socket.write([`POST ${path} HTTP/1.1`, ...headers, '', ''].join('\r\n'));
-        socket.write('1\r\nA\r\n'.repeat(size_bytes));
+        writeUntilClosed(socket, '1\r\nA\r\n');
       }),
     async stop() {
       server.closeAllConnections();
