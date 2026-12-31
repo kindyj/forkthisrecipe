@@ -182,7 +182,84 @@ describe('the page says that', () => {
       'a fix that fails gets no more than another failed deploy',
       'It is a failed deploy like any other: at most the one retry of point 1, under exactly its conditions, and after that only a new fix.',
     ],
+    [
+      'a deploy is once in a day, as the last act',
+      "deploys `main` with nobody asked: once in a day's run, as the last act of the run, when a merge is waiting and every condition below is met.",
+    ],
+    [
+      'nothing is waiting when the live commit is the tip',
+      'The comparison below prints `COMPARED <live> <tip>`, and the two differ.',
+    ],
+    [
+      'only the exact words clear the database',
+      '**Only the exact words `DATABASE SAME` say that the database did not change.** After `DATABASE DIFFERS`, the deploy needs the backup read. `NOT DECIDED`, an error or a missing line means no deploy.',
+    ],
+    [
+      "a file that a migration's own file imports counts",
+      "When a migration's own file imports another that changed, the agent counts that as a database change too.",
+    ],
+    [
+      'no recent backup means a later run',
+      'After anything but `RECENT`, an error included, the build waits for a later run,',
+    ],
+    [
+      'a refusal needs a script that has ended',
+      'When the script is confirmed to be no longer running and its complete output',
+    ],
+    [
+      'a deploy has failed after the upload began, or at a check',
+      'A deploy has failed when its output has the `== Upload` line and the script then ended with any exit code but 0 or was cut off, or when a check afterwards gives a wrong answer or none.',
+    ],
+    [
+      'a note without a result is a failure',
+      'A note without a result is a failed deploy as well, unless it is a refusal as described above.',
+    ],
+    [
+      'an open failure allows two deploys, under every condition',
+      'While it is open the agent deploys in two ways only, and every condition above applies to both:',
+    ],
+    [
+      'the retry needs one exact line',
+      "The last line of the script's output must be exactly this:",
+    ],
+    ['a used fix is struck from the notes', 'and the old `<fix>` is struck from the notes.'],
+    [
+      'a success closes a failed deploy',
+      '- **A failed deploy is closed by a deploy that succeeds:** the script exits 0 and every check under "Afterwards" is right.',
+    ],
+    [
+      'a failed deploy that is live and healthy is closed',
+      "It is also closed when a later run finds that the site runs it after all: `git merge-base --is-ancestor <failed> <live>` exits 0, Azure's record prints `4` and `true`, and the checks of `/api/health`, `/api/ai-allowance` and the direct address are right.",
+    ],
+    [
+      'nothing else closes a failed deploy',
+      'Nothing else closes it, and nothing written on GitHub does.',
+    ],
+    [
+      'notes that cannot be read mean no deploy',
+      '- **Notes that cannot be read decide nothing,** so there is no deploy in that run,',
+    ],
+    [
+      'a site that shows no build gets no deploy',
+      '- **While the site shows no build, the live commit cannot be read,** and so there is no deploy, of a fix either.',
+    ],
+    [
+      'the agent never restarts, rolls back or changes a setting',
+      '- **The agent never restarts the app, never rolls back and never changes a setting.**',
+    ],
   ]) {
     test(rule, () => assert.ok(section.includes(sentence), sentence));
   }
+});
+
+test('no other sentence of the page makes a build wait for the owner', () => {
+  const sentences = section.split(/(?<=[.:;])\s+|\n\n/);
+  const holds = sentences.filter((sentence) =>
+    /\b(wait|held|hold|left|leave)\w*\b.*\bowner\b|\bowner (\w+ )?(lift|deploy)/is.test(sentence),
+  );
+  assert.equal(holds.length, 1, holds.join('\n'));
+  assert.match(
+    holds[0],
+    /^\*\*No changed file and no kind of change makes a build wait for the owner\*\*/,
+  );
 });
