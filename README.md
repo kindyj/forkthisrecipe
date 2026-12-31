@@ -22,7 +22,7 @@ TypeScript throughout, in one npm workspace repository:
 
 ## Run it
 
-You need Node 22.13 or later in the 22 line, and [gitleaks](https://github.com/gitleaks/gitleaks#installing) on your PATH to commit.
+You need Node 26 (22.13 or later in the 22 line still works), and [gitleaks](https://github.com/gitleaks/gitleaks#installing) on your PATH to commit.
 
 ```sh
 npm install
