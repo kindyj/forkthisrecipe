@@ -162,6 +162,27 @@ test('recording a use does not bring back a session that has ended', async (t) =
   assert.equal(await useOnDay(31), 401);
 });
 
+test('recording a use writes nothing from 180 days after the session began', async (t) => {
+  const { server, ada, stored, started_at_ms } = await start(t);
+  const recordOnDay = (day: number) => {
+    const now_ms = started_at_ms + Math.round(day * DAY_MS);
+    recordUse(server.database, { token_hash: hashToken(ada.token), now_ms });
+  };
+  // Used often enough that only the 180-day limit is left to end it.
+  for (let day = 20; day < 178; day += 20) recordOnDay(day);
+  recordOnDay(178);
+  const before = stored();
+  assert.equal(before?.last_used_at_ms, started_at_ms + 178 * DAY_MS);
+
+  for (const day of [180, 181]) {
+    recordOnDay(day);
+    assert.deepEqual(stored(), before);
+  }
+
+  recordOnDay(180 - 1 / DAY_MS);
+  assert.equal(stored()?.last_used_at_ms, started_at_ms + 180 * DAY_MS - 1);
+});
+
 test('the next sign-in, by anybody, removes the sessions that have ended and no other', async (t) => {
   const { server, ada, useOnDay, passTo } = await start(t);
   const { token: unused_token } = startSession(server.database, {
