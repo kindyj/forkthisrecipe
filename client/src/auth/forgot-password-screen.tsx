@@ -1,7 +1,8 @@
 import { useRouter } from 'expo-router';
 
+import { SignInLink } from '@/navigation';
 import { useServices } from '@/services';
-import { Form, Page, Paragraph, TextLink } from '@/ui';
+import { Form, Page, Paragraph } from '@/ui';
 
 export function ForgotPasswordScreen() {
   const { api } = useServices();
@@ -17,7 +18,7 @@ export function ForgotPasswordScreen() {
           router.push('/check-your-email');
         }}
       />
-      <TextLink href="/sign-in">Sign in</TextLink>
+      <SignInLink>Sign in</SignInLink>
     </Page>
   );
 }

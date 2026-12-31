@@ -3,6 +3,7 @@ import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { RefusedError } from '@/api';
+import { SignInLink } from '@/navigation';
 import { useServices, useSessionStatus } from '@/services';
 import { LoadProblem, Page, Paragraph, Problem, problemWords, TextLink } from '@/ui';
 import { KrogerOutcome, outcomeOf } from './kroger-outcome';
@@ -78,7 +79,7 @@ function NotSignedInWords() {
         You are not signed in here, so nothing was added to your Kroger cart. Sign in, then start
         again from the recipe.
       </Paragraph>
-      <TextLink href="/sign-in">Sign in</TextLink>
+      <SignInLink>Sign in</SignInLink>
     </>
   );
 }

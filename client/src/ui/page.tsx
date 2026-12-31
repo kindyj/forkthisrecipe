@@ -119,10 +119,17 @@ export function Quiet({ children }: { children: ReactNode }) {
   return <Text style={[styles.quiet, { color: theme.quiet }]}>{children}</Text>;
 }
 
-export function TextLink({ href, children }: { href: Href; children: string }) {
+interface TextLinkProps {
+  href: Href;
+  /** Goes back to the screen, closing those above it, rather than opening another. */
+  dismissTo?: boolean;
+  children: string;
+}
+
+export function TextLink({ href, dismissTo, children }: TextLinkProps) {
   const theme = useTheme();
   return (
-    <Link href={href} style={[styles.link, { color: theme.link }]}>
+    <Link href={href} dismissTo={dismissTo} style={[styles.link, { color: theme.link }]}>
       {children}
     </Link>
   );

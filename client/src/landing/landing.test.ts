@@ -6,9 +6,12 @@ import { LANDING_WORDS } from '@forkthisrecipe/shared';
 import { createElement } from 'react';
 
 import { DESKTOP_WIDTH, openScreen, PHONE_WIDTH, smallServer } from '../testing/index.ts';
+// Metro gives the iPhone app this file in place of `home-screen.tsx`, which Node does not do.
+import { HomeScreen as IPhoneHomeScreen } from './home-screen.native.tsx';
 import { HomeScreen } from './index.ts';
 
 const home = createElement(HomeScreen);
+const iphone_home = createElement(IPhoneHomeScreen);
 const { pitch, steps, kroger_heading, kroger, cost_heading, cost } = LANDING_WORDS;
 
 for (const [device, window_width] of [
@@ -79,6 +82,30 @@ test('home changes with the session: the box is gone once the member signs out',
   await session.end();
   await catchUp();
   assert.ok(text().includes(pitch));
+  assert.ok(!text().includes('Pancakes'));
+  await session.start('token-1');
+  await catchUp();
+  assert.ok(text().includes('Pancakes'));
+});
+
+test('a visitor on the iPhone opens the app at signing in, not at the landing page', async () => {
+  const { text, headings } = await openScreen(iphone_home);
+  assert.deepEqual(headings(), ['Sign in to Fork This Recipe']);
+  assert.ok(!text().includes(pitch), text());
+});
+
+test('on the iPhone, a member has the box at home, and signing in again once signed out', async () => {
+  const server = smallServer();
+  server.box.seedRecipe();
+  const { text, headings, session, catchUp } = await openScreen(iphone_home, {
+    token: 'token-1',
+    server,
+  });
+  assert.ok(text().includes('Pancakes'));
+  await session.end();
+  await catchUp();
+  assert.deepEqual(headings(), ['Sign in to Fork This Recipe']);
+  assert.ok(!text().includes(pitch));
   assert.ok(!text().includes('Pancakes'));
   await session.start('token-1');
   await catchUp();

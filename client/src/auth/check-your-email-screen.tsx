@@ -1,4 +1,5 @@
-import { Page, Paragraph, TextLink } from '@/ui';
+import { SignInLink } from '@/navigation';
+import { Page, Paragraph } from '@/ui';
 
 /** Says the same whoever has the address, as the server does. */
 export function CheckYourEmailScreen() {
@@ -8,7 +9,7 @@ export function CheckYourEmailScreen() {
         If the address is right, a message from us arrives within a few minutes. Open the link in it
         to go on. If nothing comes, look in your spam folder, or ask again and check the address.
       </Paragraph>
-      <TextLink href="/sign-in">Sign in</TextLink>
+      <SignInLink>Sign in</SignInLink>
     </Page>
   );
 }

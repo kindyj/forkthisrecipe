@@ -4,7 +4,7 @@ How the client shows the recipe box, as built on 2026-12-24. The routes they cal
 
 | Address                                             | Screen                                                                                                                       | Folder                 |
 | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ---------------------- |
-| `/`                                                 | The recipe box for a member. A visitor sees the landing page (`0011-landing-page.md`)                                        | `landing/`, `recipes/` |
+| `/`                                                 | The recipe box for a member. A visitor sees the landing page, or on the iPhone signing in (`0011-landing-page.md`)           | `landing/`, `recipes/` |
 | `/add-recipe`                                       | Paste a link, paste text, use pictures (`0012-recipes-from-pictures.md`), name a dish (`0013-recreations.md`), or type it in | `recipes/`             |
 | `/recipes/<recipe_id>`                              | The recipe: open notes for next time, then our version and its check                                                         | `recipes/`             |
 | `/recipes/<recipe_id>/cook`                         | "I cooked this", and what came of it                                                                                         | `cookings/`            |
