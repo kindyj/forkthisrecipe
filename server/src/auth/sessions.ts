@@ -73,8 +73,9 @@ export function recordUse(
 ): void {
   database.run(
     `UPDATE sessions SET last_used_at_ms = ?
-     WHERE token_hash = ? AND ${LAST_USE_MS} <= ? AND ${LAST_USE_MS} > ?`,
-    ...[now_ms, token_hash, now_ms - DAY_MS, now_ms - UNUSED_LIMIT_MS],
+     WHERE token_hash = ? AND expires_at_ms > ?
+       AND ${LAST_USE_MS} <= ? AND ${LAST_USE_MS} > ?`,
+    ...[now_ms, token_hash, now_ms, now_ms - DAY_MS, now_ms - UNUSED_LIMIT_MS],
   );
 }
 
