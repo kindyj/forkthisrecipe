@@ -218,7 +218,7 @@ After anything but `RECENT`, an error included, the build waits for a later run,
 - The script prints a `Commit` line for what it fetched before it builds. The agent reads that line while the script runs. If it is missing or names another commit than `<tip>`, the agent stops the script before `== Upload`.
 - `== Upload`, on a line of its own, marks the start of the upload.
 
-**A refusal is not a failure.** When the script is confirmed to be no longer running and its output has no `== Upload` line, nothing was uploaded and the site is as it was. That holds however it ended: with `REFUSED:`, with `DEPLOY FAILED` in a check or the build, stopped by the agent, or cut short with the run. The build waits for the next run, and a cause in the code is fixed through a normal reviewed pull request. When the refusal is that the direct address did not answer 403, the agent also pages the owner.
+**A refusal is not a failure.** When the script is confirmed to be no longer running and its complete output has no `== Upload` line, nothing was uploaded and the site is as it was. That holds however it ended: with `REFUSED:`, with `DEPLOY FAILED` in a check or the build, stopped by the agent, or cut short with the run. The build waits for the next run, and a cause in the code is fixed through a normal reviewed pull request. An output file that is missing or cannot be read means a failed deploy, not a refusal. When the refusal is that the direct address did not answer 403, the agent also pages the owner.
 
 **Afterwards** the agent reads the live commit again, which must be `<tip>`, and checks that:
 
@@ -243,7 +243,7 @@ After anything but `RECENT`, an error included, the build waits for a later run,
    git merge-base --is-ancestor <fix> <tip>
    ```
 
-   If this deploy fails too, the agent pages the owner again, `<failed>` becomes its commit, the old `<fix>` is struck from the notes, and the next deploy needs a new one.
+   If this deploy fails too, the agent pages the owner again, `<failed>` becomes its commit, and the old `<fix>` is struck from the notes. It is a failed deploy like any other: at most the one retry of point 1, under exactly its conditions, and after that only a new fix.
 
 - **A failed deploy is closed by a deploy that succeeds:** the script exits 0 and every check under "Afterwards" is right. It is also closed when a later run finds that the site runs it after all: `git merge-base --is-ancestor <failed> <live>` exits 0, Azure's record prints `4` and `true`, and the checks of `/api/health`, `/api/ai-allowance` and the direct address are right. Nothing else closes it, and nothing written on GitHub does.
 - **Notes that cannot be read decide nothing,** so there is no deploy in that run, and the agent pages the owner.

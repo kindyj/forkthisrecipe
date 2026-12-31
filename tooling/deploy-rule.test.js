@@ -5,19 +5,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, test } from 'node:test';
 
+import { blockWith } from './deploy-rule-page.js';
 import { findBash, run, scratchClone, scratchFolder } from './deploy-scratch-clone.js';
-
-const page = readFileSync(join(import.meta.dirname, '..', 'docs', 'hosting.md'), 'utf8');
-const [, after_heading] = page.replaceAll('\r\n', '\n').split('\n### Unattended deploys\n');
-const [section] = after_heading.split(/\n##+ /);
-const blocks = [...section.matchAll(/^ *```\w+\n([\s\S]*?)^ *```$/gm)].map(([, block]) => block);
-
-/** The one block of the section that holds this text. */
-function blockWith(text) {
-  const found = blocks.filter((block) => block.includes(text));
-  assert.equal(found.length, 1, `blocks with ${text}`);
-  return found[0];
-}
 
 const MIGRATIONS = 'server/src/migrations.ts';
 const FILES = {
@@ -47,7 +36,8 @@ async function liveCheckout(t) {
   await shell(`git init -q -b main; git config user.name Test; git config user.email test@example.com
     git config core.autocrlf false`);
   const live = await commit(FILES);
-  const compare = (from) => shell(blockWith('NOT DECIDED').replace('<live commit>', from));
+  const compare = (from, before = '') =>
+    shell(`${before}\n${blockWith('NOT DECIDED').replace('<live commit>', from)}`);
   return { live, commit, compare };
 }
 
@@ -112,6 +102,17 @@ describe('the comparison', { concurrency: true }, () => {
     assert.match((await compare(live)).output, /^DATABASE DIFFERS /m);
   });
 
+  test('does not decide when the changed paths cannot be read', async (t) => {
+    const { live, commit, compare } = await liveCheckout(t);
+    await commit({ 'other.txt': 'one\n' });
+    const { status, output } = await compare(
+      live,
+      'git() { [ "$1" != diff ] && command git "$@"; }; export -f git;',
+    );
+    assert.equal(status, 1, output);
+    assert.equal(output, 'NOT DECIDED: the changed paths cannot be read\n');
+  });
+
   test('does not decide without a live commit that is on main', async (t) => {
     const { live, commit, compare } = await liveCheckout(t);
     const off_main = await commit({ 'other.txt': 'one\n' });
@@ -142,7 +143,7 @@ describe('the backup read', { concurrency: true }, () => {
     ['25 hours old', [backupOf('01T11'), backupOf('01T03')], 0, 'RECENT'],
     ['27 hours old', [backupOf('01T09')], 0, 'NOT RECENT'],
     ['in the future', [backupOf('02T14')], 0, 'NOT RECENT'],
-    ['of another form', ['forkthisrecipe-newest.db'], 0, 'NOT RECENT'],
+    ['of another form', [`${backupOf('02T11')}.part`], 0, 'NOT RECENT'],
     ['missing', [], 0, 'NOT RECENT'],
     ['listed with an error', [backupOf('02T11')], 1, 'NOT RECENT'],
   ]) {
