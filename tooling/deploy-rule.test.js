@@ -130,23 +130,25 @@ describe('the comparison', { concurrency: true }, () => {
 });
 
 describe('the backup read', { concurrency: true }, () => {
-  const HOUR_MS = 3_600_000;
-  const backupMade = (hours_ago) => {
-    const time = new Date(Date.now() - hours_ago * HOUR_MS).toISOString().replace(/[:.]/g, '-');
-    return `forkthisrecipe-${time}.db`;
-  };
+  // Stands in for the clock, at noon UTC on 2026-01-02. The page calls it in two ways.
+  const NOON = `date() {
+  if [ "$2" = -d ]; then command date -u -d "2026-01-02 12:00 UTC $3" "$4"
+  else command date -u -d '2026-01-02 12:00 UTC' "$2"; fi
+}
+`;
+  const backupOf = (time) => `forkthisrecipe-2026-01-${time}-00-00-000Z.db`;
   // Each row: the test's name, the names az lists, its exit code, and the word expected.
   for (const [backups, names, code, word] of [
-    ['25 hours old', [backupMade(80), backupMade(25)], 0, 'RECENT'],
-    ['27 hours old', [backupMade(27)], 0, 'NOT RECENT'],
-    ['in the future', [backupMade(-2)], 0, 'NOT RECENT'],
+    ['25 hours old', [backupOf('01T11'), backupOf('01T03')], 0, 'RECENT'],
+    ['27 hours old', [backupOf('01T09')], 0, 'NOT RECENT'],
+    ['in the future', [backupOf('02T14')], 0, 'NOT RECENT'],
     ['of another form', ['forkthisrecipe-newest.db'], 0, 'NOT RECENT'],
     ['missing', [], 0, 'NOT RECENT'],
-    ['listed with an error', [backupMade(1)], 1, 'NOT RECENT'],
+    ['listed with an error', [backupOf('02T11')], 1, 'NOT RECENT'],
   ]) {
     test(`prints ${word} when the newest is ${backups}`, async (t) => {
       const az = `az() { printf '%s\\r\\n' ${names.join(' ')}; return ${code}; }\n`;
-      const { output } = await run(findBash(), ['-c', az + blockWith('storage blob list')], {
+      const { output } = await run(findBash(), ['-c', NOON + az + blockWith('storage blob list')], {
         cwd: scratchFolder(t),
         env: process.env,
       });
