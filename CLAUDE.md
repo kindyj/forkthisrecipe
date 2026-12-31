@@ -10,6 +10,7 @@ The architecture and the owner's decisions are in `docs/decisions/0001-architect
 - `client/`: Expo (React Native) with Expo Router. Its web export is the website. One codebase for both: never add a web-only front end or a separate native app. iPhone only for now; Android is left for later.
 - `server/`: Express on Node's built-in SQLite (`node:sqlite`). It serves the API and the client's web export.
 - `shared/`: zod schemas and the types inferred from them. Client and server both import from here; neither declares an API shape of its own.
+- The repository follows the app standard, at the version in `standard.json`. The files listed there are standard-owned and never edited here: `node tooling/check-standard.js`, a part of `npm run lint`, fails when one differs. To change one, file an issue on app-standards.
 
 ## Conventions
 
@@ -44,9 +45,10 @@ The architecture and the owner's decisions are in `docs/decisions/0001-architect
 
 Run from the repository root.
 
-- `npm test` runs the tests in `tooling/` that prove the lint and import rules fire, then every workspace's tests.
+- `npm test` runs the tests in `tooling/` that prove the lint and import rules fire, then every workspace's tests. The tests of `server/src/ports/postgres/` use the PostgreSQL that `TEST_DATABASE_URL` names, or PGlite inside the test's own process when it is not set. In CI it must be set.
+- `npm run test:race` runs the `*.race.ts` tests, which need `TEST_DATABASE_URL` to name a real PostgreSQL. CI runs them.
 - `npm run typecheck` runs `tsc --noEmit` in every workspace.
-- `npm run lint` runs eslint, the formatter check and the import-boundary check.
+- `npm run lint` runs the check of the standard-owned files, eslint, the formatter check and the import-boundary check.
 - `npm run build:web` exports the client to `client/dist`, which the server serves, and writes the service worker there.
 - `npm run icons --workspace client` draws the website's and the iPhone app's icons again after a change to `client/assets/app-icon.svg`.
 - `npm run format` rewrites files the way the formatter check wants them.
