@@ -181,9 +181,14 @@ export {
 } from './recreations.ts';
 export {
   creditSchema,
+  hiddenSourceListSchema,
+  hiddenSourceSchema,
+  MAX_SHOWN_REMOVAL_REQUESTS,
   removalRequestSchema,
   sourceSchema,
   type Credit,
+  type HiddenSource,
+  type HiddenSourceList,
   type RemovalRequest,
   type Source,
 } from './sources.ts';
