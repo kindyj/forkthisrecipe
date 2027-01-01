@@ -6,9 +6,11 @@ import {
   type RecipeContent,
   type Recreation,
   type RecreationCredit,
+  type RecreationList,
 } from '@forkthisrecipe/shared';
 import { z } from 'zod';
 
+import { PAGE_SIZE, pageOf, readTimeCursor, timeCursor } from '../pages.ts';
 import type { Database } from '../ports/index.ts';
 import { dishKey, isLikelySameMaker } from './dish-names.ts';
 
@@ -36,6 +38,15 @@ const keptSchema = z
     content: recipeContentSchema.parse(JSON.parse(row.content)),
   }));
 
+const summaryRowsSchema = z.array(
+  z.object({
+    recreation_id: z.string(),
+    dish_name: z.string(),
+    maker_name: z.string().nullable(),
+    created_at_ms: z.int(),
+  }),
+);
+
 const SELECT_KEPT = `SELECT recreations.id AS recreation_id, dish_name, maker_name, content
   FROM recreations`;
 
@@ -43,6 +54,21 @@ const SELECT_KEPT = `SELECT recreations.id AS recreation_id, dish_name, maker_na
 export function findRecreation(database: Database, id: string): KeptRecreation | undefined {
   const row = database.get(`${SELECT_KEPT} WHERE id = ? AND is_removed = 0`, id);
   return row && keptSchema.parse(row);
+}
+
+/** A page of those on the site, the newest first. */
+export function listRecreations(database: Database, cursor: string | undefined): RecreationList {
+  const { at_ms, id } = readTimeCursor(cursor);
+  const rows = database.all(
+    `SELECT id AS recreation_id, dish_name, maker_name, created_at_ms FROM recreations
+     WHERE is_removed = 0 AND (created_at_ms, id) < (?, ?)
+     ORDER BY created_at_ms DESC, id DESC LIMIT ?`,
+    ...[at_ms, id, PAGE_SIZE + 1],
+  );
+  const { page, next_cursor } = pageOf(summaryRowsSchema.parse(rows), (last) =>
+    timeCursor({ at_ms: last.created_at_ms, id: last.recreation_id }),
+  );
+  return { recreations: page, next_cursor };
 }
 
 /** Also of one that was removed, which a household's copy still names. */

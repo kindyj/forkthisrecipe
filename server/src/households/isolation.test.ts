@@ -219,6 +219,7 @@ const ROUTES: RouteCase[] = [
     status: 200,
   },
   { method: 'GET', path: '/ai-allowance', status: 200 },
+  { method: 'GET', path: '/admin/recreations', status: 403 },
   { method: 'DELETE', path: '/admin/recreations/:recipe_id', status: 403 },
   { method: 'GET', path: '/admin/beta-testers', status: 403 },
   {

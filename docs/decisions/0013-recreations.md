@@ -92,21 +92,23 @@ The owner decided on issue #91 what this is to be: a member names a dish, such a
 
 ## The routes
 
-| Method and path                                | Request                       | Reply                                                                    |
-| ---------------------------------------------- | ----------------------------- | ------------------------------------------------------------------------ |
-| `POST /api/recipes/from-dish`                  | `recreateDishRequestSchema`   | 201 or 200 `recreatedRecipeSchema`: a Recipe and its `web_search`. A use |
-| `POST /api/recipes/from-recreation`            | `saveRecreationRequestSchema` | 201 or 200 Recipe. No AI and no use, as with a link the site has         |
-| `GET /api/recreations/:recreation_id`          |                               | 200 `recreationSchema`. Open to everybody                                |
-| `DELETE /api/admin/recreations/:recreation_id` |                               | 204, also if it was removed before. For an admin                         |
+| Method and path                                | Request                       | Reply                                                                      |
+| ---------------------------------------------- | ----------------------------- | -------------------------------------------------------------------------- |
+| `POST /api/recipes/from-dish`                  | `recreateDishRequestSchema`   | 201 or 200 `recreatedRecipeSchema`: a Recipe and its `web_search`. A use   |
+| `POST /api/recipes/from-recreation`            | `saveRecreationRequestSchema` | 201 or 200 Recipe. No AI and no use, as with a link the site has           |
+| `GET /api/recreations/:recreation_id`          |                               | 200 `recreationSchema`. Open to everybody                                  |
+| `GET /api/admin/recreations`                   | `?cursor=`                    | 200 `recreationListSchema`, a page of them, the newest first. For an admin |
+| `DELETE /api/admin/recreations/:recreation_id` |                               | 204, also if it was removed before. For an admin                           |
 
 - **The public page's answer is the recipe, the dish and its maker.** It does not say when it was written.
 - **A removed recreation has no page, no recipe and no names to find it by.** The site keeps its id, its dish and its maker, because the copies that households keep are marked with them. A household's copy stays whole, with its versions and cookings, and its answer says that the recreation is removed. Whoever asks for the dish next has it written anew, with a search if it has a maker. That is a use and counts for the limits like any new dish, also for a household that keeps a copy of the removed one: the new recipe is put beside it.
+- **An admin's list has the dish, its maker and when it was written** (issue #100). It leaves out the removed ones and says nothing of who asked. Its cursor is the time and id of the last one shown, so what is removed or added meanwhile moves no page.
 - **A removal request does not reach a recreation,** since only an admin removes one.
 
 | Status | Message                                                                                              | When                                                                                                 |
 | ------ | ---------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | 400    | `dish_text: …`                                                                                       | Not one line of 2 to 120 characters with a letter in it                                              |
-| 403    | `Only an admin can do that.`                                                                         | Removing                                                                                             |
+| 403    | `Only an admin can do that.`                                                                         | Listing or removing                                                                                  |
 | 404    | `There is no such recipe.`                                                                           | Unknown or removed                                                                                   |
 | 422    | `That dish could not be identified, so nothing was saved. …`                                         | A use                                                                                                |
 | 422    | `That does not name a dish. …`                                                                       | A use                                                                                                |
@@ -125,6 +127,7 @@ Which of these are a use is under "What it costs a member". A dish that the site
 - **"Name a dish" is a way of its own** on `/add-recipe`, beside "Paste text", so that a name is not taken for a recipe or a recipe for a name. The name is one line of up to 120 characters. More than that is not sent, and the member is told to use "Paste text". The field itself keeps line breaks, because a browser joins the lines of what is pasted into a field of one line, and a short recipe would then look like a name.
 - **The mark stands under the title,** on the household's recipe and on the public page: "Written by AI, modelled on the … by …. It is not the maker's own recipe."
 - **The public page is `/recreations/<recreation_id>`.** A visitor who wants to save it is brought back after signing up. An admin sees a button there that removes it.
+- **An admin's list of them is `/recreations`,** reached from Settings. Each has the same removal, asked twice, and its dish's name leads to its public page.
 - **What Google sends to show with a search** is held in the memory of the device that asked, until the session ends or the app is closed, and shown on the recipe.
   - The website puts it in an `iframe` with `sandbox` and a content policy that allow styles and links, and no script, form or request. These two are the guarantee. Before that the browser's own parser takes out elements that suggestions have no use for, such as `<link rel="preconnect">`, and has links open a tab of their own (`withLinksApart`). That is a help, and nothing relies on it. It never becomes part of the page.
   - The iPhone app has nothing that shows HTML, since that needs another package. It shows the searches as links to Google.
@@ -180,5 +183,4 @@ Google's page on [structured answers](https://aistudio.google.com/docs/structure
 ## Not built
 
 - Waiting after misuse. The AI already says apart from a dish it cannot place when something is plainly no food.
-- A list of all recreations.
 - Bringing a removed recreation back.

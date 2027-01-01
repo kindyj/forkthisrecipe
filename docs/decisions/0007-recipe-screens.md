@@ -15,10 +15,11 @@ How the client shows the recipe box, as built on 2026-12-24. The routes they cal
 | `/recipes/<recipe_id>/versions/<version_id>`        | One version in full, its check, and "Make this our version"                                                                  | `versions/`            |
 | `/recipes/<recipe_id>/versions/<version_id>/kroger` | Choosing products, a store, and pickup or delivery for a Kroger cart. See `0010-kroger-cart.md`                              | `kroger/`              |
 | `/kroger-return`                                    | Where Kroger's answer is brought to. It finishes the trip, says how it ended, and leads back to the recipe                   | `kroger/`              |
+| `/recreations`                                      | For an admin: every recreation on the site, the newest first, each with its removal                                          | `recreations/`         |
 | `/recreations/<recreation_id>`                      | A recreation's public page, open to everybody. An admin can remove it there                                                  | `recreations/`         |
 | `/r/<source_id>`                                    | A source's public page, open to everybody                                                                                    | `sources/`             |
 
-Settings has the allowance and, for an admin, the beta testers (`allowance/`). What a recipe says is drawn and typed in one place, `recipe-content/`, for all of these.
+Settings has the allowance and, for an admin, the beta testers and the way to `/recreations` (`allowance/`). What a recipe says is drawn and typed in one place, `recipe-content/`, for all of these.
 
 ## Choices
 

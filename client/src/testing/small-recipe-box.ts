@@ -27,7 +27,7 @@ import {
 
 import { noContent, refusal, type RecordedRequest } from './recorded-server';
 import { answerKroger, findAtKroger, smallKroger } from './small-kroger';
-import { answerRecreations, recreateFor, smallRecreations } from './small-recreations';
+import { answerRecreations, recreateFor, smallRecreations, summariesOf } from './small-recreations';
 import { OPENED_AT_MS } from './still-device';
 
 export const PANCAKES: RecipeContent = recipeContentSchema.parse({
@@ -215,6 +215,10 @@ export function smallRecipeBox() {
 
     if (kind === 'ai-allowance') return Response.json(box.allowance);
     if (kind === 'kroger') return answerKroger(box, [id, part], body);
+    if (kind === 'admin' && id === 'recreations' && part === undefined) {
+      const { items, next_cursor } = page(summariesOf(box));
+      return Response.json({ recreations: items, next_cursor });
+    }
     if (kind === 'recreations' || part === 'recreations' || id === 'recreations') {
       return answerRecreations(box, method, part ?? id);
     }
