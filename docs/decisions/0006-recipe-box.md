@@ -171,16 +171,20 @@ A **use** is one thing the AI is asked to do: read a link the site had not read,
 - 429 `You have used your 5 imports for this month. More are available from 2027-01-01 at 00:00 UTC. You can still type recipes in.` For a beta tester it says `today`.
 - 429 `Everybody together has used up what the site can read with AI today. More are available from … UTC. You can still type recipes in.`
 
-| Method and path                                | Request                   | Reply                                                 |
-| ---------------------------------------------- | ------------------------- | ----------------------------------------------------- |
-| `GET /api/ai-allowance`                        |                           | 200 `aiAllowanceSchema`                               |
-| `GET /api/admin/beta-testers`                  | `?cursor=`                | 200 `betaTesterListSchema`, in order of address       |
-| `PUT /api/admin/beta-testers`                  | `betaTesterRequestSchema` | 204, also if the address was there                    |
-| `DELETE /api/admin/beta-testers`               | `betaTesterRequestSchema` | 204, also if the address was not there                |
-| `GET /api/admin/recreations`                   | `?cursor=`                | 200 `recreationListSchema`. See `0013-recreations.md` |
-| `DELETE /api/admin/recreations/:recreation_id` |                           | 204. See `0013-recreations.md`                        |
+| Method and path                                     | Request                   | Reply                                                                                      |
+| --------------------------------------------------- | ------------------------- | ------------------------------------------------------------------------------------------ |
+| `GET /api/ai-allowance`                             |                           | 200 `aiAllowanceSchema`                                                                    |
+| `GET /api/admin/beta-testers`                       | `?cursor=`                | 200 `betaTesterListSchema`, in order of address                                            |
+| `PUT /api/admin/beta-testers`                       | `betaTesterRequestSchema` | 204, also if the address was there                                                         |
+| `DELETE /api/admin/beta-testers`                    | `betaTesterRequestSchema` | 204, also if the address was not there                                                     |
+| `GET /api/admin/recreations`                        | `?cursor=`                | 200 `recreationListSchema`. See `0013-recreations.md`                                      |
+| `DELETE /api/admin/recreations/:recreation_id`      |                           | 204. See `0013-recreations.md`                                                             |
+| `GET /api/admin/hidden-sources`                     | `?cursor=`                | 200 `hiddenSourceListSchema`, the one asked about last first                               |
+| `POST /api/admin/hidden-sources/:source_id/restore` |                           | 204. 404 `There is no such hidden page.` if unknown or not hidden, so also the second time |
 
 - `uses_allowed`, `uses_left` and `renews_at_ms` are null for an admin. When the site's limit is what stands in the way, `uses_left` is 0 and `renews_at_ms` is the next UTC day.
+- **Restoring a source undoes its hiding and nothing else** (issue #17). Its public page can be read and its link imported again, and the copies households kept lead to the page again. Its removal requests stay as they are, and a new one hides it again. Another hidden address of the same page stays hidden.
+- An admin sees the newest 5 removal requests of each hidden source, and how many there are. The list does not give the address somebody left with a request.
 - The admin routes answer anybody else 403 `Only an admin can do that.` before looking at the address. Show the admin screen when `tier` is `admin`.
 - The address is in the JSON body of both, the `DELETE` too, and never in the URL. Somebody can be made a beta tester before they sign up.
 - Deleting an account also takes its address off the beta testers.
@@ -222,7 +226,7 @@ A **use** is one thing the AI is asked to do: read a link the site had not read,
 - Reading a recipe from an Instagram photo, or from a video inside a post of several pictures.
 - Trying the AI again on a cooking that is saved without a version.
 - Deleting a single version, or searching and sorting the box.
-- Showing a hidden source again, reading removal requests, and mail about one. They are rows in `removal_requests`.
+- Mail about a removal request, and showing an admin the address left with one. They are rows in `removal_requests`.
 - Reading `ai_uses` as a cost.
 - Reading a source again after its video or page has changed.
 - Calories, ratings, comments, and sharing a household's own version.

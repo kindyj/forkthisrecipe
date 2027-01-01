@@ -78,6 +78,7 @@ export default function RootLayout() {
             name="recipes/[recipe_id]/versions/[version_id]/kroger"
             options={{ title: 'Add to a Kroger cart' }}
           />
+          <Stack.Screen name="hidden-sources" options={{ title: 'Hidden pages' }} />
           <Stack.Screen name="recreations/index" options={{ title: 'Recreations' }} />
           <Stack.Screen name="settings" />
         </Stack.Protected>

@@ -3,6 +3,7 @@ import {
   betaTesterListSchema,
   cookingListSchema,
   cookingSchema,
+  hiddenSourceListSchema,
   krogerProductsSchema,
   krogerSetupSchema,
   krogerStoresSchema,
@@ -43,6 +44,7 @@ import {
   type RecipeList,
   type RecreateDishRequest,
   type RecreatedRecipe,
+  type HiddenSourceList,
   type Recreation,
   type RecreationList,
   type SaveRecreationRequest,
@@ -91,6 +93,10 @@ export interface RecipeApi {
   getSource(source_id: string): Promise<Source>;
   /** Open to everybody. */
   requestRemoval(asking: RemovalRequest): Promise<void>;
+  /** For an admin. */
+  listHiddenSources(cursor?: string): Promise<HiddenSourceList>;
+  /** For an admin. */
+  restoreSource(source_id: string): Promise<void>;
 
   /** Open to everybody. */
   getRecreation(recreation_id: string): Promise<Recreation>;
@@ -202,6 +208,14 @@ export function recipeCalls({ call, callSignedIn }: Callers): RecipeApi {
       read(sourceSchema, call('GET', `/sources/${encodeURIComponent(source_id)}`)),
     async requestRemoval(asking) {
       await call('POST', '/removal-requests', asking);
+    },
+    listHiddenSources: (cursor) =>
+      read(
+        hiddenSourceListSchema,
+        callSignedIn('GET', `/admin/hidden-sources${pageQuery(cursor)}`),
+      ),
+    async restoreSource(source_id) {
+      await callSignedIn('POST', `/admin/hidden-sources/${encodeURIComponent(source_id)}/restore`);
     },
 
     getRecreation: (recreation_id) =>
