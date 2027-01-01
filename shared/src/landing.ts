@@ -30,6 +30,8 @@ export const LANDING_WORDS = {
   cost_heading: 'What it costs',
   cost: 'Free to keep and cook from; a small free allowance of AI use.',
   sign_up: 'Sign up',
+  /** What somebody without scripts reads at `/`. Other screens keep the web export's own line. */
+  scripts_off: 'Turn on JavaScript to sign up or sign in.',
   sign_in: 'Sign in',
 } as const;
 

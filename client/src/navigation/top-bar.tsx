@@ -17,7 +17,7 @@ const MEMBER_DESTINATIONS: readonly Destination[] = [
 ];
 const VISITOR_DESTINATIONS: readonly Destination[] = [
   { href: '/sign-in', label: 'Sign in' },
-  { href: '/sign-up', label: 'Create an account' },
+  { href: '/sign-up', label: 'Sign up' },
 ];
 
 /** The way around the website on a wide window. A narrow one has the links on its screens. */
