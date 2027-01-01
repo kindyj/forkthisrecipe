@@ -18,8 +18,10 @@ const STYLE = `<style>
 export function writeLandingPage(page: string, public_url: string): string {
   const with_title = replaceIn(page, /<title>[^<]*<\/title>/, writeTitle());
   const with_tags = replaceIn(with_title, '</head>', `${writeTags(public_url)}\n  </head>`);
+  // The web export's own line for whoever runs no script gives way to the landing page's.
+  const with_line = replaceIn(with_tags, /<noscript>[^<]*<\/noscript>/, writeScriptsOff());
   // React empties this element as it first draws the app.
-  return replaceIn(with_tags, '<div id="root">', `<div id="root">${writeWords()}`);
+  return replaceIn(with_line, '<div id="root">', `<div id="root">${writeWords()}`);
 }
 
 function replaceIn(page: string, place: string | RegExp, words: string): string {
@@ -30,6 +32,8 @@ function replaceIn(page: string, place: string | RegExp, words: string): string 
 }
 
 const writeTitle = () => `<title>${escapeHtml(LANDING_WORDS.title)}</title>`;
+
+const writeScriptsOff = () => `<noscript>${escapeHtml(LANDING_WORDS.scripts_off)}</noscript>`;
 
 function writeTags(public_url: string): string {
   const { site_name, title, description } = LANDING_WORDS;
