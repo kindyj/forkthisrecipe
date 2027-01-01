@@ -162,8 +162,9 @@ export function findRecipeFromSource(
 
 /**
  * The household's recipe from a source that is refused as hidden, if it saved one: from the address
- * itself, or else the newest from a hidden address of the same page. Two queries that each have a
- * parameter the other lacks may name two recipes, so such an address does not count.
+ * itself, or else from the hidden address of the same page that shares the most parameters with it,
+ * the newest where several share as many. Two queries that each have a parameter the other lacks may
+ * name two recipes, so such an address does not count.
  */
 export function findRecipeFromHidden(
   database: Database,
@@ -181,7 +182,14 @@ export function findRecipeFromHidden(
     ...[household_id, ...hidden.values],
   );
   const copies = z.array(z.object({ id: z.string(), canonical_url: z.string() })).parse(rows);
-  return copies.find((copy) => isQueryWithinOther(copy.canonical_url, canonical_url))?.id;
+  const countParameters = (address: string) => new URL(address).searchParams.size;
+  // One query is within the other, so what they share is all of the shorter one.
+  const countShared = (copy: { canonical_url: string }) =>
+    Math.min(countParameters(copy.canonical_url), countParameters(canonical_url));
+  const [closest] = copies
+    .filter((copy) => isQueryWithinOther(copy.canonical_url, canonical_url))
+    .sort((one, other) => countShared(other) - countShared(one));
+  return closest?.id;
 }
 
 /** The household's recipe from a recreation, if it saved one. */
