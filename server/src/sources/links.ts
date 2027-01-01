@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+
 import { FACEBOOK_HOSTS, findReelId, INSTAGRAM_HOSTS, isWithinAny } from '../ports/index.ts';
 
 export type ReadableLink = { kind: 'youtube' | 'web'; canonical_url: string };
@@ -61,12 +63,38 @@ export function readLink(text: string): ReadableLink | { refusal: string } {
   return { kind: 'web', canonical_url: url.href };
 }
 
-/** Whether every parameter of one address's query, with its value, is also in the other's. */
+/**
+ * Whether every parameter of one address's query is also in the other's, with the same values. The
+ * parameters may be in any order, but the values of a repeated one may not: a site can read the
+ * first or the last.
+ */
 export function isQueryWithinOther(one_url: string, other_url: string): boolean {
-  const [one, other] = [new URL(one_url).searchParams, new URL(other_url).searchParams];
-  const isWithinQuery = (inner: URLSearchParams, outer: URLSearchParams) =>
-    [...inner].every(([name, value]) => outer.has(name, value));
+  const [one, other] = [valuesByName(one_url), valuesByName(other_url)];
+  const isWithinQuery = (inner: Map<string, string[]>, outer: Map<string, string[]>) =>
+    [...inner].every(([name, values]) => isDeepStrictEqual(values, outer.get(name)));
   return isWithinQuery(one, other) || isWithinQuery(other, one);
+}
+
+/** The values of each parameter in an address's query, in their order, as `decodeToBytes` has them. */
+function valuesByName(address: string): Map<string, string[]> {
+  const values_by_name = new Map<string, string[]>();
+  for (const parameter of new URL(address).search.slice(1).split('&').filter(Boolean)) {
+    const [name = '', ...value_parts] = parameter.split('=').map(decodeToBytes);
+    const values = values_by_name.get(name) ?? [];
+    values.push(value_parts.join('='));
+    values_by_name.set(name, values);
+  }
+  return values_by_name;
+}
+
+/**
+ * Decodes a part of a query to one character for each byte. `URLSearchParams` decodes to text, where
+ * all bytes that are not valid UTF-8 become the same character.
+ */
+function decodeToBytes(encoded: string): string {
+  return encoded
+    .replaceAll('+', ' ')
+    .replace(/%([\da-f]{2})/gi, (_, hex: string) => String.fromCharCode(Number.parseInt(hex, 16)));
 }
 
 /** A site whose posts can be videos, as the member is told of it. */

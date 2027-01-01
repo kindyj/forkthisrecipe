@@ -52,6 +52,9 @@ for (const [name, leads_to] of [
   });
 }
 
+/** For a test of two requests that wait for each other: if one never comes, the test fails. */
+const WAITING = { timeout: 10_000 };
+
 /**
  * Sends one link for two members and gives the statuses. Both get the page at the same moment, and
  * the first member always goes on first: the second request is sent once the first is at the page.
@@ -83,13 +86,17 @@ async function sendTogether(
   return answers.map(({ status }) => status);
 }
 
-test('a member is not refused for one whose account is deleted while both wait', async (t) => {
-  const { server, ada, eve } = await start(t);
-  const deleteAda = () => ada.api('DELETE', '/account');
-  assert.deepEqual(await sendTogether(server, [ada, eve], deleteAda), [409, 201]);
-});
+test(
+  'a member is not refused for one whose account is deleted while both wait',
+  WAITING,
+  async (t) => {
+    const { server, ada, eve } = await start(t);
+    const deleteAda = () => ada.api('DELETE', '/account');
+    assert.deepEqual(await sendTogether(server, [ada, eve], deleteAda), [409, 201]);
+  },
+);
 
-test('a member with uses left is not refused for one who has none', async (t) => {
+test('a member with uses left is not refused for one who has none', WAITING, async (t) => {
   const { server, ada, eve } = await start(t, { ...TEST_LIMITS, free_uses_per_month: 0 });
   server.database.run('INSERT INTO beta_testers VALUES (?, 1)', eve.email);
   assert.deepEqual(await sendTogether(server, [ada, eve]), [429, 201]);
@@ -143,6 +150,25 @@ test('an older copy of the page is given when the newest is of another query', a
   const again = await importLink(ada, `${PAGE_URL}?id=1&a=1`);
   assert.equal(again.id, recipes[0]?.id);
 });
+
+for (const [name, saved, sent, given] of [
+  ['the copy sharing the most parameters', ['?id=1', ''], '?id=1&a=1', '?id=1'],
+  ['the closest of three', ['?id=1', '?id=1&a=1', ''], '?id=1&a=1&b=1', '?id=1&a=1'],
+  ['the newest of two that share as many', ['?a=1', '?id=1'], '?id=1&a=1', '?id=1'],
+  ['the newest when the page is sent without a query', ['?id=1', '?id=2'], '', '?id=2'],
+] as const) {
+  test(`of a household's copies of a hidden page, ${name} is given`, async (t) => {
+    const { server, ada, eve } = await start(t);
+    const recipe_ids = new Map<string, string>();
+    for (const query of saved) {
+      server.clock.advance(1000);
+      recipe_ids.set(query, (await importLink(ada, `${PAGE_URL}${query}`)).id);
+    }
+    for (const query of saved) await hide(eve, `${PAGE_URL}${query}`);
+    const again = await importLink(ada, `${PAGE_URL}${sent}`);
+    assert.equal(again.id, recipe_ids.get(given));
+  });
+}
 
 test('a hidden page at the top of a site is told apart from others by its query', async (t) => {
   const { ada, eve } = await start(t);
