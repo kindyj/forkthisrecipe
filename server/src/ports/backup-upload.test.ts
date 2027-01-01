@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { mkdtemp, rm, stat, utimes, writeFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,7 +21,7 @@ interface Upload {
 /** A store on this machine, reached with the real `fetch`, which keeps the uploads that finished. */
 async function startStore(t: TestContext) {
   const uploads: Upload[] = [];
-  const server = createServer(async (request, response) => {
+  async function keepUpload(request: IncomingMessage, response: ServerResponse) {
     if (request.method === 'HEAD') {
       response.writeHead(404, { 'x-ms-error-code': 'BlobNotFound' }).end();
       return;
@@ -38,7 +38,8 @@ async function startStore(t: TestContext) {
       bytes: Buffer.concat(chunks),
     });
     response.writeHead(201).end();
-  });
+  }
+  const server = createServer((request, response) => void keepUpload(request, response));
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => {

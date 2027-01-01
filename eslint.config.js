@@ -134,6 +134,33 @@ export default defineConfig(
       ...forbid(NETWORK, PHONE_FILES, CLOCK, SQLITE),
     },
   },
+  {
+    // These rules read types, so each file is linted with the tsconfig.json beside it.
+    files: ['server/src/**/*.{ts,tsx,mts,cts}'],
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+    rules: {
+      '@typescript-eslint/no-floating-promises': [
+        'error',
+        // The runner waits for a test by itself.
+        { allowForKnownSafeCalls: [{ from: 'package', package: 'node:test', name: 'test' }] },
+      ],
+      '@typescript-eslint/no-misused-promises': 'error',
+      '@typescript-eslint/await-thenable': 'error',
+    },
+  },
+  {
+    // The pool waits for what `onConnect` gives, but the types of `pg` say that it gives nothing.
+    // The file is standard-owned, so it is not changed here. Every other check stays on.
+    files: ['server/src/ports/postgres/postgres-database.ts'],
+    rules: {
+      '@typescript-eslint/no-misused-promises': [
+        'error',
+        { checksVoidReturn: { properties: false } },
+      ],
+    },
+  },
   { files: ['client/src/**'], rules: forbid(NETWORK, PHONE_FILES, CLOCK, SQLITE, CONSOLE) },
   // The implementations behind the interfaces, each let off its own rule only.
   { files: ['client/src/api/**'], rules: forbid(PHONE_FILES, CLOCK, SQLITE, CONSOLE) },
