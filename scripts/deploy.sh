@@ -189,7 +189,7 @@ main() {
   step "Checks, on the files of that commit"
   (
     cd "$work/source"
-    npm ci --no-audit --no-fund
+    npm ci --ignore-scripts --no-audit --no-fund
     npm test
     npm run typecheck
     npm run lint
