@@ -177,8 +177,9 @@ for (const [encoding, compress] of Object.entries(ENCODINGS)) {
 
 /**
  * The pieces are sent one in each turn of the event loop, which on a busy machine takes longer than
- * the reader waits for a page. So this reader waits longer than the test may take: only the limit on
- * pieces can end the read and its connection in time, and without it the test fails.
+ * the reader waits for a page. So this reader waits longer than the test may take, and its time
+ * limit cannot end the read before the limit on pieces does. Without the limit on pieces, the size
+ * limit ends the read, and the test fails because the error it expects does not come.
  */
 const piece_limits = { test: { timeout: 120_000 }, reader: { timeout_ms: 600_000 } };
 test(
