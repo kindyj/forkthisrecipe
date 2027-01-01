@@ -5,10 +5,12 @@ import { test, type TestContext } from 'node:test';
 import { recreationListSchema } from '@forkthisrecipe/shared';
 
 import { PAGE_SIZE } from '../pages.ts';
+import type { Database } from '../ports/index.ts';
 import { addMember, type TestMember } from '../testing/members.ts';
 import { refusalOf } from '../testing/recipes.ts';
 import { recreate } from '../testing/recreations.ts';
 import { startTestServer, TEST_ADMIN_EMAIL, type TestServer } from '../testing/test-server.ts';
+import { listRecreations } from './recreations.ts';
 
 const PATH = '/admin/recreations';
 
@@ -100,6 +102,22 @@ test('a full page has no page after it until there is one recreation more', asyn
   const first = await pageAt(admin);
   assert.deepEqual(first.ids, newest_first);
   assert.deepEqual(await pageAt(admin, first.next_cursor), { ids: [oldest], next_cursor: null });
+});
+
+test('a page reads one recreation more than it shows, however many there are', async (t) => {
+  const { server } = await start(t);
+  for (let number = 0; number < PAGE_SIZE + 3; number += 1) keep(server, 1000 + number);
+  const rows_read: number[] = [];
+  const counting: Database = {
+    ...server.database,
+    all(...query) {
+      const rows = server.database.all(...query);
+      rows_read.push(rows.length);
+      return rows;
+    },
+  };
+  assert.equal(listRecreations(counting, undefined).recreations.length, PAGE_SIZE);
+  assert.deepEqual(rows_read, [PAGE_SIZE + 1]);
 });
 
 test('pages lose and repeat none that were kept in the same moment', async (t) => {
