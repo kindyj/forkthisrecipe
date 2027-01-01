@@ -16,7 +16,7 @@ The rest of this file says how it was built.
 
 ## How its words reach the HTML
 
-- **The words are in one place, `shared/src/landing.ts`.** The screen shows them, and the server writes them into the page it sends for `/` (`server/src/landing/`), once as it starts: the title, the description, the Open Graph tags and the text.
+- **The words are in one place, `shared/src/landing.ts`.** The screen shows them, and the server writes them into the page it sends for `/` (`server/src/landing/`), once as it starts: the title, the description, the Open Graph tags, the text, and the line read with scripts off, which takes the place of the web export's own. Other screens keep that one.
 - **Expo's static rendering was not used.** Its `web.output` is one setting for the whole website and makes a file for each route, and here it stays at `single` (`GOTCHAS.md`). The server also knows the site's own address, `PUBLIC_URL`, which the tags and the sitemap need in full.
 - **Every other address is sent the page as it was built,** a source's public page included.
 - **Where scripts run, the written words are not drawn.** The app draws the same ones, and a member would see them flash by. React removes them as it first draws the app.

@@ -23,10 +23,11 @@ test('a member on a wide window reaches the box, adding and settings from the ba
 
 test('a visitor is offered to sign in or sign up, and no screen that needs a member', async () => {
   const { links } = await openBar({ pathname: '/r/source-1' });
-  assert.deepEqual(
-    links().map(({ href }) => href),
-    ['/', '/sign-in', '/sign-up'],
-  );
+  assert.deepEqual(links(), [
+    { label: 'Fork This Recipe', href: '/' },
+    { label: 'Sign in', href: '/sign-in' },
+    { label: 'Sign up', href: '/sign-up' },
+  ]);
 });
 
 test('the bar marks the screen that is open, and none on a screen it does not name', async () => {

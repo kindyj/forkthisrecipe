@@ -79,6 +79,17 @@ test('the page sent for / says what the site is, before any script runs', async 
   );
 });
 
+test('a visitor with scripts off reads at / what to turn JavaScript on for', async (t) => {
+  const readNoscript = (page: string) =>
+    [...page.matchAll(/<noscript>(?!<style>)(.*?)<\/noscript>/g)].map(([, words = '']) =>
+      words.trim(),
+    );
+  const line = 'Turn on JavaScript to sign up or sign in.';
+  assert.deepEqual(readNoscript(writeLandingPage(CLIENT_PAGE, TEST_PUBLIC_URL)), [line]);
+  const server = await openSite(t);
+  assert.deepEqual(readNoscript(await (await server.request('/')).text()), [line]);
+});
+
 test('a question mark after / changes nothing in the page', async (t) => {
   const server = await openSite(t);
   const plain = await (await server.request('/')).text();
@@ -141,7 +152,7 @@ test("the words go into the client's own page, which keeps everything else it ha
   assert.ok(body.includes(LANDING_WORDS.pitch));
   assert.ok(page.indexOf('<div id="root"><main') > page.indexOf('<body>'));
   for (const line of CLIENT_PAGE.split('\n')) {
-    if (/<title>|<\/head>|id="root"/.test(line)) continue;
+    if (/<title>|<\/head>|<noscript>|id="root"/.test(line)) continue;
     assert.ok(page.includes(line), line);
   }
 });
@@ -156,7 +167,7 @@ test('the pictures and the icon the page names are files of the website', () => 
 });
 
 test('a page with nowhere to put the words is refused', () => {
-  for (const missing of ['<title>', '</head>', '<div id="root">']) {
+  for (const missing of ['<title>', '</head>', '<noscript>', '<div id="root">']) {
     assert.throws(
       () => writeLandingPage(CLIENT_PAGE.replace(missing, ''), TEST_PUBLIC_URL),
       /The page of the web export has no/,
