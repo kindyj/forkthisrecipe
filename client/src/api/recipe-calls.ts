@@ -11,6 +11,7 @@ import {
   logCookingReplySchema,
   recipeListSchema,
   recreatedRecipeSchema,
+  recreationListSchema,
   recreationSchema,
   recipeSchema,
   reportMistakeReplySchema,
@@ -43,6 +44,7 @@ import {
   type RecreateDishRequest,
   type RecreatedRecipe,
   type Recreation,
+  type RecreationList,
   type SaveRecreationRequest,
   type RemovalRequest,
   type ReportMistakeReply,
@@ -92,6 +94,8 @@ export interface RecipeApi {
 
   /** Open to everybody. */
   getRecreation(recreation_id: string): Promise<Recreation>;
+  /** For an admin. */
+  listRecreations(cursor?: string): Promise<RecreationList>;
   /** For an admin. */
   removeRecreation(recreation_id: string): Promise<void>;
 
@@ -202,6 +206,8 @@ export function recipeCalls({ call, callSignedIn }: Callers): RecipeApi {
 
     getRecreation: (recreation_id) =>
       read(recreationSchema, call('GET', recreationPath(recreation_id))),
+    listRecreations: (cursor) =>
+      read(recreationListSchema, callSignedIn('GET', `/admin/recreations${pageQuery(cursor)}`)),
     async removeRecreation(recreation_id) {
       await callSignedIn('DELETE', `/admin${recreationPath(recreation_id)}`);
     },

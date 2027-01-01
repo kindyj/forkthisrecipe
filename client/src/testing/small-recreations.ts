@@ -4,10 +4,15 @@ import {
   recreateDishRequestSchema,
   saveRecreationRequestSchema,
   type Recreation,
+  type RecreationSummary,
   type WebSearch,
 } from '@forkthisrecipe/shared';
 
 import { noContent, refusal } from './recorded-server';
+import { OPENED_AT_MS } from './still-device';
+
+/** One on the site, written when the screen was opened unless it says otherwise. */
+type KeptRecreation = Recreation & { created_at_ms?: number };
 
 /** A recreation for a test to put on the site. */
 export const BIG_ONE: Recreation = {
@@ -28,7 +33,8 @@ type Recreating = { recreation: Recreation; web_search: WebSearch | null };
 /** What the small server knows of recreations. */
 export function smallRecreations() {
   return {
-    recreations: [] as Recreation[],
+    /** The last one is the newest. */
+    recreations: [] as KeptRecreation[],
     /** Whether the stand-in AI sees a dish in pictures, and not a written recipe. */
     is_dish_in_pictures: false,
     /** Stands in for the AI that is given a dish. */
@@ -59,6 +65,15 @@ export async function recreateFor(
   if (!box.recreations.includes(given.recreation)) box.recreations.push(given.recreation);
   return { id, ...given };
 }
+
+/** What an admin's list says of each, the newest first. */
+export const summariesOf = ({ recreations }: SmallRecreations): RecreationSummary[] =>
+  recreations
+    .map(({ content: _content, created_at_ms = OPENED_AT_MS, ...named }) => ({
+      ...named,
+      created_at_ms,
+    }))
+    .reverse();
 
 export function answerRecreations(box: SmallRecreations, method: string, id: string) {
   const recreation = box.recreations.find((kept) => kept.recreation_id === id);
