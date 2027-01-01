@@ -1,5 +1,10 @@
 import { once } from 'node:events';
-import { createServer, request as httpRequest } from 'node:http';
+import {
+  createServer,
+  request as httpRequest,
+  type IncomingMessage,
+  type ServerResponse,
+} from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { TestContext } from 'node:test';
 import { setTimeout as wait } from 'node:timers/promises';
@@ -27,14 +32,15 @@ export async function startStallingServer(
   t: TestContext,
   { status = 200, headers = {}, answer = () => undefined }: StallingOptions = {},
 ) {
-  const server = createServer(async (request, response) => {
+  async function startAnswer(request: IncomingMessage, response: ServerResponse) {
     request.resume();
     await once(request, 'end');
     const whole = answer(request.url ?? '', request.method ?? '');
     if (whole) {
       response.writeHead(whole.status, Object.fromEntries(whole.headers)).end(await whole.text());
     } else response.writeHead(status, { 'content-type': 'text/html', ...headers }).write('{"a":');
-  });
+  }
+  const server = createServer((request, response) => void startAnswer(request, response));
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => {
