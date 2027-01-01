@@ -11,6 +11,7 @@ The owner decided on issue #91 what this is to be: a member names a dish, such a
 - It is marked as written by AI and modelled on the dish, never as the maker's own recipe. It has a public page.
 - A dish the AI does not know and cannot find is refused, and nothing is saved.
 - It stands until an admin removes it. Members cannot ask for another one.
+- **A dish that is also sold as a mix** (issue #99, 2026-12-30): "Always from basic ingredients; a request for the mix is a request for the dish; no mention of the mix." A recreation is always written from basic ingredients, never from a branded mix or kit, and does not say that a shop-bought mix exists. The instructions to the AI say all of this (`gemini-recreation-prompts.ts`), and the server does not check the answer for it.
 
 ## From a picture
 
