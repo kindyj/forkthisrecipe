@@ -1,6 +1,7 @@
 import type { Household } from '@forkthisrecipe/shared';
 
 import type { RecordedRequest } from './recorded-server';
+import { answerHiddenSources, type SmallRemovalRequests } from './small-hidden-sources';
 import { answerHousehold } from './small-household';
 import { smallRecipeBox } from './small-recipe-box';
 
@@ -22,6 +23,7 @@ export function smallServer() {
     requests,
     household: structuredClone(HOUSEHOLD),
     box: smallRecipeBox(),
+    removal_requests: new Map() as SmallRemovalRequests,
     /** While set, every request fails with it: an error for no answer, or a response. */
     failure: undefined as (() => Response | Error) | undefined,
     send: (async (url, init) => {
@@ -34,6 +36,7 @@ export function smallServer() {
       requests.push(request);
       const reply =
         server.failure?.() ??
+        answerHiddenSources(server.box.sources, server.removal_requests, request) ??
         (await server.box.answer(request)) ??
         answerHousehold(server.household, request);
       if (reply instanceof Error) throw reply;

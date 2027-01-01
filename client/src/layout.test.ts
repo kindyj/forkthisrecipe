@@ -79,7 +79,7 @@ test('a signed-in member opens the app at home, not at the screens for signing i
       ...[...recipe_screens, 'versions/[version_id]', 'versions/[version_id]/kroger'].map(
         (name) => `${recipe}/${name}`,
       ),
-      'recreations/index settings',
+      'hidden-sources recreations/index settings',
     ].join(' '),
     'r/[source_id] recreations/[recreation_id]',
   ]);
