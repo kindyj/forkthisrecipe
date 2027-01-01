@@ -6,7 +6,16 @@ import { test } from 'node:test';
 import { ESLint } from 'eslint';
 
 const repository_root = join(import.meta.dirname, '..');
-const eslint = new ESLint({ cwd: repository_root });
+const eslint = new ESLint({
+  cwd: repository_root,
+  // Reading types takes a file on the disk, or one named here: a test below makes up its files.
+  overrideConfig: {
+    files: ['server/src/**/*.{ts,tsx,mts,cts}'],
+    languageOptions: {
+      parserOptions: { projectService: { allowDefaultProject: ['server/src/health/a.*'] } },
+    },
+  },
+});
 
 async function reportedRules(code, path) {
   const [report] = await eslint.lintText(code, { filePath: join(repository_root, path) });
@@ -72,6 +81,43 @@ for (const [code, rule] of FORBIDDEN) {
     assert.deepEqual(await reportedRules(code, FEATURE_FILE), [rule]);
   });
 }
+
+const HAS_RECIPE = 'declare function hasRecipe(id: string): Promise<boolean>;\n';
+const PROMISE_CODE = [
+  [`${HAS_RECIPE}hasRecipe('a');`, '@typescript-eslint/no-floating-promises'],
+  [`${HAS_RECIPE}if (hasRecipe('a')) throw new Error();`, '@typescript-eslint/no-misused-promises'],
+  ["export const title = await 'Soup';", '@typescript-eslint/await-thenable'],
+];
+for (const [code, rule] of PROMISE_CODE) {
+  test(`the server may not write ${code.replaceAll('\n', ' ')}`, async () => {
+    for (const path of [FEATURE_FILE, 'server/src/recipes/recipes.test.ts']) {
+      assert.deepEqual(await reportedRules(code, path), [rule]);
+    }
+  });
+}
+
+test('the server may wait for a promise, or mark it as left on purpose', async () => {
+  const waited = "if (await hasRecipe('a')) throw new Error();";
+  const left = "void hasRecipe('a');\nhasRecipe('b').catch(() => {});";
+  for (const code of [waited, left]) {
+    assert.deepEqual(await reportedRules(`${HAS_RECIPE}${code}\nexport {};`, FEATURE_FILE), []);
+  }
+});
+
+test('only the pool of PostgreSQL may give a promise to a property typed as giving nothing', async () => {
+  const MISUSED = '@typescript-eslint/no-misused-promises';
+  const pool_file = 'server/src/ports/postgres/postgres-database.ts';
+  const property = 'export const hooks: { onConnect: () => void } = { onConnect: async () => {} };';
+  const argument = '[1].forEach(async () => {});\nexport {};';
+
+  assert.deepEqual(await reportedRules(property, pool_file), []);
+  for (const path of [FEATURE_FILE, 'server/src/ports/postgres/migrate.ts']) {
+    assert.deepEqual(await reportedRules(property, path), [MISUSED]);
+  }
+  for (const [code, rule] of [...PROMISE_CODE, [argument, MISUSED]]) {
+    assert.deepEqual(await reportedRules(code, pool_file), [rule]);
+  }
+});
 
 const CONSOLE_CODE = [
   ["console.log('words');", GLOBAL],
