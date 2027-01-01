@@ -39,5 +39,9 @@
     "@expo/fingerprint": {
       "minimatch": "^11.0.21"
     }
+  },
+  "allowScripts": {
+    "esbuild": false,
+    "fsevents": false
   }
 }

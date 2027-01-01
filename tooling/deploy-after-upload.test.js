@@ -79,7 +79,7 @@ describe('a deploy that succeeds', { concurrency: true }, () => {
     const { status, output } = await deploy({ EXPO_PUBLIC_API_URL: 'http://dev.example' });
     assert.equal(status, 0, output);
     assert.deepEqual(noted('npm-calls'), [
-      'ci --no-audit --no-fund with a developer address',
+      'ci --ignore-scripts --no-audit --no-fund with a developer address',
       'test with a developer address',
       'run typecheck with a developer address',
       'run lint with a developer address',
