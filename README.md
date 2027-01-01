@@ -78,3 +78,11 @@ It asks for the key at a hidden prompt. Never set a key with a bare `az webapp c
 AGPL-3.0. See [`LICENSE`](LICENSE).
 
 The Google logo in `client/public/google-g.png` belongs to Google and is not covered by that licence. Google's terms for using it: https://developers.google.com/identity/branding-guidelines
+
+## Contributions and issues
+
+Pull requests from outside are not taken. To report a bug, open an [issue](https://github.com/kindyj/forkthisrecipe/issues).
+
+## Reporting a security problem
+
+Report it privately, by email to contact@forkthisrecipe.com, the address on the site's privacy page (https://forkthisrecipe.com/privacy). Please do not open a public issue for it.
