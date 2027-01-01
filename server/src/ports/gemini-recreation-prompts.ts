@@ -1,6 +1,7 @@
 /** How the AI is to give a dish's two names, wherever it is asked for them. */
 export const NAME_RULES = `- "dish_name" is the name the dish itself goes by, spelled as its maker or most people spell it, without the maker's name, a size, a link, or words about who asks or why. It has at most 80 characters. Leave out a country or a year that only tells versions of the dish apart, as in "Big Mac (UK)" or "2024 Big Mac", and keep one that belongs to the name, as in "1955 Burger".
-- "maker_name" is the restaurant, chain or brand the dish belongs to, spelled as it spells itself, in at most 60 characters. It is null for a dish that is nobody's own. Never give the name of a private person, such as a relative or a friend.`;
+- "maker_name" is the restaurant, chain or brand the dish belongs to, spelled as it spells itself, in at most 60 characters. It is null for a dish that is nobody's own. Never give the name of a private person, such as a relative or a friend.
+- A mix or kit that is sold for making a dish is not a dish of its own. If one is asked for or shown, such as a boxed biscuit mix, treat it as a request for the dish that is made with it: "dish_name" is that dish, without "mix" or "kit".`;
 
 export const DISH_PROMPT = `Somebody wants a recipe for making something like a dish. The text that follows this message is what they typed to name it. Say which dish it names.
 
@@ -30,6 +31,8 @@ ${NAME_RULES}
 - The title names the dish and says that this is a homemade one, such as "Homemade club sandwich". Never say or suggest that the recipe is the maker's own or comes from them.
 - Give every ingredient an amount in "quantity_text", and give "servings_text", "prep_mins" and "cook_mins". They are your own estimates.
 - "servings_text" is the amount only, such as "4" or "10 to 12 biscuits", without "Serves", "Makes" or another verb.
+- Write the recipe from basic ingredients, never from a branded mix or kit, also if what was found or the maker's own description uses one.
+- Do not say anywhere in the recipe that a shop-bought mix or kit for the dish exists.
 - Cook meat, fish, eggs and anything else that needs it until it is safe to eat, and say how to tell.
 - Say in "notes" what you are unsure of, if anything. Give no links and name no web pages.
 - Write in English unless the dish's name is in another language.
