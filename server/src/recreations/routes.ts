@@ -4,8 +4,9 @@ import { Router } from 'express';
 import { adminOnly, type AllowanceLimits } from '../allowance/index.ts';
 import type { CountAttempt } from '../auth/index.ts';
 import type { Ports } from '../ports/index.ts';
+import { sentCursor } from '../pages.ts';
 import { ReplyError } from '../reply-error.ts';
-import { findRecreation, removeRecreation } from './recreations.ts';
+import { findRecreation, listRecreations, removeRecreation } from './recreations.ts';
 
 interface RecreationRouteOptions extends Ports {
   allowance_limits: AllowanceLimits;
@@ -23,6 +24,13 @@ export function recreationRoutes(options: RecreationRouteOptions): Router {
     if (!kept) throw noSuchRecreation();
     response.json(kept satisfies Recreation);
   });
+
+  router.get(
+    '/admin/recreations',
+    adminOnly(options, (request, response) => {
+      response.json(listRecreations(database, sentCursor(request)));
+    }),
+  );
 
   router.delete(
     '/admin/recreations/:recreation_id',

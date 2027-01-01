@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { recipeContentSchema } from './recipe-content.ts';
+import { cursorSchema, recipeContentSchema } from './recipe-content.ts';
 
 /** How long what a member types to name a dish may be. A recipe that is pasted is longer. */
 export const MAX_DISH_TEXT_LENGTH = 120;
@@ -24,6 +24,18 @@ export const recreationCreditSchema = namedDishSchema.extend({
 export const recreationSchema = namedDishSchema.extend({
   recreation_id: z.uuid(),
   content: recipeContentSchema,
+});
+
+/** One recreation in the list an admin reads. It says nothing of who asked for it. */
+export const recreationSummarySchema = namedDishSchema.extend({
+  recreation_id: z.uuid(),
+  created_at_ms: z.int(),
+});
+
+/** What `GET /api/admin/recreations` answers, the newest first. Removed ones are left out. */
+export const recreationListSchema = z.object({
+  recreations: z.array(recreationSummarySchema),
+  next_cursor: cursorSchema.nullable(),
 });
 
 /** `POST /api/recipes/from-dish` */
@@ -52,6 +64,8 @@ export const webSearchSchema = z.object({
 export type NamedDish = z.infer<typeof namedDishSchema>;
 export type RecreationCredit = z.infer<typeof recreationCreditSchema>;
 export type Recreation = z.infer<typeof recreationSchema>;
+export type RecreationSummary = z.infer<typeof recreationSummarySchema>;
+export type RecreationList = z.infer<typeof recreationListSchema>;
 export type RecreateDishRequest = z.infer<typeof recreateDishRequestSchema>;
 export type SaveRecreationRequest = z.infer<typeof saveRecreationRequestSchema>;
 export type WebSearch = z.infer<typeof webSearchSchema>;
