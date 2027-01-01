@@ -171,13 +171,14 @@ A **use** is one thing the AI is asked to do: read a link the site had not read,
 - 429 `You have used your 5 imports for this month. More are available from 2027-01-01 at 00:00 UTC. You can still type recipes in.` For a beta tester it says `today`.
 - 429 `Everybody together has used up what the site can read with AI today. More are available from … UTC. You can still type recipes in.`
 
-| Method and path                                | Request                   | Reply                                           |
-| ---------------------------------------------- | ------------------------- | ----------------------------------------------- |
-| `GET /api/ai-allowance`                        |                           | 200 `aiAllowanceSchema`                         |
-| `GET /api/admin/beta-testers`                  | `?cursor=`                | 200 `betaTesterListSchema`, in order of address |
-| `PUT /api/admin/beta-testers`                  | `betaTesterRequestSchema` | 204, also if the address was there              |
-| `DELETE /api/admin/beta-testers`               | `betaTesterRequestSchema` | 204, also if the address was not there          |
-| `DELETE /api/admin/recreations/:recreation_id` |                           | 204. See `0013-recreations.md`                  |
+| Method and path                                | Request                   | Reply                                                 |
+| ---------------------------------------------- | ------------------------- | ----------------------------------------------------- |
+| `GET /api/ai-allowance`                        |                           | 200 `aiAllowanceSchema`                               |
+| `GET /api/admin/beta-testers`                  | `?cursor=`                | 200 `betaTesterListSchema`, in order of address       |
+| `PUT /api/admin/beta-testers`                  | `betaTesterRequestSchema` | 204, also if the address was there                    |
+| `DELETE /api/admin/beta-testers`               | `betaTesterRequestSchema` | 204, also if the address was not there                |
+| `GET /api/admin/recreations`                   | `?cursor=`                | 200 `recreationListSchema`. See `0013-recreations.md` |
+| `DELETE /api/admin/recreations/:recreation_id` |                           | 204. See `0013-recreations.md`                        |
 
 - `uses_allowed`, `uses_left` and `renews_at_ms` are null for an admin. When the site's limit is what stands in the way, `uses_left` is 0 and `renews_at_ms` is the next UTC day.
 - The admin routes answer anybody else 403 `Only an admin can do that.` before looking at the address. Show the admin screen when `tier` is `admin`.
