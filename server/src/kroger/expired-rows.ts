@@ -1,7 +1,7 @@
 import type { Ports, Snapshots } from '../ports/index.ts';
 import { deleteExpiredTerms } from './saved-terms.ts';
 
-interface ClearingOptions extends Pick<Ports, 'database' | 'clock'> {
+interface ClearingOptions extends Pick<Ports, 'async_database' | 'clock'> {
   log_error: (error: unknown) => void;
 }
 
@@ -10,10 +10,12 @@ interface ClearingOptions extends Pick<Ports, 'database' | 'clock'> {
  * saved terms. A failure is only logged: an expired row that is still there serves nobody, and is no
  * reason to stop the server or a backup.
  */
-export function clearExpiredRows({ database, clock, log_error }: ClearingOptions): void {
+export async function clearExpiredRows(options: ClearingOptions): Promise<void> {
+  const { async_database, clock, log_error } = options;
   try {
-    database.run('DELETE FROM kroger_trips WHERE expires_at_ms <= ?', clock.now().getTime());
-    deleteExpiredTerms({ database, clock });
+    const now_ms = clock.now().getTime();
+    await async_database.run('DELETE FROM kroger_trips WHERE expires_at_ms <= $1', now_ms);
+    await deleteExpiredTerms(async_database, now_ms);
   } catch (error) {
     log_error(error);
   }
@@ -26,8 +28,8 @@ export function snapshotsWithoutExpiredRows(
 ): Snapshots {
   return {
     async take() {
-      clearExpiredRows(options);
-      return snapshots.take();
+      await clearExpiredRows(options);
+      return await snapshots.take();
     },
     remove: () => snapshots.remove(),
   };

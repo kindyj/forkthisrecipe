@@ -10,7 +10,7 @@ import { createMember } from './auth/index.ts';
 import { startTrip } from './kroger/trips.ts';
 import { migrate } from './migrations.ts';
 import type { Database } from './ports/index.ts';
-import { openSqliteDatabase } from './ports/sqlite-database.ts';
+import { openSqliteDatabases } from './ports/sqlite-database.ts';
 import { ADAS_ITEM } from './testing/kroger.ts';
 
 const API_KEY = 're_not_a_key';
@@ -79,24 +79,31 @@ test('the server says once that the Kroger feature is hidden while one setting i
   assert.ok(!lines.join().includes(KROGER_CLIENT_SECRET));
 });
 
+/** Has the server write its errors where it writes the rest, which shows their order. */
+const IN_ONE_STREAM = {
+  NODE_OPTIONS: '--import=data:text/javascript,console.error=console.log',
+};
+
 /** A data folder whose database holds one trip to Kroger, which expired long ago. */
 async function folderWithExpiredTrip(t: TestContext) {
   const DATA_DIR = await dataFolder(t);
   const path = join(DATA_DIR, 'forkthisrecipe.db');
-  const database = openSqliteDatabase(path);
+  const { database, async_database } = openSqliteDatabases(path);
   migrate(database);
   const { id: member_id, household_id } = createMember(database, {
     ...{ email: 'ada@example.test', password_hash: 'unusable', now_ms: 1 },
   });
-  startTrip(database, {
-    ...{ member_id, household_id, items: [ADAS_ITEM], returns_to: 'website', now_ms: 1 },
-    recipe_id: '00000000-0000-4000-8000-000000000001',
-  });
+  await async_database.transaction((transaction) =>
+    startTrip(transaction, {
+      ...{ member_id, household_id, items: [ADAS_ITEM], returns_to: 'website', now_ms: 1 },
+      recipe_id: '00000000-0000-4000-8000-000000000001',
+    }),
+  );
   database.close();
 
   /** Opens the database for one step, since an open file cannot be deleted on Windows. */
   const use = <Outcome>(step: (opened: Database) => Outcome): Outcome => {
-    const opened = openSqliteDatabase(path);
+    const { database: opened } = openSqliteDatabases(path);
     try {
       return step(opened);
     } finally {
@@ -128,4 +135,13 @@ test('the server starts also when the expired trips cannot be deleted, and logs 
     lines.join(),
   );
   assert.equal(countTrips(), 1);
+});
+
+test('the server goes on with its start only once the expired trips have been looked at', async (t) => {
+  const { DATA_DIR, use } = await folderWithExpiredTrip(t);
+  use((database) => database.exec('DROP TABLE kroger_trips'));
+  const { lines } = await outputOfAStart({ DATA_DIR, ...IN_ONE_STREAM });
+  const failed_at = lines.findIndex((line) => line.includes('no such table: kroger_trips'));
+  const went_on_at = lines.findIndex((line) => line.startsWith('No AI provider is configured.'));
+  assert.ok(failed_at >= 0 && failed_at < went_on_at, lines.join());
 });

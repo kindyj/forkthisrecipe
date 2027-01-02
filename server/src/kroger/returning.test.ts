@@ -69,6 +69,16 @@ for (const [name, query, passed_on] of [
   });
 }
 
+test('coming back while the database does not answer is an error, and is logged', async (t) => {
+  const { server } = await startWithKroger(t);
+  server.database.interrupt(/FROM kroger_trips/, () => {
+    throw new Error('the disk is away');
+  });
+  const response = await server.api('GET', '/kroger/callback?state=a&code=1');
+  assert.deepEqual([response.status, response.headers.get('location')], [500, null]);
+  assert.match(String(server.logged_errors), /the disk is away/);
+});
+
 test('finishing a trip adds the items with the sign-in it brought back, and keeps nothing', async (t) => {
   const { kroger, server, ada, recipe_id } = await startWithKroger(t);
   const items = [ADAS_ITEM, { upc: '0001111000002', quantity: 2 }];
