@@ -12,6 +12,7 @@ import {
   smallBrowser,
   smallServer,
 } from '../testing/index.ts';
+import { ListedRemoval } from './admin-removal.tsx';
 import { PublicRecreationScreen } from './index.ts';
 
 test('“Keep it” takes no press while the removal is out, and a refusal is shown', async () => {
@@ -37,4 +38,26 @@ test('“Keep it” takes no press while the removal is out, and a refusal is sh
   assert.ok(text().includes('Something broke.'));
   assert.ok(text().includes('Households that saved it keep their own copy.'));
   assert.ok(!isDisabled('Keep it'));
+});
+
+test('the removal takes no second press until what follows it is done', async () => {
+  const server = smallServer();
+  server.box.recreations.push(BIG_ONE);
+  let finish = () => {};
+  const followed = new Promise<void>((resolve) => (finish = resolve));
+  const { press, isDisabled, catchUp } = await openScreen(
+    createElement(ListedRemoval, {
+      recreation_id: BIG_ONE.recreation_id,
+      spoken_name: 'Big One',
+      onRemoved: () => followed,
+    }),
+    { token: 'token-1', server, storage: memoryStorage() },
+  );
+  await press('Remove from the site: Big One');
+  await press('Remove it from the site: Big One');
+  assert.equal(server.writes().length, 1);
+  assert.ok(isDisabled('Remove it from the site: Big One'));
+  finish();
+  await catchUp();
+  assert.ok(!isDisabled('Remove it from the site: Big One'));
 });
