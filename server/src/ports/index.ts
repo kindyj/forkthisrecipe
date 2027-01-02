@@ -7,6 +7,7 @@ import type { Kroger } from './kroger.ts';
 import type { LastBackup } from './last-backup.ts';
 import type { Mail } from './mail.ts';
 import type { Page, PageReader, PageVideo } from './page-reader.ts';
+import type { Database as AsyncDatabase, Transaction } from './postgres/database.ts';
 import type {
   AiSpend,
   CheckOutcome,
@@ -24,6 +25,8 @@ import type { VideoFile, VideoFiles } from './video-files.ts';
 /** Everything a request can make the server reach outside itself for. `index.ts` picks the real ones, a test its own. */
 export interface Ports {
   database: Database;
+  /** The same database, for the features that have moved to the interface of the PostgreSQL layer. */
+  async_database: AsyncDatabase;
   clock: Clock;
   mail: Mail;
   /** Absent while signing in with Google is not set up. */
@@ -45,6 +48,7 @@ export { addSpend, AiNotSetUpError, AiSentError, NOTHING_ASKED } from './recipe-
 export { VideoTooLargeError } from './video-files.ts';
 export type {
   AiSpend,
+  AsyncDatabase,
   BackupStore,
   CheckOutcome,
   DishOutcome,
@@ -67,6 +71,7 @@ export type {
   SeenInstead,
   Snapshot,
   Snapshots,
+  Transaction,
   VideoFacts,
   VideoFactsReader,
   VideoFile,

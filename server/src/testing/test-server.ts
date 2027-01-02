@@ -10,8 +10,8 @@ import { migrate } from '../migrations.ts';
 import { movableClock } from '../ports/fixed-clock.ts';
 import type { Ports } from '../ports/index.ts';
 import { memoryMail } from '../ports/memory-mail.ts';
-import { openSqliteDatabase } from '../ports/sqlite-database.ts';
-import { interruptibleDatabase } from './interruptible-database.ts';
+import { openSqliteDatabases } from '../ports/sqlite-database.ts';
+import { interruptibleDatabases } from './interruptible-database.ts';
 import {
   standInPageReader,
   standInRecipeAi,
@@ -51,7 +51,7 @@ export async function startTestServer(
   ports: Partial<Ports> = {},
   { port: first_port = 0, ...settings }: TestSettings = {},
 ) {
-  const database = interruptibleDatabase(openSqliteDatabase(':memory:'));
+  const { database, async_database } = interruptibleDatabases(openSqliteDatabases(':memory:'));
   migrate(database);
   const clock = movableClock(TEST_NOW);
   const mail = memoryMail();
@@ -62,7 +62,16 @@ export async function startTestServer(
   const logged_errors: unknown[] = [];
   const app = createApp({
     ports: {
-      ...{ database, clock, mail, recipe_ai, page_reader, video_facts, video_files },
+      ...{
+        database,
+        async_database,
+        clock,
+        mail,
+        recipe_ai,
+        page_reader,
+        video_facts,
+        video_files,
+      },
       ...ports,
     },
     web_dir: join(import.meta.dirname, 'web-export'),
@@ -78,6 +87,7 @@ export async function startTestServer(
   return {
     app,
     database,
+    async_database,
     clock,
     mail,
     recipe_ai,

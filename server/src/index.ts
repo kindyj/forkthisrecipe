@@ -14,7 +14,7 @@ import { httpsPageReader } from './ports/https-page-reader.ts';
 import { httpsVideoFiles } from './ports/https-video-files.ts';
 import { krogerHttp } from './ports/kroger-http.ts';
 import { managedIdentity } from './ports/managed-identity.ts';
-import { openSqliteDatabase } from './ports/sqlite-database.ts';
+import { openSqliteDatabases } from './ports/sqlite-database.ts';
 import { systemClock } from './ports/system-clock.ts';
 import { youtubeVideoFacts } from './ports/youtube-video-facts.ts';
 import { parseSettings } from './settings.ts';
@@ -24,7 +24,7 @@ const settings = parseSettings(process.env);
 const { host, port, data_dir, database_path, public_url, visitor_header } = settings;
 const { google, kroger, kroger_missing_setting, allowance_limits, backup_container_url } = settings;
 
-const database = openSqliteDatabase(resolve(repository_root, database_path));
+const { database, async_database } = openSqliteDatabases(resolve(repository_root, database_path));
 migrate(database);
 clearExpiredRows({ database, clock: systemClock, log_error: console.error });
 const { mail, description } = chooseMail({
@@ -42,6 +42,7 @@ if (kroger_missing_setting) {
 const app = createApp({
   ports: {
     database,
+    async_database,
     clock: systemClock,
     mail,
     google: google && googleHttp(google),

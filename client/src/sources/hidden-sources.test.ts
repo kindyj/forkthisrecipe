@@ -110,6 +110,33 @@ test('a restore that is refused says so, and the row stays', async () => {
   assert.ok(!isDisabled(CONFIRM_WAFFLES));
 });
 
+test('a restored row goes at once when the list cannot be read again', async () => {
+  const server = serverFor('admin');
+  const { send } = server;
+  let is_list_failing = false;
+  server.send = async (url, init) =>
+    is_list_failing && init?.method === 'GET' && String(url).includes('/admin/')
+      ? refusal(500, 'Something broke.')
+      : send(url, init);
+  const { text, press, hasButton } = await openList(server);
+  await press(RESTORE_WAFFLES);
+  is_list_failing = true;
+  await press(CONFIRM_WAFFLES);
+  assert.equal(server.writes().length, 1);
+  assert.ok(text().includes('Something broke.') && text().includes('Soup'));
+  assert.ok(!text().includes('Waffles') && !hasButton(CONFIRM_WAFFLES));
+
+  // Somebody asks for its removal again.
+  const waffles = server.box.sources.find(({ source_id }) => source_id === idOf(2));
+  Object.assign(waffles ?? assert.fail(), { is_hidden: true });
+  Object.assign(server.removal_requests.get(idOf(2)) ?? assert.fail(), {
+    removal_request_count: 8,
+  });
+  is_list_failing = false;
+  await press('Try again');
+  assert.ok(text().includes('Waffles') && hasButton(RESTORE_WAFFLES));
+});
+
 test('one restore is sent, however often it is pressed', async () => {
   const server = serverFor('admin');
   const held = holdAnswers(server, 'POST');
