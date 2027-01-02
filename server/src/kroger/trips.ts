@@ -31,7 +31,8 @@ interface NewTrip extends StartKrogerTripRequest {
 
 /**
  * Keeps what a member chose until the browser is back from Kroger. The member has one trip at most,
- * so a new one ends the last. The state is given out and only its hash is kept.
+ * so a new one ends the last. The state is given out and only its hash is kept. The transaction is
+ * the one in which the caller looked for the recipe.
  */
 export async function startTrip(
   transaction: Transaction,
