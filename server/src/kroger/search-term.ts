@@ -3,8 +3,12 @@ const MAX_WORDS = 8;
 /** Never one word, which alone finds too much that has nothing to do with the ingredient. */
 const SHORTER_WORDS_COUNTS = [3, 2];
 
-/** What such a term finds has little to do with the ingredient: "of tartar", "- sifted". */
-const STARTS_BADLY = /^(?:(?:of|and|or|with|in|for|the|a)\s|[^\p{L}\p{N}])/iu;
+/**
+ * What such a term finds has little to do with the ingredient: "of tartar", "- sifted". A quotation
+ * mark is no such mark, since it belongs to the word after it: '"00" flour'.
+ */
+const STARTS_BADLY =
+  /^(?:(?:of|and|or|with|in|for|the|a|to|from)\s|(?!\p{Quotation_Mark})[^\p{L}\p{N}])/iu;
 /** What stands in parentheses. The wide ones are those of Chinese and Japanese. */
 const IN_PARENTHESES = /[(（][^)）]*[)）]?/g;
 /** A comma, but not one inside a number. */
