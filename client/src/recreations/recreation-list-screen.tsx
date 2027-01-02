@@ -1,5 +1,5 @@
 import type { RecreationSummary } from '@forkthisrecipe/shared';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 
 import { useAllowance } from '@/allowance';
 import { useServices } from '@/services';
@@ -50,13 +50,27 @@ function RecreationList() {
     [api],
   );
   const { items: recreations, problem, reload, ...more } = usePages(readPage);
+  // A removal takes its row away even when the list cannot be read again. A removed recreation does
+  // not come back, and the dish written anew has another id, so the row stays away.
+  const [removed_ids, setRemovedIds] = useState<ReadonlySet<string>>(new Set());
+  const still_listed = recreations?.filter(
+    ({ recreation_id }) => !removed_ids.has(recreation_id),
+  );
+  const onRemoved = async (recreation_id: string) => {
+    setRemovedIds((last) => new Set(last).add(recreation_id));
+    await reload();
+  };
   return (
     <>
       {problem && <LoadProblem words={problem} onRetry={() => void reload()} />}
       {!recreations && !problem && <Paragraph>One moment…</Paragraph>}
       {recreations?.length === 0 && <Paragraph>There are none yet.</Paragraph>}
-      {recreations?.map((recreation) => (
-        <RecreationCard key={recreation.recreation_id} recreation={recreation} onRemoved={reload} />
+      {still_listed?.map((recreation) => (
+        <RecreationCard
+          key={recreation.recreation_id}
+          recreation={recreation}
+          onRemoved={onRemoved}
+        />
       ))}
       <MoreButton {...more} />
     </>
@@ -65,7 +79,7 @@ function RecreationList() {
 
 interface RecreationCardProps {
   recreation: RecreationSummary;
-  onRemoved: () => Promise<void>;
+  onRemoved: (recreation_id: string) => Promise<void>;
 }
 
 function RecreationCard({ recreation, onRemoved }: RecreationCardProps) {
@@ -79,7 +93,7 @@ function RecreationCard({ recreation, onRemoved }: RecreationCardProps) {
       <ListedRemoval
         recreation_id={recreation_id}
         spoken_name={maker_name === null ? dish_name : `${dish_name} by ${maker_name}`}
-        onRemoved={onRemoved}
+        onRemoved={() => onRemoved(recreation_id)}
       />
     </Card>
   );
