@@ -140,8 +140,7 @@ test('a use that failed is given back or recorded before the failure is told', a
 
 test('two free answers at the same moment cannot both have the last free one', async (t) => {
   const { ada, options, uses } = await start(t, { free_uses_per_month: 10 });
-  const free = () =>
-    useAi(options, { member: ada, kind: 'text' }, async () => ({ spend: SPEND, is_free: true }));
+  const free = () => useAi(options, { member: ada, kind: 'text', isFree: () => true }, answer);
   for (let made = 0; made < 4; made += 1) await free();
 
   await Promise.all([free(), free()]);
@@ -158,10 +157,7 @@ test('what a use cost and how it counts are kept together or not at all', async 
     throw new Error('the disk is full');
   });
 
-  const taking = useAi(options, { member: ada, kind: 'text' }, async () => ({
-    spend: SPEND,
-    is_free: true,
-  }));
+  const taking = useAi(options, { member: ada, kind: 'text', isFree: () => true }, answer);
 
   await assert.rejects(taking, /the disk is full/);
   assert.deepEqual(uses(), [{ model_id: null, is_free: 0 }]);

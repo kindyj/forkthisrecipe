@@ -14,6 +14,7 @@ import type { SignedInMember } from '../auth/index.ts';
 import { checkStillInHousehold } from '../households/index.ts';
 import type { Database, Ports, SeenInstead } from '../ports/index.ts';
 import {
+  householdHas,
   recreateDish,
   recreateFromText,
   type GivenRecreation,
@@ -108,7 +109,8 @@ export function pictureReader(
 ): AddRead<SentPictures & { /** Ends a recreation that takes too long. */ signal: AbortSignal }> {
   return readOnceAndAdd(options, async (member, sent) => {
     const { pictures, where_from, may_recreate_dish, signal } = sent;
-    const use = { member, kind: 'pictures' as const };
+    const isFree = householdHas(options, member);
+    const use = { member, kind: 'pictures' as const, isFree };
     const outcome = await useAi(options, use, async () => {
       const seen = await options.recipe_ai.readPictures(pictures);
       if (seen.kind === 'recipe') return seen;

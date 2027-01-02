@@ -67,8 +67,6 @@ const MAX_FREE_PER_DAY = { member: 5, site: 200 };
 
 interface UseOutcome {
   spend: AiSpend;
-  /** Whether it takes none of the member's uses. */
-  is_free?: boolean;
   /** Whether it is given back to the member, though the AI was paid. */
   is_given_back?: boolean;
 }
@@ -78,6 +76,11 @@ interface Use<Outcome> {
   kind: UseKind;
   /** Writes that are kept if the use can be taken, and are not made if it cannot. */
   writeFirst?: (transaction: Transaction) => void | Promise<void>;
+  /**
+   * Whether what came back takes none of the member's uses. Asked inside the transaction that settles
+   * the use, so that it goes by what is there then.
+   */
+  isFree?: (outcome: Outcome) => boolean;
   /** Whether what came back counts for the site's day only, and not for the member. */
   isSiteOnly?: (outcome: Outcome) => boolean;
 }
@@ -89,7 +92,7 @@ interface Use<Outcome> {
  */
 export async function useAi<Outcome extends UseOutcome>(
   { database, async_database, clock, allowance_limits, log_error }: AllowanceOptions,
-  { member, kind, writeFirst, isSiteOnly = () => false }: Use<Outcome>,
+  { member, kind, writeFirst, isFree, isSiteOnly = () => false }: Use<Outcome>,
   ask: () => Promise<Outcome>,
 ): Promise<Outcome> {
   const now_ms = clock.now().getTime();
@@ -122,7 +125,7 @@ export async function useAi<Outcome extends UseOutcome>(
     await recordSpend(transaction, use_id, outcome.spend);
     if (outcome.is_given_back) {
       await transaction.run('UPDATE ai_uses SET is_given_back = 1 WHERE id = $1', use_id);
-    } else if (outcome.is_free && (await hasFreeLeft(transaction, member.id, now_ms))) {
+    } else if (isFree?.(outcome) && (await hasFreeLeft(transaction, member.id, now_ms))) {
       await transaction.run('UPDATE ai_uses SET is_free = 1 WHERE id = $1', use_id);
     }
     if (is_site_only) {
