@@ -80,6 +80,23 @@ test('a shorter term that starts with a joining word or a mark is passed over', 
   });
 });
 
+test('"to" and "from" are joining words', () => {
+  assertTerms({
+    'salt to taste': ['salt to taste'],
+    'leaves picked from fresh thyme': ['leaves picked from fresh thyme', 'fresh thyme'],
+    // Only the whole word joins.
+    'ripe tomato paste': ['ripe tomato paste', 'tomato paste'],
+  });
+});
+
+test('a quotation mark before a word is not the kind of mark that passes a term over', () => {
+  assertTerms({
+    'fresh "00" flour': ['fresh "00" flour', '"00" flour'],
+    'good “strong” flour': ['good “strong” flour', '“strong” flour'],
+    "good 'strong' flour": ["good 'strong' flour", "'strong' flour"],
+  });
+});
+
 test('a name that is one word before its comma or parenthesis is looked for once', () => {
   assertTerms({
     'onion, finely chopped': ['onion, finely chopped'],
