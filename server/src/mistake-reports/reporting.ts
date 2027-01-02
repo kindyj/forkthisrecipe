@@ -75,6 +75,8 @@ export type ReportMistake = (
 export function mistakeReporter(options: SourceReaderOptions): ReportMistake {
   const { database, clock } = options;
   const readings = new Map<string, Promise<boolean>>();
+  /** For each reading whose report is not kept yet: settles once it is, or cannot be. */
+  const keeping = new Map<string, Promise<void>>();
 
   /** Keeps the report and puts the household's own recipe right. Call it inside a transaction. */
   function keepReport({ member, key, id, mistake, mistake_key, kept }: Reporting): void {
@@ -91,7 +93,7 @@ export function mistakeReporter(options: SourceReaderOptions): ReportMistake {
   }
 
   /** Has the source read again, and does what the answer says. Gives whether it bore the report out. */
-  async function readAgain(reporting: Reporting): Promise<boolean> {
+  async function readAgain(reporting: Reporting, onKept: () => void): Promise<boolean> {
     const { member, key, id, mistake, source } = reporting;
     const findLine = (outcome: RereadOutcome) =>
       outcome.kind === 'recipe'
@@ -103,13 +105,17 @@ export function mistakeReporter(options: SourceReaderOptions): ReportMistake {
       writeFirst() {
         // The use is taken a turn after the report was read about, so it is read about again.
         keepReport(prepare(database, member, key, { id, mistake }).reporting);
-        is_kept = true;
       },
       isSiteOnly: (outcome: RereadOutcome) => findLine(outcome) !== undefined,
     };
     let outcome: RereadOutcome;
     try {
-      outcome = await useAi(options, use, () => rereadSource(options, source));
+      outcome = await useAi(options, use, () => {
+        // Asked only once the transaction that keeps the report has ended.
+        is_kept = true;
+        onKept();
+        return rereadSource(options, source);
+      });
     } catch (error) {
       // The report stays, as one whose source could not be read again.
       if (is_kept && error instanceof ReplyError) return false;
@@ -123,10 +129,32 @@ export function mistakeReporter(options: SourceReaderOptions): ReportMistake {
     return line !== undefined;
   }
 
-  return async (member, key, sent) => {
+  /** Starts a reading, and lets those who sent the same wait until its report is kept. */
+  function startReading(reading_key: string, reporting: Reporting): Promise<boolean> {
+    const { promise, resolve } = Promise.withResolvers<void>();
+    keeping.set(reading_key, promise);
+    const onKept = () => {
+      keeping.delete(reading_key);
+      resolve();
+    };
+    const reading = readAgain(reporting, onKept).finally(() => {
+      readings.delete(reading_key);
+      onKept();
+    });
+    readings.set(reading_key, reading);
+    return reading;
+  }
+
+  return async function reportMistake(member, key, sent) {
+    const reading_key = `${key.household_id} ${key.recipe_id} ${mistakeKey(sent.mistake)}`;
+    // A report is kept a turn after it is sent, and one sent meanwhile has to find it.
+    const being_kept = keeping.get(reading_key);
+    if (being_kept) {
+      await being_kept;
+      return reportMistake(member, key, sent);
+    }
     const { source, reporting, is_copy_fine } = prepare(database, member, key, sent);
     const { kept, id, mistake, mistake_key } = reporting;
-    const reading_key = `${key.household_id} ${key.recipe_id} ${mistake_key}`;
     let reading = readings.get(reading_key);
     if (!reading && (!kept || kept.outcome === 'not_read')) {
       const misfit = findMisfit(mistake, source.content);
@@ -137,8 +165,7 @@ export function mistakeReporter(options: SourceReaderOptions): ReportMistake {
           writeRight(database, reporting, reportedLine(mistake));
         });
       } else {
-        reading = readAgain(reporting).finally(() => readings.delete(reading_key));
-        readings.set(reading_key, reading);
+        reading = startReading(reading_key, reporting);
       }
     }
     const is_borne_out = await reading;
