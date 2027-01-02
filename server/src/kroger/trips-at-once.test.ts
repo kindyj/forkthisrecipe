@@ -13,6 +13,7 @@ import {
 import { addMember } from '../testing/members.ts';
 import { refusalOf } from '../testing/recipes.ts';
 import type { TestServer } from '../testing/test-server.ts';
+import { takeTrip } from './trips.ts';
 
 /** The read that says who sent a request, which is its first. */
 const WHO_ASKS = /FROM sessions JOIN members/;
@@ -79,4 +80,19 @@ test('of twenty-five trips started at once, ten start', async (t) => {
   assert.equal(statuses.filter((status) => status === 201).length, 10);
   assert.equal(statuses.filter((status) => status === 429).length, 15);
   assert.deepEqual([kroger.states.length, tripsIn(server).length], [10, 1]);
+});
+
+test('a trip taken twice in the same turn is given once, and counted once', async (t) => {
+  const { server, ada, recipe_id } = await startWithKroger(t);
+  const { state } = await leaveForKroger(ada, recipe_id);
+  let finishes_count = 0;
+  const take = () =>
+    takeTrip(server.async_database, {
+      ...{ state, member_id: ada.id, household_id: ada.household_id },
+      now_ms: server.clock.now().getTime(),
+      countFinish: () => (finishes_count += 1),
+    });
+  const taken = await Promise.all([take(), take()]);
+  assert.equal(taken.filter((trip) => trip !== undefined).length, 1);
+  assert.equal(finishes_count, 1);
 });
