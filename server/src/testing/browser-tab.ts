@@ -12,8 +12,6 @@ const LOOK_EVERY_MS = 100;
 /** What a page asked of another site. It is answered here, and reaches nobody. */
 export interface OutsideRequest {
   url: string;
-  /** A picture, or the page of a frame or tab. */
-  kind: string;
   referrer: string | undefined;
 }
 
@@ -27,7 +25,6 @@ export async function openTab(origin: string) {
   /** Every refusal by a content policy and every error that no script caught, in order. */
   const complaints: string[] = [];
   const outside: OutsideRequest[] = [];
-  const worker_urls: string[] = [];
   let opened_path = '';
   const complain = (text: string) => void complaints.push(`${opened_path}: ${text}`);
 
@@ -53,7 +50,6 @@ export async function openTab(origin: string) {
   listen('Target.attachedToTarget', ({ sessionId, targetInfo, waitingForDebugger }) => {
     const { type, url } = targetInfo as { type: string; url: string };
     const session_id = sessionId as string;
-    if (type === 'service_worker') worker_urls.push(url);
     void watch(session_id, type, waitingForDebugger === true)
       .then(() => {
         if (type === 'page') tab_found(session_id);
@@ -93,9 +89,8 @@ export async function openTab(origin: string) {
       await send('Fetch.continueRequest', { requestId }, session_id);
       return;
     }
-    const kind = String(resourceType);
-    outside.push({ url, kind, referrer: headers.Referer });
-    const is_picture = kind === 'Image';
+    outside.push({ url, referrer: headers.Referer });
+    const is_picture = resourceType === 'Image';
     await send(
       'Fetch.fulfillRequest',
       {
@@ -158,7 +153,6 @@ export async function openTab(origin: string) {
   return {
     complaints,
     outside,
-    worker_urls,
     evaluate,
     waitUntil,
     /** Waits until the page shows some words. */
@@ -192,8 +186,6 @@ export async function openTab(origin: string) {
       await evaluate(`${field}.focus()`);
       await send('Input.insertText', { text }, tab_id);
     },
-    /** The address the tab shows, which can be another site's. */
-    address: () => evaluate<string>('location.href'),
     stop: browser.stop,
   };
 }
