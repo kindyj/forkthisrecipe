@@ -15,6 +15,7 @@ for (const [name, one, other, is_within] of [
   ['the same two values and a parameter more', '?id=1&id=2', '?id=1&a=1&id=2', true],
   ['the same two values in another order', '?id=1&id=2', '?id=2&id=1', false],
   ['one value written in two ways', '?q=a%20b~%c3%a9', '?q=a+b%7E%C3%A9', true],
+  ['an encoded plus sign and a space', '?q=a%2Bb', '?q=a+b', false],
   ['two values that are not valid UTF-8', '?q=%FF', '?q=%FE', false],
   ['a value that is not valid UTF-8 and its stand-in', '?q=%FF', '?q=%EF%BF%BD', false],
   ['two names that are not valid UTF-8', '?%FF=1', '?%FE=1', false],

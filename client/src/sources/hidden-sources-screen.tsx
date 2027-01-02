@@ -1,5 +1,5 @@
 import type { HiddenSource } from '@forkthisrecipe/shared';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 
 import { useAllowance } from '@/allowance';
 import { useServices } from '@/services';
@@ -50,13 +50,23 @@ function HiddenSourceList() {
     [api],
   );
   const { items: sources, problem, reload, ...more } = usePages(readPage);
+  // A restore takes its row away even when the list cannot be read again. A page hidden again since
+  // then has a newer request, so its count differs and it shows.
+  const [restored, setRestored] = useState<ReadonlyMap<string, number>>(new Map());
+  const still_hidden = sources?.filter(
+    (source) => restored.get(source.source_id) !== source.removal_request_count,
+  );
+  const onRestored = async ({ source_id, removal_request_count }: HiddenSource) => {
+    setRestored((last) => new Map(last).set(source_id, removal_request_count));
+    await reload();
+  };
   return (
     <>
       {problem && <LoadProblem words={problem} onRetry={() => void reload()} />}
       {!sources && !problem && <Paragraph>One moment…</Paragraph>}
       {sources?.length === 0 && <Paragraph>No page is hidden.</Paragraph>}
-      {sources?.map((source) => (
-        <HiddenSourceCard key={source.source_id} source={source} onRestored={reload} />
+      {still_hidden?.map((source) => (
+        <HiddenSourceCard key={source.source_id} source={source} onRestored={onRestored} />
       ))}
       <MoreButton {...more} />
     </>
@@ -65,7 +75,7 @@ function HiddenSourceList() {
 
 interface HiddenSourceCardProps {
   source: HiddenSource;
-  onRestored: () => Promise<void>;
+  onRestored: (source: HiddenSource) => Promise<void>;
 }
 
 function HiddenSourceCard({ source, onRestored }: HiddenSourceCardProps) {
@@ -95,7 +105,7 @@ function HiddenSourceCard({ source, onRestored }: HiddenSourceCardProps) {
         keep_label="Keep it hidden"
         onConfirm={async () => {
           await api.restoreSource(source_id);
-          await onRestored();
+          await onRestored(source);
         }}
       />
     </Card>
