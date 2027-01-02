@@ -38,6 +38,7 @@ interface Sending {
 
 interface TestSettings {
   port?: number;
+  web_dir?: string;
   visitor_header?: string;
   public_url?: string;
   allowance_limits?: AllowanceLimits;

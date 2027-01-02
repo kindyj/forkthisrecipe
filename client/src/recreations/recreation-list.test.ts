@@ -91,6 +91,23 @@ test('a removal that is refused says so, and the row stays', async () => {
   assert.ok(!isDisabled(CONFIRM_BIG_ONE));
 });
 
+test('a removed row goes at once when the list cannot be read again', async () => {
+  const server = serverFor('admin');
+  const { send } = server;
+  let is_list_failing = false;
+  server.send = async (url, init) =>
+    is_list_failing && init?.method === 'GET' && String(url).includes('/admin/')
+      ? refusal(500, 'Something broke.')
+      : send(url, init);
+  const { text, press, hasButton } = await openList(server);
+  await press(REMOVE_BIG_ONE);
+  is_list_failing = true;
+  await press(CONFIRM_BIG_ONE);
+  assert.equal(server.writes().length, 1);
+  assert.ok(text().includes('Something broke.') && text().includes('Omelette'));
+  assert.ok(!text().includes('Big One') && !hasButton(CONFIRM_BIG_ONE));
+});
+
 test('one removal is sent, however often it is pressed', async () => {
   const server = serverFor('admin');
   const held = holdAnswers(server, 'DELETE');
