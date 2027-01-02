@@ -3,7 +3,7 @@ import { test } from 'node:test';
 
 import { healthReplySchema } from '@forkthisrecipe/shared';
 
-import { openSqliteDatabase } from '../ports/sqlite-database.ts';
+import { openSqliteDatabases } from '../ports/sqlite-database.ts';
 import { startTestServer, TEST_NOW } from '../testing/test-server.ts';
 
 test('answers ok with the time from the clock', async (t) => {
@@ -20,9 +20,9 @@ test('answers ok with the time from the clock', async (t) => {
 });
 
 test('fails when the database does not answer', async (t) => {
-  const closed_database = openSqliteDatabase(':memory:');
-  closed_database.close();
-  const server = await startTestServer({ database: closed_database });
+  const { async_database } = openSqliteDatabases(':memory:');
+  await async_database.close();
+  const server = await startTestServer({ async_database });
   t.after(server.stop);
 
   const response = await server.request('/api/health');

@@ -5,10 +5,10 @@ import {
   type KrogerProducts,
 } from '@forkthisrecipe/shared';
 
-import type { Database, Clock, Kroger } from '../ports/index.ts';
+import type { Clock, Kroger, Ports } from '../ports/index.ts';
 import { ReplyError } from '../reply-error.ts';
 import { searchLimits } from './limits.ts';
-import { savedTerm, saveTerms, type Lesson } from './saved-terms.ts';
+import { findSavedTerms, saveTerms, type Lesson } from './saved-terms.ts';
 import { searchTerms } from './search-term.ts';
 
 const SEARCHES_AT_ONCE = 4;
@@ -18,7 +18,7 @@ const TIMEOUT_MS = 45_000;
 const KNOWN_TERM = 'milk';
 
 interface FinderOptions {
-  database: Database;
+  async_database: Ports['async_database'];
   clock: Clock;
   kroger: Kroger;
   log_error: (error: unknown) => void;
@@ -59,21 +59,30 @@ interface Lookup {
  * Looks for each ingredient at Kroger, by its name alone, and by fewer of its words when nothing is
  * found. Only which of its terms found something is kept, and for nobody in particular.
  */
-export function productFinder({ database, clock, kroger, log_error }: FinderOptions) {
+export function productFinder({ async_database, clock, kroger, log_error }: FinderOptions) {
   const limits = searchLimits(clock);
 
-  function lookupOf(ingredient: Ingredient): Lookup {
-    const in_turn = searchTerms(ingredient.name);
-    const [whole_term] = in_turn;
-    const saved = whole_term === undefined ? undefined : savedTerm({ database, clock }, whole_term);
-    // One that is not among them was saved for a name shortened in another way.
-    const saved_term = saved !== undefined && in_turn.indexOf(saved) > 0 ? saved : undefined;
-    const terms =
-      saved_term === undefined
-        ? in_turn
-        : [saved_term, ...in_turn.filter((term) => term !== saved_term)];
-    const unsearched = { products: [], empty_count: 0, shorter_term: null };
-    return { ingredient, whole_term, saved_term, terms, ...unsearched };
+  async function lookupsOf(ingredients: Ingredient[]): Promise<Lookup[]> {
+    const named = ingredients.map((ingredient) => ({
+      ingredient,
+      in_turn: searchTerms(ingredient.name),
+    }));
+    const saved_terms = await findSavedTerms(async_database, {
+      whole_terms: named.flatMap(({ in_turn }) => in_turn.slice(0, 1)),
+      now_ms: clock.now().getTime(),
+    });
+    return named.map(({ ingredient, in_turn }) => {
+      const [whole_term] = in_turn;
+      const saved = saved_terms.get(whole_term);
+      // One that is not among them was saved for a name shortened in another way.
+      const saved_term = saved !== undefined && in_turn.indexOf(saved) > 0 ? saved : undefined;
+      const terms =
+        saved_term === undefined
+          ? in_turn
+          : [saved_term, ...in_turn.filter((term) => term !== saved_term)];
+      const unsearched = { products: [], empty_count: 0, shorter_term: null };
+      return { ingredient, whole_term, saved_term, terms, ...unsearched };
+    });
   }
 
   /** Sends the term that is next in line for an ingredient, once it has been counted. */
@@ -88,7 +97,7 @@ export function productFinder({ database, clock, kroger, log_error }: FinderOpti
   return async ({ member_id, ingredients, store_id }: Search): Promise<KrogerProducts> => {
     const searched = ingredients.slice(0, MAX_KROGER_INGREDIENTS);
     const not_searched = ingredients.slice(MAX_KROGER_INGREDIENTS).map(({ name }) => name);
-    const lookups = searched.map(lookupOf);
+    const lookups = await lookupsOf(searched);
     let sent_count = lookups.filter(({ terms }) => terms.length > 0).length;
     // One more for a store, which may have to be asked about by itself.
     limits.countSearch(member_id, store_id === undefined ? sent_count : sent_count + 1);
@@ -122,7 +131,7 @@ export function productFinder({ database, clock, kroger, log_error }: FinderOpti
       log_error(error);
     }
     try {
-      saveTerms({ database, clock }, lookups.flatMap(lessonOf));
+      await saveTerms({ async_database, clock }, lookups.flatMap(lessonOf));
     } catch (error) {
       // What Kroger answered is worth showing all the same.
       log_error(error);
