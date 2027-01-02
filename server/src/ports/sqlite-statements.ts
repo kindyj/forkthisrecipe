@@ -33,24 +33,34 @@ export function changeRows(connection: DatabaseSync, sql: string, values: SqlVal
  */
 export function execStatements(connection: DatabaseSync, sql: string): void {
   for (let rest = sql; rest;) {
-    const statement = connection.prepare(rest);
-    const source = sourceOf(statement);
+    const statement = prepareNext(connection, rest);
     // Nothing is left but space, comments and semicolons.
-    if (!source) return;
+    if (!statement) return;
     const [name] = findValueNames(statement);
     if (name) throw new Error(`\`exec\` takes no values, and this text names ${name}.`);
     statement.setReadBigInts(true);
     statement.all();
-    rest = rest.slice(source.length);
+    rest = rest.slice(statement.sourceSQL.length);
   }
 }
 
-/** `node:sqlite` gives a statement made of no statement, which answers nothing about itself. */
-function sourceOf(statement: StatementSync): string | undefined {
+/**
+ * The first statement of a text, or undefined where it holds none. Node 26 refuses to prepare such a
+ * text. Node 22 gives a statement that refuses to say anything about itself.
+ */
+function prepareNext(connection: DatabaseSync, sql: string): StatementSync | undefined {
+  const statement = unlessRefused('ERR_INVALID_ARG_VALUE', () => connection.prepare(sql));
+  const source = unlessRefused('ERR_INVALID_STATE', () => statement?.sourceSQL);
+  return source ? statement : undefined;
+}
+
+/** What `ask` gives, or undefined where `node:sqlite` refuses it with this code. */
+function unlessRefused<Answer>(code: string, ask: () => Answer): Answer | undefined {
   try {
-    return statement.sourceSQL;
-  } catch {
-    return undefined;
+    return ask();
+  } catch (error) {
+    if (error instanceof Error && 'code' in error && error.code === code) return undefined;
+    throw error;
   }
 }
 

@@ -164,6 +164,27 @@ testOnBoth('`exec` takes a text that holds no statement', async ({ database }) =
   for (const sql of ['', ' \n', ';', '-- nothing', '/* nothing */']) await database.exec(sql);
 });
 
+testOnBoth('`exec` finds the next statement after letters of any size', async ({ database }) => {
+  await database.exec(`INSERT INTO jars (n, label) VALUES (1, 'crème 🫙');
+    INSERT INTO jars (n) VALUES (7)`);
+  assert.deepEqual(await database.all('SELECT n, label FROM jars ORDER BY n'), [
+    { n: 1, label: 'crème 🫙' },
+    { n: 7, label: null },
+  ]);
+});
+
+test('SQLite: `exec` runs a statement that gives an integer past the safe ones', async () => {
+  const { async_database } = openSqliteDatabases(':memory:');
+  await async_database.exec('SELECT 9007199254740993');
+});
+
+test('SQLite: `exec` passes on what is wrong with a text, and keeps nothing', async () => {
+  const { async_database } = openSqliteDatabases(':memory:');
+  await async_database.exec('CREATE TABLE jars (n INTEGER)');
+  await assert.rejects(async_database.exec('INSERT INTO jars VALUES (1); SELEC 1'), /syntax error/);
+  assert.deepEqual(await async_database.all('SELECT n FROM jars'), []);
+});
+
 testOnBoth('a second statement in the text is refused, not left out', async ({ database }) => {
   await assert.rejects(database.run('DELETE FROM jars; DELETE FROM lids'));
   await assert.rejects(database.get('SELECT n FROM jars; SELECT 1'));
