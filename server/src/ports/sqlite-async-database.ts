@@ -3,7 +3,14 @@ import type { DatabaseSync } from 'node:sqlite';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 
 import type { Database, Transaction } from './postgres/database.ts';
-import { allRows, changeRows, getRow, isInTransaction, readOnly } from './sqlite-statements.ts';
+import {
+  allRows,
+  changeRows,
+  execStatements,
+  getRow,
+  isInTransaction,
+  readOnly,
+} from './sqlite-statements.ts';
 
 interface OpenTransaction {
   /** Why it keeps nothing, from the moment that is so. Its work may still be going on. */
@@ -26,7 +33,6 @@ export function sqliteAsyncDatabase(connection: DatabaseSync) {
 
   function giveUp(transaction: OpenTransaction, failure: Error) {
     transaction.failure ??= failure;
-    if (open !== transaction) return;
     open = undefined;
     // SQLite ends one by itself after some errors, such as a full disk.
     if (isInTransaction(connection)) connection.exec('ROLLBACK');
@@ -80,7 +86,7 @@ export function sqliteAsyncDatabase(connection: DatabaseSync) {
       get: async (sql, ...values) => send(() => getRow(connection, sql, values)),
       all: async (sql, ...values) => send(() => allRows(connection, sql, values)),
       run: async (sql, ...values) => send(() => changeRows(connection, sql, values)),
-      exec: async (sql) => send(() => connection.exec(sql)),
+      exec: async (sql) => send(() => execStatements(connection, sql)),
     };
   }
 
