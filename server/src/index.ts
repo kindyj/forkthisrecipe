@@ -26,7 +26,7 @@ const { google, kroger, kroger_missing_setting, allowance_limits, backup_contain
 
 const { database, async_database } = openSqliteDatabases(resolve(repository_root, database_path));
 migrate(database);
-clearExpiredRows({ database, clock: systemClock, log_error: console.error });
+await clearExpiredRows({ async_database, clock: systemClock, log_error: console.error });
 const { mail, description } = chooseMail({
   ...settings,
   mail_folder: resolve(repository_root, data_dir, 'outbox-mail'),
@@ -72,7 +72,7 @@ const server = app.listen(port, host, (error) => {
   startBackups({
     clock: systemClock,
     snapshots: snapshotsWithoutExpiredRows(snapshots, {
-      ...{ database, clock: systemClock, log_error: console.error },
+      ...{ async_database, clock: systemClock, log_error: console.error },
     }),
     backup_store: azureBackupStore({
       container_url: backup_container_url,

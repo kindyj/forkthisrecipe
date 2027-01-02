@@ -7,7 +7,7 @@ import type { Kroger } from './kroger.ts';
 import type { LastBackup } from './last-backup.ts';
 import type { Mail } from './mail.ts';
 import type { Page, PageReader, PageVideo } from './page-reader.ts';
-import type { Database as AsyncDatabase, Transaction } from './postgres/database.ts';
+import type { Database as AsyncDatabase, Reader, Transaction } from './postgres/database.ts';
 import type {
   AiSpend,
   CheckOutcome,
@@ -64,6 +64,7 @@ export type {
   PageReader,
   PageVideo,
   PicturesOutcome,
+  Reader,
   ReadOutcome,
   RecipeAi,
   RecreationOutcome,
