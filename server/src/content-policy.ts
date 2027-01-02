@@ -15,7 +15,7 @@ export function contentPolicy(pages: string[]): string {
   const style_hashes = new Set([EMPTY_STYLE, ...pages.flatMap(inlineStyles)].map(hashSource));
   return [
     "default-src 'self'",
-    ['style-src', "'self'", ...style_hashes].join(' '),
+    ['style-src', ...style_hashes].join(' '),
     "img-src 'self' data: https://www.kroger.com",
     'frame-src https://www.youtube-nocookie.com',
     "object-src 'none'",

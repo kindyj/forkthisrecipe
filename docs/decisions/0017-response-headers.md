@@ -21,7 +21,7 @@ Two answers are not made by the app and have none: the one Node gives to a reque
 | Directive         | Sources                            | What needs it                                                                                                             |
 | ----------------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `default-src`     | `'self'`                           | Scripts, calls to the API, the service worker, the manifest and the icons, all from the site itself                       |
-| `style-src`       | `'self'`, and hashes               | The `<style>` elements of the page and the landing page, and the empty one that react-native-web adds                     |
+| `style-src`       | Hashes alone                       | The `<style>` elements of the page and the landing page, and the empty one that react-native-web adds                     |
 | `img-src`         | `'self'`                           | The landing page's pictures, Google's logo on the sign-in button, and icons                                               |
 |                   | `data:`                            | The pictures a member has chosen to add a recipe from, shown before they are sent                                         |
 |                   | `https://www.kroger.com`           | Product pictures, where a member chooses what goes in their Kroger cart                                                   |
@@ -37,6 +37,7 @@ Two answers are not made by the app and have none: the one Node gives to a reque
 
 - **The hashes are worked out as the server starts, from the two pages it will send,** so a build with other styles brings its own. The text is hashed with line feeds, as a browser reads it.
 - **react-native-web adds a `<style>` without text and fills it by script.** A browser counts the element as an inline style with empty text, so the hash of nothing is in the policy. What a script sets through the style sheet, or on an element's `style`, no policy refuses.
+- **The build has no style sheet of its own as a file,** so `style-src` has no `'self'`. A build that gets one is refused it, and `npm run test:browser` shows that: add `'self'` then.
 - **The `style` attribute in HTML is always refused.** React sets styles by script, so no screen is affected.
 
 ## Google's search suggestions

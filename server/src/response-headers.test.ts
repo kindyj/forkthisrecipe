@@ -42,9 +42,8 @@ function assertHeaders(headers: Headers, strict_transport: string | null, what: 
     },
     what,
   );
-  const [own_files, ...hashes] = style_sources;
-  assert.equal(own_files, "'self'", what);
-  for (const hash of hashes) assert.match(hash, /^'sha256-[\w+/]{43}='$/, what);
+  assert.ok(style_sources.length > 0, what);
+  for (const hash of style_sources) assert.match(hash, /^'sha256-[\w+/]{43}='$/, what);
   assert.equal(headers.get('x-content-type-options'), 'nosniff', what);
   assert.equal(headers.get('x-frame-options'), 'DENY', what);
   assert.equal(headers.get('referrer-policy'), 'no-referrer', what);
@@ -160,7 +159,7 @@ test('the styles of both pages are allowed by their hash, worked out from the pa
   // That of the web export, and the landing page's own two.
   assert.equal(texts.length, 3);
   // An empty one is what react-native-web adds and fills by script.
-  const allowed = new Set(["'self'", ...['', ...texts].map(hashOf)]);
+  const allowed = new Set(['', ...texts].map(hashOf));
   assert.deepEqual(new Set(readPolicy(response.headers)['style-src']), allowed);
 });
 

@@ -267,6 +267,7 @@ test('every screen of the website was opened', () => {
 });
 
 test('what the policy refuses is noticed', { timeout: 30_000 }, async () => {
+  const picture = 'https://another.example.com/picture.png';
   tab.complaints.length = 0;
   await tab.evaluate(`document.head.append(
     Object.assign(document.createElement('style'), { textContent: 'p { color: red }' }),
@@ -274,10 +275,10 @@ test('what the policy refuses is noticed', { timeout: 30_000 }, async () => {
   await tab.evaluate(`new Promise((resolve) => {
     const picture = new Image();
     picture.onerror = resolve;
-    picture.src = 'https://another.example.com/picture.png';
+    picture.src = ${JSON.stringify(picture)};
   })`);
   await wait(500);
   assert.match(tab.complaints.join('\n'), /refused style-src/);
   assert.match(tab.complaints.join('\n'), /refused img-src https:\/\/another\.example\.com/);
-  assert.ok(!tab.outside.some(({ url }) => url.includes('another.example.com')));
+  assert.ok(!tab.outside.some(({ url }) => url === picture));
 });
