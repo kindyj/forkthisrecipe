@@ -182,6 +182,43 @@ test('a name with a NUL in it is saved whole', async (t) => {
   assert.deepEqual((await search(name)).terms, ['rice\0flakes cereal']);
 });
 
+test('a name with half a character in it has its saved term searched first as well', async (t) => {
+  const { search } = await start(t);
+  const name = 'crisp\ud800 puffed rice cereal';
+  assert.equal((await search(name)).shorter_term, 'rice cereal');
+  assert.deepEqual((await search(name)).terms, ['rice cereal']);
+});
+
+test('the saved terms of a recipe are read in one statement, each for its own name', async (t) => {
+  const { found, kroger, server } = await start(t);
+  Object.assign(found, { 'moon dust': [FLOUR], milk: [FLOUR] });
+  const ada = addMember(server, 'eve@example.test');
+  const names = ['very fine moon dust', 'ox', CEREAL, 'milk', CEREAL];
+  const { id, current_version } = await typeRecipe(ada, {
+    content: { ...PANCAKES, ingredients: names.map((name) => ({ name })) },
+  });
+  const search = () =>
+    ada.api('POST', `/recipes/${id}/versions/${current_version.id}/kroger-products`);
+  await search();
+  kroger.terms.length = 0;
+  const reads = t.mock.method(server.async_database, 'all');
+
+  const { ingredients } = krogerProductsSchema.parse(await (await search()).json());
+
+  assert.deepEqual(kroger.terms, ['moon dust', 'rice cereal', 'milk', 'rice cereal']);
+  assert.deepEqual(
+    ingredients.map(({ shorter_term }) => shorter_term),
+    ['moon dust', null, 'rice cereal', null, 'rice cereal'],
+  );
+  assert.equal(reads.mock.callCount(), 1);
+});
+
+test('a name too short for a term needs no saved ones', async (t) => {
+  const { server, search } = await start(t);
+  assert.deepEqual((await search('ox')).terms, []);
+  assert.deepEqual(server.logged_errors, []);
+});
+
 test('when what was learned cannot be saved, the recipe is answered all the same', async (t) => {
   const { server, search } = await start(t);
   const failure = new Error('the disk is full');
@@ -193,24 +230,37 @@ test('when what was learned cannot be saved, the recipe is answered all the same
   assert.ok(server.logged_errors.includes(failure));
 });
 
+test('what was saved before stays when what takes its place cannot be saved', async (t) => {
+  const { found, server, search } = await start(t);
+  await search(CEREAL);
+  const saved = savedIn(server);
+  Object.assign(found, { 'rice cereal': [], 'puffed rice cereal': [FLOUR] });
+  server.database.interrupt(/^INSERT INTO kroger_saved_terms/, () => {
+    throw new Error('the disk is full');
+  });
+  assert.equal((await search(CEREAL)).shorter_term, 'puffed rice cereal');
+  assert.match(String(server.logged_errors), /the disk is full/);
+  assert.deepEqual(savedIn(server), saved);
+});
+
 test('saving deletes the expired terms, and the oldest past the most that are kept', async (t) => {
   const { server } = await start(t);
-  const { database, clock } = server;
+  const { async_database, clock } = server;
   const learn = (names: string[]) =>
     saveTerms(
-      { database, clock },
+      { async_database, clock },
       names.map((whole_term) => ({ whole_term, found_term: 'x y' })),
     );
-  learn(['expired']);
+  await learn(['expired']);
   clock.advance(MONTH_MS);
-  learn(['oldest']);
+  await learn(['oldest']);
   assert.deepEqual(
     savedIn(server).map(({ whole_term }) => whole_term),
     ['oldest'],
   );
 
   clock.advance(1000);
-  learn(Array.from({ length: MAX_SAVED_TERMS }, (_, index) => `name ${index}`));
+  await learn(Array.from({ length: MAX_SAVED_TERMS }, (_, index) => `name ${index}`));
   const kept = savedIn(server);
   assert.equal(kept.length, MAX_SAVED_TERMS);
   assert.ok(!kept.some(({ whole_term }) => whole_term === 'oldest'));
@@ -218,12 +268,12 @@ test('saving deletes the expired terms, and the oldest past the most that are ke
 
 test('clearing deletes the expired terms only', async (t) => {
   const { server, search } = await start(t);
-  const { database, clock } = server;
+  const { async_database, clock } = server;
   await search(CEREAL);
   clock.advance(MONTH_MS - 1000);
-  clearExpiredRows({ database, clock, log_error: () => assert.fail() });
+  await clearExpiredRows({ async_database, clock, log_error: () => assert.fail() });
   assert.equal(savedIn(server).length, 1);
   clock.advance(1000);
-  clearExpiredRows({ database, clock, log_error: () => assert.fail() });
+  await clearExpiredRows({ async_database, clock, log_error: () => assert.fail() });
   assert.deepEqual(savedIn(server), []);
 });

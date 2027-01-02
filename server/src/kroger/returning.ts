@@ -16,7 +16,7 @@ import { isTripFromApp, takeTrip, type Trip } from './trips.ts';
 /** The `scheme` in `client/app.json`, which opens the iPhone app. */
 const APP_SCHEME = 'forkthisrecipe';
 
-interface FinishOptions extends Pick<Ports, 'database' | 'clock'> {
+interface FinishOptions extends Pick<Ports, 'database' | 'async_database' | 'clock'> {
   kroger: Kroger;
   cart_calls: SiteDay;
   trip_finishes: MemberHour;
@@ -29,16 +29,16 @@ interface FinishOptions extends Pick<Ports, 'database' | 'clock'> {
  * The page that finishes a trip, with what Kroger sent the browser back with. Nothing else in the
  * request is passed on, and nothing is changed.
  */
-export function returnAddress(
-  { database, public_url }: Pick<Ports, 'database'> & { public_url: string },
+export async function returnAddress(
+  { async_database, public_url }: Pick<Ports, 'async_database'> & { public_url: string },
   { code, state, error }: Request['query'],
-): string {
+): Promise<string> {
   const passed_on = new URLSearchParams();
   for (const [name, brought] of Object.entries({ code, state, error })) {
     if (typeof brought === 'string') passed_on.set(name, brought);
   }
-  const start =
-    typeof state === 'string' && isTripFromApp(database, state) ? `${APP_SCHEME}:/` : public_url;
+  const is_from_app = typeof state === 'string' && (await isTripFromApp(async_database, state));
+  const start = is_from_app ? `${APP_SCHEME}:/` : public_url;
   const query = passed_on.size > 0 ? `?${passed_on}` : '';
   return `${start}${KROGER_RETURN_PATH}${query}`;
 }
@@ -50,14 +50,14 @@ const withoutItems = (outcome: Exclude<KrogerOutcome, 'added'>) => ({
 
 /** Finishes a trip for the signed-in member who started it, once. */
 export function tripFinisher(options: FinishOptions) {
-  const { database, clock, trip_finishes } = options;
+  const { database, async_database, clock, trip_finishes } = options;
 
   return async (
     { id: member_id, household_id }: SignedInMember,
     { state, ...brought }: FinishKrogerTripRequest,
   ): Promise<KrogerTripEnd> => {
     const now_ms = clock.now().getTime();
-    const trip = takeTrip(database, {
+    const trip = await takeTrip(async_database, {
       ...{ state, member_id, household_id, now_ms },
       countFinish: () => trip_finishes.add(member_id),
     });

@@ -274,6 +274,16 @@ test('a member has ten searches an hour, whatever address they come from', async
   assert.equal((await search()).status, 200);
 });
 
+test('of two searches at once with one left in the hour, one is made', async (t) => {
+  const { kroger, ada } = await start(t);
+  const search = await recipeOf(ada, 2);
+  for (let made = 0; made < 9; made += 1) await search();
+  kroger.terms.length = 0;
+  const answers = await Promise.all([search(), search()]);
+  assert.deepEqual(answers.map(({ status }) => status).sort(), [200, 429]);
+  assert.equal(kroger.terms.length, 2);
+});
+
 test('the whole site stops well short of what Kroger allows in a day, until the next', async (t) => {
   const { kroger, server } = await start(t);
   // 112 searches of 40 are 4,480. The one after would pass 4,500.

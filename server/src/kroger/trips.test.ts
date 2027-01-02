@@ -171,17 +171,20 @@ test('a state that matches no trip of the member uses up none of their finishes'
 
 test('a member finishes twenty of their trips an hour, and the last stays open', async (t) => {
   const { kroger, server, ada, recipe_id } = await startWithKroger(t);
-  const { database, clock } = server;
+  const { async_database, clock } = server;
   // Not through the route, which lets a member start fewer than this.
-  const leave = ({ id: member_id, household_id }: TestMember) => {
+  const leave = async ({ id: member_id, household_id }: TestMember) => {
     const now_ms = clock.now().getTime();
     const chosen = { recipe_id, items: [ADAS_ITEM], returns_to: 'website' as const };
-    return startTrip(database, { ...chosen, member_id, household_id, now_ms }).state;
+    const { state } = await async_database.transaction((transaction) =>
+      startTrip(transaction, { ...chosen, member_id, household_id, now_ms }),
+    );
+    return state;
   };
   for (let count = 0; count < 20; count += 1) {
-    assert.equal((await finishTrip(ada, { state: leave(ada), code })).outcome, 'added');
+    assert.equal((await finishTrip(ada, { state: await leave(ada), code })).outcome, 'added');
   }
-  const finish = ada.api('POST', '/kroger/trips/finish', { state: leave(ada), code });
+  const finish = ada.api('POST', '/kroger/trips/finish', { state: await leave(ada), code });
   assert.equal(await refusalOf(finish, 429), 'Too many attempts. Wait a while and try again.');
   assert.equal(kroger.grants.length, 20);
   assert.deepEqual(
@@ -189,23 +192,23 @@ test('a member finishes twenty of their trips an hour, and the last stays open',
     [ada.id],
   );
   const bob = addMember(server, 'bob@example.test', ada.household_id);
-  assert.equal((await finishTrip(bob, { state: leave(bob), code })).outcome, 'added');
+  assert.equal((await finishTrip(bob, { state: await leave(bob), code })).outcome, 'added');
 
   clock.advance(HOUR_MS);
-  assert.equal((await finishTrip(ada, { state: leave(ada), code })).outcome, 'added');
+  assert.equal((await finishTrip(ada, { state: await leave(ada), code })).outcome, 'added');
 });
 
 test('clearing deletes the expired trips only', async (t) => {
   const { server, ada, recipe_id } = await startWithKroger(t);
-  const { database, clock } = server;
+  const { async_database, clock } = server;
   await leaveForKroger(ada, recipe_id);
   clock.advance(TEN_MINUTES_MS - 2000);
   const bob = addMember(server, 'bob@example.test', ada.household_id);
   await leaveForKroger(bob, recipe_id);
-  clearExpiredRows({ database, clock, log_error: () => assert.fail() });
+  await clearExpiredRows({ async_database, clock, log_error: () => assert.fail() });
   assert.equal(tripsIn(server).length, 2);
   clock.advance(1000);
-  clearExpiredRows({ database, clock, log_error: () => assert.fail() });
+  await clearExpiredRows({ async_database, clock, log_error: () => assert.fail() });
   assert.deepEqual(
     tripsIn(server).map(({ member_id }) => member_id),
     [bob.id],
