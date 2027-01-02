@@ -156,6 +156,7 @@ for (const [name, saved, sent, given] of [
   ['the closest of three', ['?id=1', '?id=1&a=1', ''], '?id=1&a=1&b=1', '?id=1&a=1'],
   ['the newest of two that share as many', ['?a=1', '?id=1'], '?id=1&a=1', '?id=1'],
   ['the newest when the page is sent without a query', ['?id=1', '?id=2'], '', '?id=2'],
+  ['the newest, not the longer, when sent without a query', ['?id=1&a=1', '?id=1'], '', '?id=1'],
 ] as const) {
   test(`of a household's copies of a hidden page, ${name} is given`, async (t) => {
     const { server, ada, eve } = await start(t);
