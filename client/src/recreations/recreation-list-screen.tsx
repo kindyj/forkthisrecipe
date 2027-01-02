@@ -53,9 +53,7 @@ function RecreationList() {
   // A removal takes its row away even when the list cannot be read again. A removed recreation does
   // not come back, and the dish written anew has another id, so the row stays away.
   const [removed_ids, setRemovedIds] = useState<ReadonlySet<string>>(new Set());
-  const still_listed = recreations?.filter(
-    ({ recreation_id }) => !removed_ids.has(recreation_id),
-  );
+  const still_listed = recreations?.filter(({ recreation_id }) => !removed_ids.has(recreation_id));
   const onRemoved = async (recreation_id: string) => {
     setRemovedIds((last) => new Set(last).add(recreation_id));
     await reload();

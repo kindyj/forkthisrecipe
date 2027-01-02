@@ -73,6 +73,7 @@ The owner decided on issue #91 what this is to be: a member names a dish, such a
 
 ## What makes two dishes the same
 
+- **A dish that is also sold as a mix is one dish with it.** See the bullet on a mix under "What the owner decided".
 - **The maker and the dish's name, both the same** once case, accents, apostrophes, dots, trade marks and a "the" before either are left out (`dish-names.ts`). The dot in a number, a plus and a percent sign are kept, so "No. 1.5" is not "No. 15". The two are compared each by itself, so a maker's dish is never taken for a dish of nobody's with the same words.
 - **Versions by country or year are one dish.** The AI is told to leave out a country or year that only tells versions apart, and to keep one that belongs to the name, as in "1955 Burger". The server leaves out by itself only what is sure: a year or one of a few countries, in brackets after the name.
 - **A recreation has its proper name, and may have the names it was asked for by.** If step 1 says "Large One" and step 2 says that its maker calls it "Big One", asking for "Large One" again gives the same recreation with nothing written and no search.
@@ -103,6 +104,7 @@ The owner decided on issue #91 what this is to be: a member names a dish, such a
 - **The public page's answer is the recipe, the dish and its maker.** It does not say when it was written.
 - **A removed recreation has no page, no recipe and no names to find it by.** The site keeps its id, its dish and its maker, because the copies that households keep are marked with them. A household's copy stays whole, with its versions and cookings, and its answer says that the recreation is removed. Whoever asks for the dish next has it written anew, with a search if it has a maker. That is a use and counts for the limits like any new dish, also for a household that keeps a copy of the removed one: the new recipe is put beside it.
 - **An admin's list has the dish, its maker and when it was written** (issue #100). It leaves out the removed ones and says nothing of who asked. Its cursor is the time and id of the last one shown, so what is removed or added meanwhile moves no page.
+  - No index covers this order, so each page reads and sorts every recreation that is not removed. From about 10,000 of them, an index on `(created_at_ms, id)` is worth adding.
 - **A removal request does not reach a recreation,** since only an admin removes one.
 
 | Status | Message                                                                                              | When                                                                                                 |
