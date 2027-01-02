@@ -11,6 +11,7 @@ import {
 import { Router } from 'express';
 
 import { signedIn } from '../auth/index.ts';
+import { checkStillInHousehold } from '../households/index.ts';
 import type { Ports } from '../ports/index.ts';
 import { getVersion, hasRecipe, recipeNotFound } from '../recipes/index.ts';
 import { parseBody } from '../reply-error.ts';
@@ -23,14 +24,14 @@ import { mergeItems, startTrip } from './trips.ts';
 /** Where Kroger sends the browser back to. The site's application at Kroger must name it exactly. */
 const CALLBACK_PATH = '/kroger/callback';
 
-interface KrogerOptions extends Pick<Ports, 'database' | 'clock' | 'kroger'> {
+interface KrogerOptions extends Pick<Ports, 'database' | 'async_database' | 'clock' | 'kroger'> {
   public_url: string;
   log_error: (error: unknown) => void;
 }
 
 /** Adding a recipe's ingredients to a Kroger cart. See docs/decisions/0010-kroger-cart.md. */
 export function krogerRoutes(options: KrogerOptions): Router {
-  const { database, clock, kroger, public_url } = options;
+  const { database, async_database, clock, kroger, public_url } = options;
   const router = Router();
 
   router.get(
@@ -76,22 +77,20 @@ export function krogerRoutes(options: KrogerOptions): Router {
 
   router.post(
     '/kroger/trips',
-    signedIn(options, ({ id: member_id, household_id }, request, response) => {
+    signedIn(options, async (member, request, response) => {
+      const { id: member_id, household_id } = member;
       const { items: chosen, ...asked } = parseBody(startKrogerTripRequestSchema, request.body);
       const items = mergeItems(chosen);
-      if (!hasRecipe(database, { household_id, recipe_id: asked.recipe_id })) {
-        throw recipeNotFound();
-      }
-      // Before the member goes to sign in at Kroger for nothing.
-      cart_calls.check(1);
-      trip_starts.add(member_id);
-      const now_ms = clock.now().getTime();
-      const { state, code_verifier } = startTrip(database, {
-        ...asked,
-        items,
-        member_id,
-        household_id,
-        now_ms,
+      const { state, code_verifier } = await async_database.transaction(async (transaction) => {
+        checkStillInHousehold(database, member);
+        if (!hasRecipe(database, { household_id, recipe_id: asked.recipe_id })) {
+          throw recipeNotFound();
+        }
+        // Before the member goes to sign in at Kroger for nothing.
+        cart_calls.check(1);
+        trip_starts.add(member_id);
+        const now_ms = clock.now().getTime();
+        return await startTrip(transaction, { ...asked, items, member_id, household_id, now_ms });
       });
       const code_challenge = createHash('sha256').update(code_verifier).digest('base64url');
       const reply: KrogerTrip = {
@@ -103,8 +102,9 @@ export function krogerRoutes(options: KrogerOptions): Router {
 
   // Kroger sends the browser here, and a browser adds no bearer token. So this only passes on what
   // it brought, to our own page, which finishes the trip as the signed-in member.
-  router.get(CALLBACK_PATH, ({ query }, response) => {
-    response.status(302).set('Location', returnAddress(options, query)).end();
+  router.get(CALLBACK_PATH, async ({ query }, response) => {
+    const address = await returnAddress(options, query);
+    response.status(302).set('Location', address).end();
   });
 
   router.post(

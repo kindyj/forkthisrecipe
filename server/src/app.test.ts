@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 import { GOOGLE_RETURN_PATH, KROGER_RETURN_PATH } from '@forkthisrecipe/shared';
 
-import { openSqliteDatabase } from './ports/sqlite-database.ts';
+import { openSqliteDatabases } from './ports/sqlite-database.ts';
 import { startTestServer } from './testing/test-server.ts';
 
 const PAGE = readFileSync(new URL('./testing/web-export/index.html', import.meta.url), 'utf8');
@@ -87,9 +87,9 @@ for (const { name, path, init, status } of API_ANSWERS) {
 }
 
 test('says no-store when a route throws', async (t) => {
-  const closed_database = openSqliteDatabase(':memory:');
-  closed_database.close();
-  const server = await startTestServer({ database: closed_database });
+  const { async_database } = openSqliteDatabases(':memory:');
+  await async_database.close();
+  const server = await startTestServer({ async_database });
   t.after(server.stop);
 
   const response = await server.request('/api/health');
