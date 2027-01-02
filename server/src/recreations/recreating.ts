@@ -26,8 +26,6 @@ export interface RecreationOptions extends Ports, AllowanceOptions {
 }
 
 export interface GivenRecreation {
-  /** The household has it already, so it takes no use. */
-  is_free: boolean;
   recreation: KeptRecreation;
   /** For the member who asked, and nobody else. Null when this answer took no search. */
   web_search: WebSearch | null;
@@ -37,6 +35,18 @@ export interface GivenRecreation {
 export type RecreatingOutcome = { spend: AiSpend } & (
   GivenRecreation | { refusal: ReplyError; is_given_back?: boolean }
 );
+
+/**
+ * Says of what a use led to whether it is a recreation the household has already, which takes no use.
+ * For `useAi`, which asks as it settles the use: another member may have got the dish meanwhile.
+ */
+export function householdHas(
+  { database }: Pick<RecreationOptions, 'database'>,
+  { household_id }: SignedInMember,
+) {
+  return ({ recreation }: { spend: AiSpend; recreation?: KeptRecreation }): boolean =>
+    recreation !== undefined && isInHousehold(database, household_id, recreation.recreation_id);
+}
 
 const NOT_IDENTIFIED = `That dish could not be identified, so nothing was saved. Add more detail, such as who makes it.`;
 const NO_DISH_WORDS = {
@@ -59,7 +69,7 @@ export async function recreateFromText(
   const signal = AbortSignal.timeout(RECREATION_TIMEOUT_MS);
   const outcome = await useAi(
     options,
-    { member, kind: 'recreation' },
+    { member, kind: 'recreation', isFree: householdHas(options, member) },
     async (): Promise<RecreatingOutcome> => {
       const named = await recipe_ai.nameDish(dish_text, signal);
       if (named.kind === 'no_dish') {
@@ -85,8 +95,9 @@ export interface RecreatingRequest {
 
 /**
  * Gives the recreation of a dish the AI has named: the one the site has, or a new one. Call it inside
- * `useAi`: from here on the use counts, and a refusal says so, unless the site is what stands in the
- * way. None can come before the question which dish is meant, since one that the site has is given.
+ * `useAi`, with `householdHas` as its `isFree`: from here on the use counts, and a refusal says so,
+ * unless the site is what stands in the way. None can come before the question which dish is meant,
+ * since one that the site has is given.
  */
 export async function recreateDish(
   options: RecreationOptions,
@@ -107,10 +118,7 @@ async function giveOrWrite(
 ): Promise<RecreatingOutcome> {
   const { database, clock } = options;
   const kept = findRecreationOf(database, dish);
-  if (kept) {
-    const is_free = isInHousehold(database, member.household_id, kept.recreation_id);
-    return { recreation: kept, web_search: null, spend, is_free };
-  }
+  if (kept) return { recreation: kept, web_search: null, spend };
   let free;
   try {
     free = options.takeRecreationPlace(member.id);
@@ -154,8 +162,7 @@ async function writeDish(
     ...{ ...outcome, asked_dish: dish },
     now_ms: clock.now().getTime(),
   });
-  const is_free = isInHousehold(database, member.household_id, recreation.recreation_id);
-  return { recreation, web_search: outcome.web_search, spend, is_free };
+  return { recreation, web_search: outcome.web_search, spend };
 }
 
 interface WritingQuestion {

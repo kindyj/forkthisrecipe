@@ -240,3 +240,18 @@ test('deleting an account takes its address off the beta testers', async (t) => 
   await ada.api('DELETE', '/account');
   assert.deepEqual(server.database.all('SELECT email FROM beta_testers'), []);
 });
+
+test('a change to the beta testers that fails is not answered as done', async (t) => {
+  const server = await start(t);
+  const admin = addMember(server, TEST_ADMIN_EMAIL);
+  for (const [method, write] of [
+    ['PUT', /^INSERT INTO beta_testers/],
+    ['DELETE', /^DELETE FROM beta_testers/],
+  ] as const) {
+    server.database.interrupt(write, () => {
+      throw new Error('the disk is full');
+    });
+    const answer = await admin.api(method, '/admin/beta-testers', { email: 'bob@example.test' });
+    assert.equal(answer.status, 500);
+  }
+});

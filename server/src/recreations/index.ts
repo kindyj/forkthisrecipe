@@ -1,4 +1,5 @@
 export {
+  householdHas,
   recreateDish,
   recreateFromText,
   type GivenRecreation,

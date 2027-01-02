@@ -7,10 +7,11 @@ import { aiAllowanceSchema, recipeSchema } from '@forkthisrecipe/shared';
 import type { AllowanceLimits } from '../allowance/index.ts';
 import { AiSentError } from '../ports/index.ts';
 import { addMember, type TestMember } from '../testing/members.ts';
+import { jpeg } from '../testing/pictures.ts';
 import { SPEND } from '../testing/recipe-ports.ts';
 import { refusalOf } from '../testing/recipes.ts';
 import { askForDish, recreatedRecipe } from '../testing/recreations.ts';
-import { startTestServer, TEST_LIMITS } from '../testing/test-server.ts';
+import { startTestServer, TEST_LIMITS, type TestServer } from '../testing/test-server.ts';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -78,6 +79,56 @@ test('a dish that turns out, once written, to be one the household has costs no 
   assert.equal(recipeSchema.parse(await again.json()).id, first.id);
   assert.equal(await usesLeft(ada), 4);
 });
+
+/** Holds back what the AI says of a dish until two have asked, and then lets both answers go at once. */
+function answerTwoAtOnce({ recipe_ai }: TestServer, question: 'identify' | 'invent' | 'look') {
+  const both_asked = Promise.withResolvers<void>();
+  let asked_count = 0;
+  const hold = async () => {
+    asked_count += 1;
+    if (asked_count === 2) both_asked.resolve();
+    await both_asked.promise;
+  };
+  const { identify, invent, look } = recipe_ai;
+  if (question === 'identify') {
+    recipe_ai.identify = (dish_text) => hold().then(() => identify(dish_text));
+  } else if (question === 'invent') {
+    recipe_ai.invent = (...asked) => hold().then(() => invent(...asked));
+  } else recipe_ai.look = () => hold().then(() => look());
+}
+
+const sendPictures = (member: TestMember) =>
+  member.api('POST', '/recipes/from-pictures', {
+    ...{ id: randomUUID(), pictures: [jpeg()], may_recreate_dish: true },
+  });
+
+for (const { name, is_on_site, question, ask } of [
+  { name: 'the site has', is_on_site: true, question: 'identify', ask: askForDish },
+  { name: 'is written for both', is_on_site: false, question: 'invent', ask: askForDish },
+  { name: 'is in the pictures of both', is_on_site: true, question: 'look', ask: sendPictures },
+] as const) {
+  test(`a dish that ${name}, for two of a household at once, is a use of one`, async (t) => {
+    const { server, ada } = await start(t);
+    const bob = addMember(server, 'bob@example.test', ada.household_id);
+    server.recipe_ai.look = async () => ({
+      ...{ kind: 'dish', dish: { dish_name: 'Omelette', maker_name: null } },
+      ...{ is_search_needed: false, spend: SPEND },
+    });
+    if (is_on_site) await recreatedRecipe(addMember(server, 'eve@example.test'), 'Omelette');
+    server.database.run('DELETE FROM ai_uses');
+    answerTwoAtOnce(server, question);
+
+    const answers = await Promise.all([ask(ada, 'Omelette'), ask(bob, 'Omelette')]);
+
+    assert.deepEqual(answers.map(({ status }) => status).sort(), [200, 201]);
+    const uses = server.database.all('SELECT is_free FROM ai_uses ORDER BY is_free');
+    assert.deepEqual(
+      uses.map(({ is_free }) => is_free),
+      [0, 1],
+    );
+    assert.deepEqual([await usesLeft(ada), await usesLeft(bob)].sort(), [4, 5]);
+  });
+}
 
 test('a request sent again after it was refused asks the AI again, and is a use again', async (t) => {
   const { server, ada } = await start(t);
