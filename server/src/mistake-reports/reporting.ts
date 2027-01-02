@@ -101,7 +101,8 @@ export function mistakeReporter(options: SourceReaderOptions): ReportMistake {
     const use = {
       ...{ member, kind: 'report' as const },
       writeFirst() {
-        keepReport(reporting);
+        // The use is taken a turn after the report was read about, so it is read about again.
+        keepReport(prepare(database, member, key, { id, mistake }).reporting);
         is_kept = true;
       },
       isSiteOnly: (outcome: RereadOutcome) => findLine(outcome) !== undefined,

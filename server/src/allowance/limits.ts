@@ -2,7 +2,7 @@ import type { AiAllowance, AllowanceTier } from '@forkthisrecipe/shared';
 import { z } from 'zod';
 
 import type { SignedInMember } from '../auth/index.ts';
-import type { Database } from '../ports/index.ts';
+import type { Reader } from '../ports/index.ts';
 
 export interface AllowanceLimits {
   /** Lower-cased. */
@@ -35,24 +35,27 @@ export function isAdmin(limits: AllowanceLimits, { email }: SignedInMember): boo
 }
 
 /** What a member may still use at this moment. Days and months are UTC. */
-export function readStanding(
-  database: Database,
+export async function readStanding(
+  database: Reader,
   limits: AllowanceLimits,
   { member, now_ms }: { member: SignedInMember; now_ms: number },
-): Standing {
+): Promise<Standing> {
   if (isAdmin(limits, member)) {
     return { tier: 'admin', uses_allowed: null, uses_left: null, renews_at_ms: null, spent: null };
   }
-  const is_beta = database.get('SELECT email FROM beta_testers WHERE email = ?', member.email);
+  const is_beta = await database.get(
+    'SELECT email FROM beta_testers WHERE email = $1',
+    member.email,
+  );
   const day = utcDay(now_ms);
   const { tier, uses_allowed, window } = is_beta
     ? { tier: 'beta' as const, uses_allowed: limits.beta_uses_per_day, window: day }
     : { tier: 'free' as const, uses_allowed: limits.free_uses_per_month, window: utcMonth(now_ms) };
 
-  const own_uses = countUses(
+  const own_uses = await countUses(
     database,
     window,
-    `${COUNTED} AND is_site_only = 0 AND member_id = ? AND tier = ?`,
+    `${COUNTED} AND is_site_only = 0 AND member_id = $3 AND tier = $4`,
     member.id,
     tier,
   );
@@ -60,34 +63,35 @@ export function readStanding(
   if (uses_left === 0) {
     return { tier, uses_allowed, uses_left, renews_at_ms: window.ends_at_ms, spent: 'own' };
   }
-  if (countUses(database, day, `${COUNTED} AND tier <> 'admin'`) >= limits.site_uses_per_day) {
+  const site_uses = await countUses(database, day, `${COUNTED} AND tier <> 'admin'`);
+  if (site_uses >= limits.site_uses_per_day) {
     return { tier, uses_allowed, uses_left: 0, renews_at_ms: day.ends_at_ms, spent: 'site' };
   }
   return { tier, uses_allowed, uses_left, renews_at_ms: window.ends_at_ms, spent: null };
 }
 
 /** How often today the AI was asked something that took no use, for a member and for everybody. */
-export function countFreeToday(
-  database: Database,
+export async function countFreeToday(
+  database: Reader,
   member_id: string,
   now_ms: number,
-): { own: number; site: number } {
+): Promise<{ own: number; site: number }> {
   const day = utcDay(now_ms);
   return {
-    own: countUses(database, day, 'is_free = 1 AND member_id = ?', member_id),
-    site: countUses(database, day, 'is_free = 1'),
+    own: await countUses(database, day, 'is_free = 1 AND member_id = $3', member_id),
+    site: await countUses(database, day, 'is_free = 1'),
   };
 }
 
-function countUses(
-  database: Database,
+async function countUses(
+  database: Reader,
   { starts_at_ms, ends_at_ms }: Window,
   condition: string,
   ...values: string[]
-): number {
-  const row = database.get(
+): Promise<number> {
+  const row = await database.get(
     `SELECT count(*) AS uses FROM ai_uses
-     WHERE used_at_ms >= ? AND used_at_ms < ? AND ${condition}`,
+     WHERE used_at_ms >= $1 AND used_at_ms < $2 AND ${condition}`,
     ...[starts_at_ms, ends_at_ms, ...values],
   );
   return countRowSchema.parse(row).uses;

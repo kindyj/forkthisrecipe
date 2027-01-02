@@ -158,6 +158,14 @@ const CASES: WriteCase[] = [
     },
   },
   {
+    name: 'keeping a report with the use that reads its source again',
+    failing_write: /^INSERT INTO ai_uses/,
+    async prepare({ ada }) {
+      const recipe = await importLink(ada);
+      return () => send(ada, recipe, MISSED);
+    },
+  },
+  {
     name: 'reporting a mistake a second time',
     failing_write: /^UPDATE mistake_reports SET outcome = 'confirmed'/,
     async prepare({ server, ada }) {

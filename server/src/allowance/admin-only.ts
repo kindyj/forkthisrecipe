@@ -15,12 +15,13 @@ interface AdminOptions extends Pick<Ports, 'database' | 'clock'> {
  */
 export function adminOnly(
   options: AdminOptions,
-  answer: (request: Request, response: Response) => void,
+  answer: (request: Request, response: Response) => void | Promise<void>,
 ): RequestHandler {
   return signedIn(options, (member, request, response) => {
     if (!isAdmin(options.allowance_limits, member)) {
       throw new ReplyError(403, 'Only an admin can do that.');
     }
-    answer(request, response);
+    // Returned, so that what an async answer refuses is answered.
+    return answer(request, response);
   });
 }
