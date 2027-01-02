@@ -27,6 +27,34 @@ export function changeRows(connection: DatabaseSync, sql: string, values: SqlVal
 }
 
 /**
+ * Runs each statement of a text, and refuses one that names a value: SQLite would put NULL there.
+ * One at a time, because a statement can need what the one before it made. So the caller has a
+ * transaction open, which keeps nothing of a text that is refused partway.
+ */
+export function execStatements(connection: DatabaseSync, sql: string): void {
+  for (let rest = sql; rest;) {
+    const statement = connection.prepare(rest);
+    const source = sourceOf(statement);
+    // Nothing is left but space, comments and semicolons.
+    if (!source) return;
+    const [name] = findValueNames(statement);
+    if (name) throw new Error(`\`exec\` takes no values, and this text names ${name}.`);
+    statement.setReadBigInts(true);
+    statement.all();
+    rest = rest.slice(source.length);
+  }
+}
+
+/** `node:sqlite` gives a statement made of no statement, which answers nothing about itself. */
+function sourceOf(statement: StatementSync): string | undefined {
+  try {
+    return statement.sourceSQL;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
  * Has SQLite refuse whatever `read` would write. It checks where a statement is about to write, so
  * it does not matter how the statement is worded.
  */
@@ -65,6 +93,7 @@ function prepare(connection: DatabaseSync, sql: string, values: SqlValue[]): Sta
     throw new Error('This text holds more than one statement. Use `exec` for several.');
   }
   const names = findValueNames(statement);
+  // `node:sqlite` refuses a wrong name too. Checked here for the message, which says what to give.
   if (names.size !== values.length || values.some((_value, index) => !names.has(nameOf(index)))) {
     const wanted = [...names].join(', ') || 'none';
     throw new Error(`The statement takes the values ${wanted}, and ${values.length} were given.`);
@@ -104,7 +133,8 @@ function byName(values: SqlValue[]) {
 }
 
 function toSqlite(value: SqlValue) {
-  if (typeof value === 'boolean') return value ? 1n : 0n;
+  // A flag is kept as a number, and PostgreSQL refuses a boolean there, where SQLite keeps 1 or 0.
+  if (typeof value === 'boolean') throw new Error('A value is a boolean: give 1 or 0.');
   if (Number.isNaN(value)) throw new Error('A value is not a number, and SQLite would keep NULL.');
   // As a JavaScript number it would be a REAL, and 5 / 2 is then 2.5, where PostgreSQL has 2.
   return Number.isSafeInteger(value) ? BigInt(Number(value)) : value;
