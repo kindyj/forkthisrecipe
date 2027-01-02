@@ -1,5 +1,5 @@
 /** Elements that search suggestions have no use for. An `svg` stays, which can be a logo. */
-const TAKEN_OUT = 'link, meta, base, template, iframe, object, embed, math, animate, set';
+const TAKEN_OUT = 'link, meta, base, template, iframe, frame, object, embed, math, animate, set';
 
 /**
  * Puts somebody else's HTML in a frame that has loaded an empty page of our own. Our content policy

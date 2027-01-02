@@ -1,6 +1,6 @@
 import { setTimeout as wait } from 'node:timers/promises';
 
-import { startBrowser, type Params } from './devtools.ts';
+import { startBrowser, type Devtools, type Params } from './devtools.ts';
 
 /** The smallest picture there is: one see-through pixel. */
 const PIXEL =
@@ -8,6 +8,8 @@ const PIXEL =
 
 const LOOKS_COUNT = 150;
 const LOOK_EVERY_MS = 100;
+/** For the browser to start and open its first tab, on a machine that is busy. */
+const START_MS = 60_000;
 
 /** What a page asked of another site. It is answered here, and reaches nobody. */
 export interface OutsideRequest {
@@ -21,6 +23,21 @@ export interface OutsideRequest {
  */
 export async function openTab(origin: string) {
   const browser = await startBrowser();
+  try {
+    return await Promise.race([takeTab(browser, origin), failLate()]);
+  } catch (error) {
+    // One that is left running keeps the test's own process from ending.
+    await browser.stop();
+    throw error;
+  }
+}
+
+async function failLate(): Promise<never> {
+  await wait(START_MS, undefined, { ref: false });
+  throw new Error(`The browser opened no tab in ${START_MS / 1000} seconds.`);
+}
+
+async function takeTab(browser: Devtools, origin: string) {
   const { send, listen } = browser;
   /** Every refusal by a content policy and every error that no script caught, in order. */
   const complaints: string[] = [];

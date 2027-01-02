@@ -80,6 +80,10 @@ export function createApp({
 
   app.use(landingRoutes({ page: landing_page, public_url }));
   app.use(webExportRoutes({ web_dir, page }));
+  // What is left asks to change a page. Express would answer it with a content policy of its own.
+  app.use(() => {
+    throw new ReplyError(404, 'Not found.');
+  });
 
   app.use(replyToError(log_error));
   return app;

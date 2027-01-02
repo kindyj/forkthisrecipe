@@ -7,7 +7,7 @@ import { test, type TestContext } from 'node:test';
 
 import { GOOGLE_RETURN_PATH, KROGER_RETURN_PATH } from '@forkthisrecipe/shared';
 
-import { openSqliteDatabase } from './ports/sqlite-database.ts';
+import { openSqliteDatabases } from './ports/sqlite-database.ts';
 import { startWithKroger } from './testing/kroger-trips.ts';
 import { startTestServer } from './testing/test-server.ts';
 
@@ -78,6 +78,9 @@ const ANSWERS: { what: string; path: string; status: number; init?: RequestInit 
     status: 413,
     init: { method: 'POST', headers: json, body: JSON.stringify('a'.repeat(200_000)) },
   },
+  { what: 'a form sent to a page', path: '/', status: 404, init: { method: 'POST' } },
+  { what: 'a change to a screen', path: '/some/screen', status: 404, init: { method: 'PUT' } },
+  { what: 'a file to delete', path: '/file.txt', status: 404, init: { method: 'DELETE' } },
   {
     what: 'a question about methods',
     path: '/api/health',
@@ -115,9 +118,9 @@ test('a page or file the browser still holds is confirmed with the headers of to
 });
 
 test('an error of the server has the headers too', async (t) => {
-  const closed_database = openSqliteDatabase(':memory:');
-  closed_database.close();
-  const server = await startTestServer({ database: closed_database });
+  const closed_databases = openSqliteDatabases(':memory:');
+  await closed_databases.async_database.close();
+  const server = await startTestServer(closed_databases);
   t.after(server.stop);
   const response = await server.request('/api/health');
   assert.equal(response.status, 500);

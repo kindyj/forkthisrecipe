@@ -72,7 +72,8 @@ function smallFrame() {
 
 /** Elements that search suggestions have no use for. */
 const TAKEN_OUT = [
-  ...['link', 'meta', 'base', 'template', 'iframe', 'object', 'embed', 'math', 'animate', 'set'],
+  ...['link', 'meta', 'base', 'template', 'iframe', 'frame', 'object', 'embed', 'math'],
+  ...['animate', 'set'],
 ];
 
 test('every link in somebody else’s HTML is made to open a tab, and what loads by itself goes', (t) => {

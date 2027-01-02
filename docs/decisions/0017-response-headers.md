@@ -14,7 +14,7 @@ Asked for by the owner on issue #137: one standard for every app, set on 2026-12
 | `X-Frame-Options`           | `DENY`                                                                      |
 | `Referrer-Policy`           | `no-referrer`                                                               |
 
-Two answers are not made by the app and have none: the one Node gives to a request that is not HTTP, and whatever Cloudflare or the host answers in the server's place.
+Some answers are not made by the app and have none: those Node gives by itself, to a request that is not HTTP, whose headers are too long or that expects something Node does not know, and whatever Cloudflare or the host answers in the server's place.
 
 ## The policy
 
