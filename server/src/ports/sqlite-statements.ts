@@ -34,7 +34,7 @@ export function readOnly<T>(connection: DatabaseSync, read: () => T): T {
   connection.exec('PRAGMA query_only = ON');
   try {
     const answer = read();
-    if (connection.isTransaction) {
+    if (isInTransaction(connection)) {
       connection.exec('ROLLBACK');
       throw new Error('Begin a transaction with `transaction`, not with a statement.');
     }
@@ -42,6 +42,20 @@ export function readOnly<T>(connection: DatabaseSync, read: () => T): T {
   } finally {
     connection.exec('PRAGMA query_only = OFF');
   }
+}
+
+/**
+ * Whether a transaction is open, which is when SQLite refuses to begin one. `isTransaction` says so
+ * too, but it came in Node 22.16, and package.json allows older ones.
+ */
+export function isInTransaction(connection: DatabaseSync): boolean {
+  try {
+    connection.exec('BEGIN');
+  } catch {
+    return true;
+  }
+  connection.exec('ROLLBACK');
+  return false;
 }
 
 /** Refuses what PostgreSQL does and `node:sqlite` lets pass: a second statement, a missing value. */

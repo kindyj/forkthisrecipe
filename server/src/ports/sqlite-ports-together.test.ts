@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { setImmediate as nextTurn, setTimeout as wait } from 'node:timers/promises';
 
 import type { AsyncDatabase, Transaction } from './index.ts';
 import { openSqliteDatabases } from './sqlite-database.ts';
 
-function jarsOnBothPorts() {
-  const { database, async_database } = openSqliteDatabases(':memory:');
-  database.exec('CREATE TABLE jars (n INTEGER PRIMARY KEY, label TEXT) STRICT');
+function jarsOnBothPorts(path = ':memory:') {
+  const { database, async_database } = openSqliteDatabases(path);
+  database.exec('CREATE TABLE IF NOT EXISTS jars (n INTEGER PRIMARY KEY, label TEXT) STRICT');
   const fill = (n: number) => database.run('INSERT INTO jars (n) VALUES (?)', n);
   const fillIn = (to: Transaction, n: number) => to.run('INSERT INTO jars (n) VALUES ($1)', n);
   const kept = () => database.all('SELECT n FROM jars ORDER BY n').map(({ n }) => n);
@@ -141,6 +144,28 @@ test('work that goes on after its transaction was rolled back writes nothing', a
   assert.ok(await isUsable());
 });
 
+test('a part of the work that goes on after another part threw writes nothing', async () => {
+  const { async_database, fill, fillIn, kept } = jarsOnBothPorts();
+  const stop = new Error('stop');
+  const refused: string[] = [];
+  const note = (error: Error) => refused.push(error.message);
+  const has_gone_on = Promise.withResolvers<void>();
+  const goOn = async (transaction: Transaction) => {
+    // The other part's error reaches the transaction within these steps, all in the same turn.
+    for (let step = 0; step < 20; step++) await Promise.resolve();
+    await fillIn(transaction, 1).catch(note);
+    await (async () => fill(2))().catch(note);
+    has_gone_on.resolve();
+  };
+  const failing = async_database.transaction((transaction) =>
+    Promise.all([Promise.reject(stop), goOn(transaction)]),
+  );
+  await assert.rejects(failing, stop);
+  await has_gone_on.promise;
+  assert.deepEqual(refused, Array(2).fill('This transaction has ended and keeps nothing.'));
+  assert.deepEqual(kept(), []);
+});
+
 test('a helper on the sync port takes part in the transaction that calls it', async () => {
   const { async_database, fill, fillIn, kept, isUsable } = jarsOnBothPorts();
   await async_database.transaction(async (transaction) => {
@@ -192,12 +217,20 @@ async function letAnotherGoOn(
 
 test('a transaction that lets a caller of the sync port go on fails, and that caller does not', async () => {
   const { database, async_database, fill, fillIn, kept, isUsable } = jarsOnBothPorts();
-  const others = [() => fill(2), () => database.transaction(() => fill(3))];
-  for (const other of others) {
-    const { ended } = await letAnotherGoOn(async_database, (own) => fillIn(own, 1), other);
+  const others: [() => unknown, unknown][] = [
+    [() => database.get('SELECT n FROM jars'), undefined],
+    [() => database.all('SELECT n FROM jars'), []],
+    [() => fill(2), { changed_rows: 1 }],
+    [() => database.transaction(() => fill(3)), { changed_rows: 1 }],
+    [() => database.exec('INSERT INTO jars (n) VALUES (4)'), undefined],
+  ];
+  for (const [other, answer] of others) {
+    const filling = (own: Transaction) => fillIn(own, 1);
+    const { ended, other_answer } = await letAnotherGoOn(async_database, filling, other);
     assert.match(String(ended.status === 'rejected' && ended.reason), /let another caller go on/);
+    assert.deepEqual(other_answer, answer);
   }
-  assert.deepEqual(kept(), [2, 3]);
+  assert.deepEqual(kept(), [2, 3, 4]);
   assert.ok(await isUsable());
 });
 
@@ -211,4 +244,23 @@ test('a caller of the async port that is let go on waits for the end of the tran
   assert.equal(ended.status, 'fulfilled');
   assert.deepEqual(other_answer, [{ n: 1 }]);
   assert.deepEqual(kept(), [1]);
+});
+
+test('no other process writes while a transaction is open, from its first statement on', async (t) => {
+  const folder = mkdtempSync(join(tmpdir(), 'jars-'));
+  const [own, other] = [
+    jarsOnBothPorts(join(folder, 'jars.db')),
+    jarsOnBothPorts(join(folder, 'jars.db')),
+  ];
+  t.after(() => {
+    own.database.close();
+    other.database.close();
+    rmSync(folder, { recursive: true });
+  });
+  other.database.exec('PRAGMA busy_timeout = 0');
+  await own.async_database.transaction(async () => {
+    assert.throws(() => other.fill(1), /database is locked/);
+  });
+  other.fill(2);
+  assert.deepEqual(own.kept(), [2]);
 });

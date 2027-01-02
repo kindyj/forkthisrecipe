@@ -3,7 +3,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 
 import type { Database, Transaction } from './postgres/database.ts';
-import { allRows, changeRows, getRow, readOnly } from './sqlite-statements.ts';
+import { allRows, changeRows, getRow, isInTransaction, readOnly } from './sqlite-statements.ts';
 
 interface OpenTransaction {
   /** Why it keeps nothing, from the moment that is so. Its work may still be going on. */
@@ -29,19 +29,19 @@ export function sqliteAsyncDatabase(connection: DatabaseSync) {
     if (open !== transaction) return;
     open = undefined;
     // SQLite ends one by itself after some errors, such as a full disk.
-    if (connection.isTransaction) connection.exec('ROLLBACK');
+    if (isInTransaction(connection)) connection.exec('ROLLBACK');
   }
 
   /** Runs a statement as a part of `own`, which is open. One that fails ends it, as on PostgreSQL. */
   function sendInside<T>(own: OpenTransaction, statement: () => T): T {
     try {
       const answer = statement();
-      if (connection.isTransaction) return answer;
+      if (isInTransaction(connection)) return answer;
     } catch (error) {
       own.failure = asError(error);
       throw error;
     }
-    const failure = new Error('The work ended its own transaction, which others could then enter.');
+    const failure = new Error('The work ended its own transaction, so it is not kept as a whole.');
     giveUp(own, failure);
     throw failure;
   }
@@ -84,23 +84,24 @@ export function sqliteAsyncDatabase(connection: DatabaseSync) {
     };
   }
 
+  async function failAtEndOfTurn(own: OpenTransaction): Promise<never> {
+    // Node runs a tick once no promise is left to go on, and before anything else of the server.
+    await new Promise<void>((resolve) => process.nextTick(resolve));
+    if (open === own) giveUp(own, new Error('A transaction waits only for the database.'));
+    throw own.failure;
+  }
+
   async function transaction<T>(work: (transaction: Transaction) => Promise<T>): Promise<T> {
     refuseInsideTransaction();
     await nextTurn();
     connection.exec('BEGIN IMMEDIATE');
     const own: OpenTransaction = {};
     open = own;
-    const end_of_turn = new Promise<never>((_resolve, reject) => {
-      // Node runs this once no promise is left to go on, and before anything else of the server.
-      process.nextTick(() => {
-        if (open === own) giveUp(own, new Error('A transaction waits only for the database.'));
-        reject(own.failure);
-      });
-    });
     try {
-      const working = running.run(own, async () => await work(writerOn(own)));
-      const returned = await Promise.race([working, end_of_turn]);
-      if (open !== own) throw own.failure;
+      const returned = await Promise.race([
+        failAtEndOfTurn(own),
+        running.run(own, async () => await work(writerOn(own))),
+      ]);
       if (own.failure) {
         throw new Error('Nothing was kept: a statement failed, and the work went on without it.', {
           cause: own.failure,

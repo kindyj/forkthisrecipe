@@ -77,6 +77,12 @@ testOnBoth('an integer is given as one, so a division leaves no fraction', async
   assert.deepEqual(await database.get('SELECT n FROM jars WHERE n / $1 = 2', 2), { n: 5 });
 });
 
+testOnBoth('a boolean is a condition', async ({ database }) => {
+  await database.run('INSERT INTO jars (n) VALUES (1)');
+  assert.deepEqual(await database.all('SELECT n FROM jars WHERE $1', true), [{ n: 1 }]);
+  assert.deepEqual(await database.all('SELECT n FROM jars WHERE $1', false), []);
+});
+
 testOnBoth('changed_rows counts the rows a statement wrote', async ({ database }) => {
   const change = async (sql: string, ...values: number[]) =>
     (await database.run(sql, ...values)).changed_rows;
@@ -115,9 +121,8 @@ testOnBoth('a second statement in the text is refused, not left out', async ({ d
   assert.deepEqual(await database.all('SELECT n FROM jars;\n'), []);
 });
 
-testOnBoth('a number that is none is refused', async ({ database, kept }) => {
-  await assert.rejects(database.run('INSERT INTO jars (n) VALUES ($1)', NaN));
-  assert.deepEqual(await kept(), []);
+testOnBoth('a number that is none is refused, and not read as NULL', async ({ database }) => {
+  await assert.rejects(database.get('SELECT n FROM jars WHERE n = $1', NaN));
 });
 
 testOnBoth('a transaction keeps its writes, and sees them', async ({ database, kept }) => {
@@ -262,6 +267,17 @@ test('a closed database answers with an error, once it has done what came before
   assert.deepEqual(await earlier, { one: 1 });
   await assert.rejects(async_database.get('SELECT 1'));
   await assert.rejects(async_database.run('SELECT 1'));
+});
+
+test('a statement that ends the transaction as it fails gives its own error', async () => {
+  const { database, async_database } = openSqliteDatabases(':memory:');
+  database.exec(JARS);
+  const failing = async_database.transaction(async (transaction) => {
+    await transaction.run('INSERT INTO jars (n) VALUES (1)');
+    await transaction.run('INSERT OR ROLLBACK INTO jars (n) VALUES (1)');
+  });
+  await assert.rejects(failing, /UNIQUE constraint failed/);
+  assert.deepEqual(await async_database.all('SELECT n FROM jars'), []);
 });
 
 test('a read cannot leave a transaction open', async () => {
