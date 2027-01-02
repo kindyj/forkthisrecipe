@@ -18,6 +18,7 @@ These are the places a new feature touches.
 | Something new asked of the device, behind an interface          | `client/src/services.ts`, as `client/src/pictures/` |
 | The screens and their tests                                     | a folder of its own in `client/src/`                |
 | The address of a screen, which holds no other code              | `client/src/app/`                                   |
+| A step that opens the new screen in a real browser              | `server/src/testing/website.browser.ts`             |
 | Naming a screen that needs a member, or it is open to everybody | `client/src/app/_layout.tsx`                        |
 
 Every colour comes from `useTheme` in `client/src/theme/`. The app is dark until the member chooses light in Settings, whatever the device is set to.

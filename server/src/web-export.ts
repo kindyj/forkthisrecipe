@@ -14,14 +14,25 @@ const CACHE_RULES = new Map([
   ['manifest.webmanifest', 'no-cache'],
 ]);
 
+interface WebExportOptions {
+  /** The folder holding the client's web export. */
+  web_dir: string;
+  /** Its page, as `readPage` gave it. */
+  page: string;
+}
+
+/** The one page of the web export, which is the same for every screen. */
+export const readPage = (web_dir: string) => readFileSync(join(web_dir, 'index.html'), 'utf8');
+
 /** The client's web export: its files, and its page for every screen. */
-export function webExportRoutes(web_dir: string): Router {
-  const page = readFileSync(join(web_dir, 'index.html'), 'utf8');
+export function webExportRoutes({ web_dir, page }: WebExportOptions): Router {
   const routes = Router();
 
   routes.use(
     express.static(web_dir, {
       index: false,
+      // Its own answer to the name of a folder replaces the content policy.
+      redirect: false,
       setHeaders(response, file_path) {
         const rule = CACHE_RULES.get(basename(file_path));
         if (rule !== undefined) response.set('Cache-Control', rule);

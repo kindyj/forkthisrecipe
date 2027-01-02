@@ -36,6 +36,8 @@ To work on the screens with fast refresh on an iPhone or simulator, run `npm sta
 
 Before a change is done, these must be clean: `npm test`, `npm run typecheck`, `npm run lint` and `npm run build:web`. `npm run format` fixes what the formatter reports.
 
+After `npm run build:web`, `npm run test:browser` opens every screen of the built website in the Chrome, Edge or Chromium of your machine, without a window, and fails on anything the site's content policy refuses.
+
 ## Settings
 
 The server reads its settings from the environment, and `npm start` also from `.env`. `server/src/settings.ts` defines them all. These are for mail and the AI:
