@@ -77,10 +77,16 @@ testOnBoth('an integer is given as one, so a division leaves no fraction', async
   assert.deepEqual(await database.get('SELECT n FROM jars WHERE n / $1 = 2', 2), { n: 5 });
 });
 
-testOnBoth('a boolean is a condition', async ({ database }) => {
+testOnBoth('a flag is a number, 1 or 0', async ({ database }) => {
   await database.run('INSERT INTO jars (n) VALUES (1)');
-  assert.deepEqual(await database.all('SELECT n FROM jars WHERE $1', true), [{ n: 1 }]);
-  assert.deepEqual(await database.all('SELECT n FROM jars WHERE $1', false), []);
+  assert.deepEqual(await database.all('SELECT n FROM jars WHERE n = $1', 1), [{ n: 1 }]);
+});
+
+test('SQLite refuses a boolean', async () => {
+  const { async_database } = openSqliteDatabases(':memory:');
+  for (const flag of [true, false]) {
+    await assert.rejects(async_database.get('SELECT $1 AS flag', flag), /give 1 or 0/);
+  }
 });
 
 testOnBoth('changed_rows counts the rows a statement wrote', async ({ database }) => {
@@ -112,6 +118,71 @@ testOnBoth('a value missing or one too many is refused', async ({ database, kept
   assert.deepEqual(await kept(), []);
   await assert.rejects(database.get('SELECT n FROM jars WHERE n = $1'));
   await assert.rejects(database.all('SELECT n FROM jars WHERE n = $1', 1, 2));
+});
+
+test('SQLite names the values a statement takes when it refuses others', async () => {
+  const { async_database } = openSqliteDatabases(':memory:');
+  await assert.rejects(async_database.get('SELECT $2 AS n', 1), /takes the values \$2,/);
+});
+
+testOnBoth('`exec` refuses the name of a value, and keeps nothing', async ({ database, kept }) => {
+  const insert = 'INSERT INTO jars (n) VALUES (1)';
+  const texts = [
+    'INSERT INTO jars (n, label) VALUES (2, $1)',
+    `${insert}; INSERT INTO jars (n, label) VALUES (2, $1)`,
+    `${insert}; UPDATE jars SET label = $1; ${insert.replace('1', '3')}`,
+  ];
+  for (const sql of texts) {
+    await assert.rejects(database.exec(sql), /Error/, sql);
+    await assert.rejects(
+      database.transaction((transaction) => transaction.exec(sql)),
+      /Error/,
+      sql,
+    );
+  }
+  assert.deepEqual(await kept(), []);
+});
+
+test('SQLite refuses every spelling of a name in `exec`, and says which', async () => {
+  const { async_database } = openSqliteDatabases(':memory:');
+  for (const name of ['$1', '?', '?2', ':label', '@label', '#label']) {
+    await assert.rejects(async_database.exec(`SELECT 1; SELECT ${name}`), {
+      message: `\`exec\` takes no values, and this text names ${name}.`,
+    });
+  }
+});
+
+testOnBoth('`exec` leaves what only looks like a name alone', async ({ database }) => {
+  await database.exec(`-- $1 ?
+    CREATE TABLE "shelves $1?" ("at ?" TEXT); /* $2; ? */
+    INSERT INTO "shelves $1?" VALUES ('$3; ?');;
+    -- :four`);
+  assert.deepEqual(await database.all('SELECT * FROM "shelves $1?"'), [{ 'at ?': '$3; ?' }]);
+});
+
+testOnBoth('`exec` takes a text that holds no statement', async ({ database }) => {
+  for (const sql of ['', ' \n', ';', '-- nothing', '/* nothing */']) await database.exec(sql);
+});
+
+testOnBoth('`exec` finds the next statement after letters of any size', async ({ database }) => {
+  await database.exec(`INSERT INTO jars (n, label) VALUES (1, 'crème 🫙');
+    INSERT INTO jars (n) VALUES (7)`);
+  assert.deepEqual(await database.all('SELECT n, label FROM jars ORDER BY n'), [
+    { n: 1, label: 'crème 🫙' },
+    { n: 7, label: null },
+  ]);
+});
+
+test('SQLite: `exec` runs a statement that gives an integer past the safe ones', async () => {
+  const { async_database } = openSqliteDatabases(':memory:');
+  await async_database.exec('SELECT 9007199254740993');
+});
+
+test('SQLite: `exec` passes on what is wrong with a text, and keeps nothing', async () => {
+  const { async_database } = openSqliteDatabases(':memory:');
+  await async_database.exec('CREATE TABLE jars (n INTEGER)');
+  await assert.rejects(async_database.exec('INSERT INTO jars VALUES (1); SELEC 1'), /syntax error/);
+  assert.deepEqual(await async_database.all('SELECT n FROM jars'), []);
 });
 
 testOnBoth('a second statement in the text is refused, not left out', async ({ database }) => {

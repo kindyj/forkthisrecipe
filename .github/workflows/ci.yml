@@ -52,6 +52,8 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run build:web
+      # In the Google Chrome of the runner, which is an error when it is missing.
+      - run: npm run test:browser
       - name: Package the server and start it from the zip
         run: |
           mkdir "$RUNNER_TEMP/package"

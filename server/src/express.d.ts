@@ -67,6 +67,8 @@ declare module 'express' {
       root: string,
       options?: {
         index?: boolean;
+        /** Whether the name of a folder is answered with its address and a slash. */
+        redirect?: boolean;
         /** Called with the full path of a file that is about to be sent. */
         setHeaders?: (response: Response, file_path: string) => void;
       },

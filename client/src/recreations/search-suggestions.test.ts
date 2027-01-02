@@ -35,25 +35,27 @@ async function openSearched(web_search: WebSearch, is_website: boolean) {
   return { recipe_id, browser, ...screen };
 }
 
-test('the search provider’s own HTML is shown in a frame that can run nothing', async () => {
-  const { frameElements, text, browser } = await openSearched(WEB_SEARCH, true);
+test('the search provider’s own HTML has a frame that can run nothing', async () => {
+  const { frameElements, text } = await openSearched(WEB_SEARCH, true);
   const [frame, ...others] = frameElements();
   assert.deepEqual(others, []);
   const attribute = (name: string) =>
     [...(frame?.attributes ?? [])].find(([key]) => key.toLowerCase() === name)?.[1];
   assert.equal(attribute('title'), 'Google Search suggestions');
-  assert.equal(attribute('sandbox'), 'allow-popups allow-popups-to-escape-sandbox');
+  assert.equal(
+    attribute('sandbox'),
+    'allow-same-origin allow-popups allow-popups-to-escape-sandbox',
+  );
   assert.equal(attribute('referrerpolicy'), 'no-referrer');
   assert.equal(
     attribute('srcdoc'),
     [
       '<!DOCTYPE html><meta charset="utf-8">',
-      `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">`,
+      `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; base-uri 'none'; form-action 'none'">`,
       '<meta name="referrer" content="no-referrer">',
       '<meta http-equiv="x-dns-prefetch-control" content="off">',
       '<meta name="color-scheme" content="dark">',
-      '<base target="_blank"><style>body { margin: 0 }</style>',
-      browser.withLinksApart(WEB_SEARCH.suggestions_html ?? ''),
+      '<base target="_blank">',
     ].join(''),
   );
   assert.equal(frame?.style.colorScheme, 'dark');

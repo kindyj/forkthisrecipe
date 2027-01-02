@@ -1,23 +1,19 @@
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
-
 import { Router } from 'express';
 
-import { escapeHtml, writeLandingPage } from './page.ts';
+import { escapeHtml } from './page.ts';
 
 /** The screens for a search engine to find. A source's public page is not among them. */
 const FOUND_PATHS = ['/', '/privacy', '/terms'];
 
 interface LandingOptions {
-  /** The folder holding the client's web export. Its page is read once, here. */
-  web_dir: string;
+  /** What `writeLandingPage` made of the web export's page. */
+  page: string;
   /** Where people open the site, with no slash at the end. */
   public_url: string;
 }
 
 /** The page at `/`, and the two files that tell a search engine what to read. */
-export function landingRoutes({ web_dir, public_url }: LandingOptions): Router {
-  const page = writeLandingPage(readFileSync(join(web_dir, 'index.html'), 'utf8'), public_url);
+export function landingRoutes({ page, public_url }: LandingOptions): Router {
   const robots = `User-agent: *\nAllow: /\n\nSitemap: ${public_url}/sitemap.xml\n`;
   const sitemap = writeSitemap(public_url);
   const routes = Router();

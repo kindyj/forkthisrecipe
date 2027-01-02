@@ -1,3 +1,5 @@
+import './no-made-code.ts';
+
 export {
   aiAllowanceSchema,
   allowanceTierSchema,
