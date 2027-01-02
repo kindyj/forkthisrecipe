@@ -277,3 +277,52 @@ test('clearing deletes the expired terms only', async (t) => {
   await clearExpiredRows({ async_database, clock, log_error: () => assert.fail() });
   assert.deepEqual(savedIn(server), []);
 });
+
+/** Saves a term as another search would, while this one is asking Kroger for the saved one. */
+function saveMeanwhile({ kroger, server }: Awaited<ReturnType<typeof start>>, found_term: string) {
+  const { findProducts } = kroger;
+  kroger.findProducts = async (asked, signal) => {
+    kroger.findProducts = findProducts;
+    server.clock.advance(1000);
+    await saveTerms(server, [{ whole_term: CEREAL, found_term }]);
+    return findProducts(asked, signal);
+  };
+}
+
+for (const [title, meanwhile] of [
+  ['another term', 'puffed rice cereal'],
+  ['the same term again', 'rice cereal'],
+] as const) {
+  test(`a search that found nothing keeps ${title}, saved since it read the old one`, async (t) => {
+    const started = await start(t);
+    const { found, server, search } = started;
+    await search(CEREAL);
+    found['rice cereal'] = [];
+    saveMeanwhile(started, meanwhile);
+    assert.equal((await search(CEREAL)).shorter_term, null);
+    assert.deepEqual(
+      savedIn(server).map(({ found_term }) => found_term),
+      [meanwhile],
+    );
+  });
+}
+
+test('a saved term of three words is not sent a second time', async (t) => {
+  const { found, search } = await start(t);
+  Object.assign(found, { 'rice cereal': [], 'puffed rice cereal': [FLOUR] });
+  await search(CEREAL);
+  delete found['puffed rice cereal'];
+  assert.deepEqual((await search(CEREAL)).terms, ['puffed rice cereal', CEREAL, 'rice cereal']);
+});
+
+test('a whole name with capitals has its saved term searched first', async (t) => {
+  const { found, server, search } = await start(t);
+  found['Rice Cereal'] = [FLOUR];
+  const name = 'Crispy Puffed Rice Cereal';
+  await search(name);
+  assert.deepEqual((await search(name)).terms, ['Rice Cereal']);
+  assert.deepEqual(
+    savedIn(server).map(({ whole_term, found_term }) => [whole_term, found_term]),
+    [[name, 'Rice Cereal']],
+  );
+});

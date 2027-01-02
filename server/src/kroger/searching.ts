@@ -8,7 +8,7 @@ import {
 import type { Clock, Kroger, Ports } from '../ports/index.ts';
 import { ReplyError } from '../reply-error.ts';
 import { searchLimits } from './limits.ts';
-import { findSavedTerms, saveTerms, type Lesson } from './saved-terms.ts';
+import { findSavedTerms, saveTerms, type Lesson, type SavedTerm } from './saved-terms.ts';
 import { searchTerms } from './search-term.ts';
 
 const SEARCHES_AT_ONCE = 4;
@@ -44,7 +44,7 @@ interface Lookup {
   /** The first of its terms. Undefined when the name is too short, and then there are no terms. */
   whole_term: string | undefined;
   /** The term that found products for the whole one before. It is the first of `terms`. */
-  saved_term: string | undefined;
+  saved: SavedTerm | undefined;
   /** What to look for in turn. */
   terms: string[];
   /** How many of them Kroger answered with nothing. */
@@ -73,15 +73,15 @@ export function productFinder({ async_database, clock, kroger, log_error }: Find
     });
     return named.map(({ ingredient, in_turn }) => {
       const [whole_term] = in_turn;
-      const saved = saved_terms.get(whole_term);
+      const row = saved_terms.get(whole_term);
       // One that is not among them was saved for a name shortened in another way.
-      const saved_term = saved !== undefined && in_turn.indexOf(saved) > 0 ? saved : undefined;
+      const saved = row && in_turn.indexOf(row.found_term) > 0 ? row : undefined;
       const terms =
-        saved_term === undefined
+        saved === undefined
           ? in_turn
-          : [saved_term, ...in_turn.filter((term) => term !== saved_term)];
+          : [saved.found_term, ...in_turn.filter((term) => term !== saved.found_term)];
       const unsearched = { products: [], empty_count: 0, shorter_term: null };
-      return { ingredient, whole_term, saved_term, terms, ...unsearched };
+      return { ingredient, whole_term, saved, terms, ...unsearched };
     });
   }
 
@@ -156,10 +156,10 @@ export function productFinder({ async_database, clock, kroger, log_error }: Find
 }
 
 /** Only an empty answer teaches anything. One that found products leaves its saved term as it is. */
-function lessonOf({ whole_term, saved_term, empty_count, shorter_term }: Lookup): Lesson[] {
+function lessonOf({ whole_term, saved, empty_count, shorter_term }: Lookup): Lesson[] {
   if (whole_term === undefined || empty_count === 0) return [];
-  if (shorter_term === null && saved_term === undefined) return [];
-  return [{ whole_term, found_term: shorter_term }];
+  if (shorter_term !== null) return [{ whole_term, found_term: shorter_term }];
+  return saved === undefined ? [] : [{ whole_term, found_term: null, read: saved }];
 }
 
 const countRefused = (lookups: Lookup[]) =>
