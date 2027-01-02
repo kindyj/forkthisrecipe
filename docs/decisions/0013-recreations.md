@@ -129,7 +129,7 @@ Which of these are a use is under "What it costs a member". A dish that the site
 - **The public page is `/recreations/<recreation_id>`.** A visitor who wants to save it is brought back after signing up. An admin sees a button there that removes it.
 - **An admin's list of them is `/recreations`,** reached from Settings. Each has the same removal, asked twice, and its dish's name leads to its public page.
 - **What Google sends to show with a search** is held in the memory of the device that asked, until the session ends or the app is closed, and shown on the recipe.
-  - The website puts it in an `iframe` with `sandbox` and a content policy that allow styles and links, and no script, form or request. These two are the guarantee. Before that the browser's own parser takes out elements that suggestions have no use for, such as `<link rel="preconnect">`, and has links open a tab of their own (`withLinksApart`). That is a help, and nothing relies on it. It never becomes part of the page.
+  - The website puts it in an `iframe` with `sandbox` and a content policy that allow styles and links, and no script, form or request. These two are the guarantee. Before that the browser's own parser takes out elements that suggestions have no use for, such as `<link rel="preconnect">`, and has links open a tab of their own (`fillFrame`). How the styles get past the site's content policy is in `0017-response-headers.md`. That is a help, and nothing relies on it. It never becomes part of the page.
   - The iPhone app has nothing that shows HTML, since that needs another package. It shows the searches as links to Google.
 
 ## Limits and cost

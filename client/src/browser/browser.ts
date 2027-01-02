@@ -17,10 +17,11 @@ export interface Browser {
   /** Leaves the app for another site's page, in this tab. */
   leaveFor(address: string): void;
   /**
-   * Somebody else's HTML, to be shown in a frame: every link in it opens a tab of its own, which is told
-   * nothing of this one, and what a page connects to before a link is followed is taken out.
+   * Puts somebody else's HTML in a frame that has loaded an empty page of our own. Every link in it
+   * opens a tab of its own, which is told nothing of this one, and what a page connects to before a
+   * link is followed is taken out.
    */
-  withLinksApart(html: string): string;
+  fillFrame(frame: HTMLIFrameElement, html: string): void;
   /** Puts a text on the clipboard. A browser may refuse. */
   copyText(text: string): Promise<void>;
 }

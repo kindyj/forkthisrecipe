@@ -1,14 +1,15 @@
-import { GOOGLE_RETURN_PATH, KROGER_RETURN_PATH } from '@forkthisrecipe/shared';
 import express, { type ErrorRequestHandler, type Express, type RequestHandler } from 'express';
 
 import type { AllowanceLimits } from './allowance/index.ts';
 import { allowanceRoutes } from './allowance/routes.ts';
 import { attemptCounter } from './auth/index.ts';
 import { authRoutes } from './auth/routes.ts';
+import { contentPolicy } from './content-policy.ts';
 import { cookingRoutes } from './cookings/routes.ts';
 import { healthRoutes } from './health/routes.ts';
 import { householdRoutes } from './households/routes.ts';
 import { krogerRoutes } from './kroger/routes.ts';
+import { writeLandingPage } from './landing/page.ts';
 import { landingRoutes } from './landing/routes.ts';
 import type { Ports } from './ports/index.ts';
 import { mistakeReportRoutes } from './mistake-reports/routes.ts';
@@ -20,7 +21,7 @@ import { recreationRoutes } from './recreations/routes.ts';
 import { ReplyError } from './reply-error.ts';
 import { videoSlots } from './sources/index.ts';
 import { sourceRoutes } from './sources/routes.ts';
-import { webExportRoutes } from './web-export.ts';
+import { readPage, webExportRoutes } from './web-export.ts';
 
 interface AppOptions {
   ports: Ports;
@@ -46,8 +47,10 @@ export function createApp({
   app.disable('x-powered-by');
 
   const countAttempt = attemptCounter({ clock: ports.clock, visitor_header });
+  const page = readPage(web_dir);
+  const landing_page = writeLandingPage(page, public_url);
   // These two first, so that a refusal or an error from anything below carries them too.
-  app.use(securityHeaders(public_url));
+  app.use(securityHeaders(public_url, contentPolicy([page, landing_page])));
   app.use('/api', (_request, response, next) => {
     response.set('Cache-Control', 'no-store');
     next();
@@ -75,29 +78,27 @@ export function createApp({
     response.status(404).json({ error: 'Not found.' });
   });
 
-  // The addresses of these pages arrive holding a sign-in, which is for no other request to name.
-  for (const path of [GOOGLE_RETURN_PATH, KROGER_RETURN_PATH]) {
-    app.get(path, (_request, response, next) => {
-      response.set('Referrer-Policy', 'no-referrer');
-      next();
-    });
-  }
-  app.use(landingRoutes({ web_dir, public_url }));
-  app.use(webExportRoutes(web_dir));
+  app.use(landingRoutes({ page: landing_page, public_url }));
+  app.use(webExportRoutes({ web_dir, page }));
 
   app.use(replyToError(log_error));
   return app;
 }
 
-/** What tells a browser to be strict with every answer. A route may be stricter still. */
-function securityHeaders(public_url: string): RequestHandler {
+/** What tells a browser to be strict with every answer, the same for each of them. */
+function securityHeaders(public_url: string, content_policy: string): RequestHandler {
   const has_https = public_url.startsWith('https://');
   return (_request, response, next) => {
+    response.set('Content-Security-Policy', content_policy);
     response.set('X-Content-Type-Options', 'nosniff');
     response.set('X-Frame-Options', 'DENY');
-    response.set('Referrer-Policy', 'strict-origin-when-cross-origin');
-    // A browser that was told this refuses to open the site without HTTPS.
-    if (has_https) response.set('Strict-Transport-Security', 'max-age=31536000');
+    // An address here can hold a sign-in, such as the one Google sends the browser back to. It is
+    // for no other request to name.
+    response.set('Referrer-Policy', 'no-referrer');
+    // A browser that was told this refuses to open the site, or one below it, without HTTPS.
+    if (has_https) {
+      response.set('Strict-Transport-Security', 'max-age=63072000; includeSubDomains');
+    }
     next();
   };
 }

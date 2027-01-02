@@ -104,8 +104,6 @@ export function krogerRoutes(options: KrogerOptions): Router {
   // Kroger sends the browser here, and a browser adds no bearer token. So this only passes on what
   // it brought, to our own page, which finishes the trip as the signed-in member.
   router.get(CALLBACK_PATH, ({ query }, response) => {
-    // Both addresses hold a code, which is for no other site to see.
-    response.set('Referrer-Policy', 'no-referrer');
     response.status(302).set('Location', returnAddress(options, query)).end();
   });
 

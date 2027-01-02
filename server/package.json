@@ -6,6 +6,7 @@
   "scripts": {
     "test": "tsx --test \"src/**/*.test.ts\"",
     "test:race": "tsx --test \"src/**/*.race.ts\"",
+    "test:browser": "tsx --test \"src/**/*.browser.ts\"",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
