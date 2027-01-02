@@ -8,11 +8,16 @@ import { YoutubePlayer } from './youtube-player.tsx';
 
 test('the player is loaded only on a press, from the address that keeps no cookies', async () => {
   const player = createElement(YoutubePlayer, { source: VIDEO });
-  const { press, frames, hasButton } = await openScreen(player, { browser: smallBrowser() });
+  const { press, frames, frameElements, hasButton } = await openScreen(player, {
+    browser: smallBrowser(),
+  });
   assert.deepEqual(frames(), []);
   await press('Play the video here');
   assert.deepEqual(frames(), ['https://www.youtube-nocookie.com/embed/abcdefghijk']);
   assert.ok(!hasButton('Play the video here'));
+  // The site sends no referrer, and YouTube refuses to play for a page that does not say where it is.
+  const [frame] = frameElements();
+  assert.equal(frame?.attributes.get('referrerPolicy'), 'strict-origin-when-cross-origin');
 });
 
 test('a web page has no player', async () => {

@@ -23,12 +23,14 @@ export function SearchSuggestions({ recipe_id }: { recipe_id: string }) {
       </Quiet>
       {browser && suggestions_html !== null ? (
         <View style={styles.frame}>
-          {/* No scripts, no forms, no origin: all that works in it is a link, which opens a tab. */}
+          {/* No scripts, no forms: all that works in it is a link, which opens a tab. It keeps this
+              page's origin only so that this page can reach in and fill it. */}
           <iframe
             title="Google Search suggestions"
-            sandbox="allow-popups allow-popups-to-escape-sandbox"
+            sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
             referrerPolicy="no-referrer"
-            srcDoc={framedPage(browser.withLinksApart(suggestions_html), color_scheme)}
+            srcDoc={emptyPage(color_scheme)}
+            onLoad={({ currentTarget }) => browser.fillFrame(currentTarget, suggestions_html)}
             style={{ width: '100%', height: '100%', border: 0, colorScheme: color_scheme }}
           />
         </View>
@@ -46,11 +48,13 @@ export function SearchSuggestions({ recipe_id }: { recipe_id: string }) {
 const searchAddress = (query: string) =>
   `https://www.google.com/search?q=${encodeURIComponent(query)}`;
 
-/** A page of its own around somebody else's HTML, which it lets fetch nothing. */
-function framedPage(html: string, color_scheme: string): string {
+/**
+ * The page somebody else's HTML is put in, which it lets fetch nothing. It is under this page's own
+ * content policy as well.
+ */
+function emptyPage(color_scheme: string): string {
   const policy = [
     "default-src 'none'",
-    "style-src 'unsafe-inline'",
     'img-src data:',
     "base-uri 'none'",
     "form-action 'none'",
@@ -61,8 +65,7 @@ function framedPage(html: string, color_scheme: string): string {
     '<meta name="referrer" content="no-referrer">',
     '<meta http-equiv="x-dns-prefetch-control" content="off">',
     `<meta name="color-scheme" content="${color_scheme}">`,
-    '<base target="_blank"><style>body { margin: 0 }</style>',
-    html,
+    '<base target="_blank">',
   ].join('');
 }
 
